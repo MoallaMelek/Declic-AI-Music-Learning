@@ -12,4 +12,8 @@ if "%DECLIC_FINAL_PYTHON%"=="" set "DECLIC_FINAL_PYTHON=%~dp0..\.venv\Scripts\py
 if not exist "%DECLIC_FINAL_PYTHON%" set "DECLIC_FINAL_PYTHON=%~dp0.venv\Scripts\python.exe"
 if not exist "%DECLIC_FINAL_PYTHON%" set "DECLIC_FINAL_PYTHON=python"
 "%DECLIC_FINAL_PYTHON%" -I -X utf8 -B scripts\launch_final.py --open %*
-if errorlevel 1 pause
+if errorlevel 1 (
+  if not defined DECLIC_NO_PAUSE pause
+  exit /b 1
+)
+exit /b 0

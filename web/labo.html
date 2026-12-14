@@ -9,7 +9,7 @@
 <meta name="description" content="Inspecter le modèle O08 : état réel du système, calcul d'une prévision, bancs d'essai Phase 7, modèles évalués, limites et anciennes interfaces.">
 <script src="/web/ds/theme.js?v=14.6"></script>
 <link rel="stylesheet" href="/web/declic.css?v=9.0">
-<link rel="stylesheet" href="/web/labo.css?v=14.6">
+<link rel="stylesheet" href="/web/labo.css?v=14.7">
 <link rel="stylesheet" href="/web/ds/glass-lab.css?v=1.0">
 <link rel="stylesheet" href="/web/lab/explain.css?v=1">
 </head>
@@ -44,6 +44,7 @@
       <a href="#pipeline-title">Le trajet d’une prévision</a>
       <a href="#system-title">État du système</a>
       <a href="#limits-title">Limites</a>
+      <a href="#atelier-title">Preuves instrumentales</a>
       <a href="#tools-title">Outils de recherche</a>
       <a href="#archives">Anciennes interfaces</a>
     </nav>
@@ -140,17 +141,49 @@
     <div id="limits" class="limits-grid"><p class="loading">Chargement…</p></div>
   </section>
 
-  <section class="wrap block" aria-labelledby="atelier-title">
-    <div class="block-head"><h2 id="atelier-title">Ce que mesure l’atelier</h2>
-      <p class="sub">Les observations restent séparées des décisions pédagogiques. Elles ne modifient ni Elo, ni les entrées de MultimodalGRU.</p></div>
-    <ul class="archive-list">
-      <li><div><strong>Violon · MUSC et URMP</strong><p>Le MIDI garde les instants détectés. L’aperçu et le MusicXML suivent une grille à la double croche. GraphNet utilise une partie de référence indépendante. Ses décalages portent sur les attaques attendues, ceux de MUSC sur les seules notes associées. Les vibratos et glissés restent approximatifs.</p></div></li>
-      <li><div><strong>Piano · signal et partition</strong><p>Onsets and Frames, étape 59 000, estime des notes toutes les 32 ms. MIDI et MusicXML sans mesure conservent les temps. Le Transformer de notation n’est pas actif. L’alignement par hauteur suppose le tempo indiqué et une première attaque connue.</p></div></li>
-      <li><div><strong>Doigté · O05</strong><p>PianoVAM fournit 106 enregistrements préparés pour la recherche. BiGRU, TCN et Transformer croisent trois décalages. Le seuil de détection est 0,50 et celui du prior 0,04. Les 92,44 % de détection du fichier de configuration sont rapportés par l’équipe. Les mains masquées et les transcriptions incertaines limitent le transfert à une vidéo personnelle.</p></div></li>
-      <li><div><strong>Guitare · expérimental</strong><p>TipNet ResNet-34 sur GuiFiR localise des extrémités de doigts. Les cordes et cases dépendent du calibrage. Les 13 formes ouvertes ne couvrent pas toutes les variantes. Aucune fiabilité chiffrée sur tes prises.</p></div></li>
-      <li><div><strong>Posture · O06</strong><p>Le coach applique des règles après calibration. Cinq réseaux PostureNetKP2 sans jeton image donnent un avis séparé. F1 macro de 0,80 rapportée par l’équipe sur des étiquettes issues de règles. Peu de cas par classe, pas de validation médicale.</p></div></li>
-    </ul>
-    <p>Ces résultats de recherche n’ont pas été réévalués ici. <a href="/web/atelier.html">Retour à l’atelier</a></p>
+  <section class="wrap block evidence" aria-labelledby="atelier-title">
+    <div class="block-head"><h2 id="atelier-title">De la note au geste</h2>
+      <p class="sub">Contrôles locaux du 14 décembre 2026 · extraits réels, modèles figés. Ouvre chaque méthode pour retrouver son protocole et ses limites.</p>
+    </div>
+    <div class="evidence-chart">
+      <h3>Les attaques retrouvées à la bonne hauteur</h3>
+      <p>Une association par note, à 50 ms près. La barre représente le rappel. Le F1 tient aussi compte des attaques en trop.</p>
+      <div><b>Piano · MAESTRO</b><meter value="121" max="124">121 sur 124</meter><span>121 / 124 · F1 0,980</span></div>
+      <div><b>Violon 1 · URMP</b><meter value="44" max="51">44 sur 51</meter><span>44 / 51 · F1 0,889</span></div>
+      <div><b>Violon 2 · URMP</b><meter value="47" max="50">47 sur 50</meter><span>47 / 50 · F1 0,940</span></div>
+      <p>Trois prises, deux œuvres. Les durées, les nuances et la justesse au cent près ne sont pas évaluées. Les corpus et les instruments diffèrent, ce graphique ne classe pas les modèles.</p>
+    </div>
+    <details open><summary>01 · Transcrire le son <small>Mesures locales</small></summary>
+      <p><strong>Piano.</strong> Onsets and Frames distingue les attaques des notes qui se prolongent. Le modèle fourni à l’étape 59 000 lit 229 bandes Mel toutes les 32 ms. Sur 15 s de MAESTRO 2008, 123 attaques estimées et 124 dans le MIDI synchronisé de l’interprète. La pédale reste hors mesure.</p>
+      <p><strong>Violon.</strong> MUSC utilise les représentations du modèle préentraîné et les trois têtes adaptées à URMP. Sur 30 s de chacune des deux pistes isolées de <i>Hark the Herald</i>, 48 puis 50 attaques estimées. La vérité de comparaison vient des fichiers Notes de chaque instrument, avec fréquence arrondie au demi-ton. Ces extraits ne démontrent pas un transfert à de nouveaux musiciens.</p>
+      <p>Le bilan de pratique accepte une fenêtre plus large de 250 ms face à une partition attendue. Cette tolérance sert à retrouver les notes avec un décalage de jeu. Elle ne sert pas au graphique.</p>
+      <a href="/web/atelier.html?instrument=violon">Essayer la prise URMP</a>
+    </details>
+    <details><summary>02 · Situer chaque attaque <small>GraphNet · contrôle temporel</small></summary>
+      <p>Le réseau de coordination relie le signal à la partie attendue pour estimer un décalage par attaque. La référence reste indépendante de MUSC. Dans le trio, chaque partie garde sa propre horloge musicale sur une origine commune.</p>
+      <p>À 115,9 BPM avec départ à 3,11 s, on compare le temps prévu, puis le temps corrigé par GraphNet, aux annotations URMP du même rang et de même hauteur. Erreur absolue moyenne sur le violon 1, de 117,4 à 20,4 ms (50 paires). Sur le violon 2, de 121,6 à 53,3 ms (49 paires). Une annotation de fin supplémentaire par piste reste hors appariement. Les médianes après correction sont de 9,6 et 11,2 ms.</p>
+      <p>Un mauvais départ peut décaler tout le bilan. Ce contrôle utilise deux parties du même morceau, sans garantie d’indépendance vis-à-vis du corpus de développement.</p>
+      <a href="/web/ensemble.html">Ouvrir le trio</a>
+    </details>
+    <details><summary>03 · Écrire et relire <small>Vérification fonctionnelle</small></summary>
+      <p>Le MIDI conserve les attaques jouées. Au violon, les règles arrondissent une copie à la double croche. Au piano, MIDI2ScoreTransformer propose un découpage en mesures. Le contrôle MAESTRO fournit 12 mesures et 127 têtes de notes. Sans édition de référence, aucun score de gravure musicale n’est calculé.</p>
+      <p>Sur image, le U-Net MUSCIMA repère les symboles, Tesseract recherche le texte et le décodeur visuel tente de reconstruire les régions musicales. Sur les trois pages fournies, 25 portées détectées et 0 région sur 12 validée. L’image annotée sert à la relecture. Seul un MIDI ou MusicXML vérifié peut guider une comparaison.</p>
+      <a href="/web/atelier.html?mode=scan">Lire une page</a>
+    </details>
+    <details><summary>04 · Reconnaître le doigt au piano <small>O05 · annotations expertes</small></summary>
+      <p>Sur PianoVAM, le BiGRU, le TCN et le Transformer combinent le contexte temporel des deux mains autour de l’attaque, avec trois décalages. Un prior musical signale les doigtés rares. Le taux de détection de 92,44 % rapporté par l’équipe ne mesure pas l’exactitude du doigt prédit.</p>
+      <p>Contrôle local sur deux extraits consécutifs de la Sonate K.360 de Scarlatti, même interprète du lot test. Avec coins fournis et attaques MIDI connues, 104 mains sur 104 et 103 doigts sur 104 correspondent aux annotations (42/42 puis 61/62). Ce protocole isole le doigté. Une main masquée ou une erreur audio peut dégrader la chaîne complète.</p>
+    </details>
+    <details><summary>05 · Observer la guitare et la posture <small>Couverture sans diagnostic</small></summary>
+      <p>Après projection du manche, TipNet ResNet-34 localise les doigts sur GuiFiR. Pour trois clips et quatre repères manuels, les positions stables couvrent 34,0 %, 55,6 % et 42,9 % du signal analysé. Les changements d’accord et le capodastre rendent la comparaison à une forme ouverte incertaine. L’observation sans accord cible est le mode initial.</p>
+      <p>Pour O06, MediaPipe fournit les points du corps. Le coach compare la posture au calibrage individuel. Cinq PostureNetKP2 sans image donnent un second avis. Sur deux violonistes assis d’URMP, les deux calibrages aboutissent et les 144 images analysées sont exploitables pour le suivi. Le F1 macro de 0,80 rapporté par l’équipe porte sur des étiquettes issues de règles. Aucune validation clinique ou précision ergonomique n’en découle.</p>
+    </details>
+    <details><summary>06 · Rejouer un passage <small>Décision pédagogique</small></summary>
+      <p>Un repère de travail privilégie les attaques les plus décalées, par groupes de quatre temps d’attaque distincts. Deux prises compatibles sont comparées sur les mêmes notes associées, avec au moins quatre associations communes couvrant la moitié des cibles. Une copie identique ne compte pas comme un nouvel essai.</p>
+      <p>Les observations restent dans Progression sur demande. Les exercices corrigés gardent leur propre logique de décision. Elo et MultimodalGRU conservent les entrées étudiées dans les expériences O08 ci-dessus.</p>
+      <a href="/web/progression.html">Retrouver mes observations</a>
+    </details>
+    <p>Les mesures locales ci-dessus ne reproduisent pas les protocoles complets des auteurs. Quand les sources ne précisent pas le corpus exact d’apprentissage ou un résultat comparable, on ne les déduit pas du fichier de poids.</p>
   </section>
   <section class="wrap block" aria-labelledby="integration-title">
     <div class="block-head">

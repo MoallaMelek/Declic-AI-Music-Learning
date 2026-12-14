@@ -7,7 +7,7 @@ const root = path.resolve(__dirname, '../..');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(),'declic-browser-'));
 const python = process.env.DECLIC_PYTHON || 'python';
 const server = spawn(python,['-I','-B','-X','utf8','scripts/launch_final.py','--port','8923'],{
-  cwd:root, windowsHide:true,env:{...process.env,DECLIC_LEARNING_DB:path.join(temp,'test.sqlite')}});
+  cwd:root, windowsHide:true,env:{...process.env,DECLIC_EVENTS_DB:path.join(temp,'events.sqlite'),DECLIC_LEARNING_DB:path.join(temp,'test.sqlite')}});
 let browser;
 server.stderr.on('data',x=>process.stderr.write(x));
 (async()=>{
@@ -27,7 +27,7 @@ server.stderr.on('data',x=>process.stderr.write(x));
     server.on('exit',()=>{clearTimeout(timeout);reject(Error('server stopped'));});
   });
   browser=await chromium.launch({headless:true,executablePath:process.env.DECLIC_BROWSER_EXECUTABLE||undefined,
-    args:['--mute-audio','--autoplay-policy=no-user-gesture-required']});
+    args:['--mute-audio','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required']});
   const page=await browser.newPage({viewport:{width:1280,height:900},reducedMotion:'reduce'});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
@@ -86,7 +86,26 @@ server.stderr.on('data',x=>process.stderr.write(x));
   await click('Posture');
   await page.getByText('Observer sa posture').waitFor();
   await click('Transcrire');
+  if(process.env.DECLIC_TEST_SCAN){
+    await click('Scanner');
+    await page.getByLabel(/Page PNG ou JPEG/).setInputFiles(process.env.DECLIC_TEST_SCAN);
+    await click('Lire la page');
+    await page.locator('img.at-scan').waitFor({timeout:190000});
+    assert.ok(await page.locator('img.at-scan').evaluate(i=>i.decode().then(()=>i.naturalWidth>0)));
+    await click('Revenir à la transcription');
+    console.log('PASS optical review');
+  }
   if(process.env.DECLIC_TEST_VIOLIN) {
+    await click('Enregistrer au micro');
+    await page.getByText(/Enregistrement · /).first().waitFor();
+    await click('Arrêter et écouter');
+    await page.locator('audio[src^="blob:"]').first().waitFor({state:'attached'});
+    console.log('PASS microphone transport (Chromium test input only)');
+    await page.getByLabel('Instrument à transcrire').selectOption('violon');
+    await click('Charger l’exemple de violon');
+    await page.getByText(/Exemple URMP chargé/).waitFor();
+    assert.equal(await page.getByLabel('Partie si plusieurs instruments').inputValue(),'P1');
+    await page.getByLabel('Instrument à transcrire').selectOption('piano');
     await page.getByLabel('Instrument à transcrire').selectOption('violon');
     await page.getByLabel('Enregistrement',{exact:true}).setInputFiles(path.resolve(process.env.DECLIC_TEST_VIOLIN));
     await page.getByText('Écriture de la partition',{exact:true}).click();
@@ -120,14 +139,26 @@ server.stderr.on('data',x=>process.stderr.write(x));
     await go('progression.html');
     await page.getByRole('link',{name:/violon · .* notes estimées/}).first().click();
     await page.locator('.at-score svg').first().waitFor();
-    await click('Nouvelle prise');
+    await click('Rejouer le même passage');
+    await page.getByLabel('Enregistrement',{exact:true}).setInputFiles(path.resolve(process.env.DECLIC_TEST_VIOLIN));
+    await click('Analyser la prise');
+    await page.getByText(/Même source que la prise précédente/).waitFor({timeout:200000});
+    console.log('PASS repeat, duplicate refused for comparison');
+    await click('Transcrire');
     await page.getByLabel('Instrument à transcrire').selectOption('piano');
     console.log('PASS violin, sheet, reference, GraphNet and saved observation');
   }
   if(process.env.DECLIC_TEST_WAV) {
+    if(process.env.DECLIC_TEST_WRITTEN)await page.getByLabel(/Écrire une partition pour piano/).check();
     await page.getByLabel('Enregistrement',{exact:true}).setInputFiles(path.resolve(process.env.DECLIC_TEST_WAV));
     await click('Analyser la prise');
-    await page.getByText('Garder dans ma progression').waitFor({timeout:120000});
+    await page.getByText('Garder dans ma progression').waitFor({timeout:310000});
+    if(process.env.DECLIC_TEST_WRITTEN){
+      await page.getByText(/Partition pour piano · .* mesures/).waitFor();
+      assert.ok(await page.locator('img.at-scan').evaluate(i=>i.decode().then(()=>i.naturalWidth>0)));
+      if(process.env.DECLIC_TEST_CAPTURE)await page.locator('img.at-scan').screenshot({path:path.join(process.env.DECLIC_TEST_CAPTURE,'page-preview.png')});
+      console.log('PASS written piano preview');
+    }
     for(const name of ['MIDI','MusicXML','Données JSON']){
       const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('link',{name,exact:true}).click()]);
       assert.ok(fs.statSync(await download.path()).size>40);
@@ -172,6 +203,12 @@ server.stderr.on('data',x=>process.stderr.write(x));
   for(const name of ['atelier','partition','progression','coordination','ensemble','aujourdhui','historique',
     'profil','pratiquer','competences','labo','modeles','multimodal','living','simulation','temporal','o08','research']){
     await go(name+'.html');
+    if(name==='labo'){
+      const sections=page.locator('.evidence details');
+      assert.equal(await sections.count(),6);
+      await sections.evaluateAll(rows=>rows.forEach(row=>row.open=true));
+      if(process.env.DECLIC_TEST_CAPTURE)await page.locator('.evidence-chart').screenshot({path:path.join(process.env.DECLIC_TEST_CAPTURE,'lab-mobile.png')});
+    }
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name);
   }
   assert.deepEqual(errors,[]);

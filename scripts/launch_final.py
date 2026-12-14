@@ -1,4 +1,5 @@
 """Start the unified local product, without changing another running process."""
+import tempfile
 import argparse,json,os,site,socket,subprocess,sys,threading,time,urllib.request,webbrowser
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
@@ -30,7 +31,18 @@ def preflight():
     return degraded
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--port',type=int,default=8000)
+    parser.add_argument('--jury',action='store_true',help='Use disposable learner and event stores')
     parser.add_argument('--check',action='store_true');parser.add_argument('--open',action='store_true');args=parser.parse_args()
+    if args.jury:
+        with tempfile.TemporaryDirectory(prefix='declic-jury-') as folder:
+            os.environ['DECLIC_LEARNING_DB']=str(Path(folder)/'learning.sqlite')
+            os.environ['DECLIC_EVENTS_DB']=str(Path(folder)/'events.sqlite')
+            print('JURY · Profils temporaires · aucune sauvegarde dans Pupitre',flush=True)
+            return serve(args)
+    return serve(args)
+
+
+def serve(args):
     if not 1<=args.port<=65515:parser.error('Port must be between1 and65515')
     port=None
     for candidate in range(args.port,args.port+21):
@@ -42,7 +54,7 @@ def main():
     import torch,uvicorn
     torch.set_num_threads(2)
     server=uvicorn.Server(uvicorn.Config('axis7.server:app',host='127.0.0.1',port=port,log_level='warning'))
-    url=f'http://127.0.0.1:{port}';result={'status':'starting','url':url,'version':_version(),'python':sys.executable,'reduced_features':degraded}
+    url=f'http://127.0.0.1:{port}';result={'jury':args.jury,'status':'starting','url':url,'version':_version(),'python':sys.executable,'reduced_features':degraded}
     def ready():
         deadline=time.monotonic()+90
         while time.monotonic()<deadline:

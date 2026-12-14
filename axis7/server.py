@@ -1,5 +1,5 @@
 """Local single-user demonstration API. Not a production student record service."""
-import hashlib,json,logging,math,sqlite3,threading
+import hashlib,json,logging,math,os,sqlite3,threading
 from contextlib import contextmanager
 from datetime import datetime,timedelta,timezone
 from pathlib import Path
@@ -20,7 +20,7 @@ from .recommendations import EXERCISES
 from .responses import ForecastV2
 
 log=logging.getLogger('axis7.api');app=FastAPI(title='DÉCLIC Axis 7',version='4.0.0')
-engines={};lock=threading.RLock();DB=ROOT/'runtime/events.sqlite'
+engines={};lock=threading.RLock();DB=Path(os.environ.get('DECLIC_EVENTS_DB',ROOT/'runtime/events.sqlite'))
 
 def engine(domain):
     with lock:return _engine_locked(domain)

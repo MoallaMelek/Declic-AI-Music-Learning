@@ -100,3 +100,17 @@ details.deep .fine { margin-top: var(--s3); }
 /* Mobile : un libellé de bouton long passe à la ligne au lieu de faire défiler toute la page (présentation seule). */
 @media (max-width: 560px) { .wrap a.btn { max-width: 100%; white-space: normal; height: auto; } }
 .reliability-box { max-width: 340px; }
+
+/* Local observations are separate from the historical research panels. */
+.evidence {scroll-margin-top:6rem}
+.evidence details,.evidence-chart {border:1px solid var(--lg-rim);border-radius:18px;padding:1rem 1.3rem;margin-block:.7rem;background:var(--lg-glass)}
+.evidence summary {cursor:pointer;font-weight:650;line-height:1.5}
+.evidence summary small {font-weight:500;float:right}
+.evidence p {max-width:85ch;line-height:1.6;margin-block:.8rem}
+.evidence-chart>div {display:grid;grid-template-columns:11rem 1fr 11rem;align-items:center;gap:1rem;font-variant-numeric:tabular-nums;margin-block:.8rem}
+.evidence meter {width:100%;height:1.1rem;min-width:0}
+.evidence meter::-webkit-meter-optimum-value {background:#26806b}
+@media(max-width:740px){
+  .evidence summary small {display:block;float:none}
+  .evidence-chart>div {grid-template-columns:1fr;gap:.1rem;margin-block:1.2rem}
+}
