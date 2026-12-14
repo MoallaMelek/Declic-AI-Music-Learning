@@ -219,6 +219,12 @@ def compare_coordination(output, reference):
 
 def analyse(options):
     from axis7.atelier import score
+    if options['mode']=='optical':
+        from axis7.atelier import optical
+        try:
+            return dict(mode='optical',review=optical.analyze(progress))
+        except (OSError, ValueError) as exc:
+            raise Refusal('Page illisible ou ressources incompatibles. Vérifie le cadrage et les modèles OMR.') from exc
     if options['mode'] != 'audio':
         from axis7.atelier import vision
     kind = options['mode']
@@ -263,32 +269,31 @@ def analyse(options):
         if len(notes)>800:
             raise Refusal('Trop de notes. Choisis un extrait plus court.')
         output['notes']=notes
-        if not Path('reference').exists():
-            output['missing'].append('Sans partition de référence, les écarts de jeu ne sont pas évalués.')
-        if Path('reference').exists():
+        if Path('reference').exists() or options.get('targets'):
+            from axis7.atelier import practice
             from axis7.coordination_service import read_score,notes_from_score,Refused
-            data = Path('reference').read_bytes()
             try:
-                if b'<!ENTITY' in data.upper() or b'\x00' in data and not data.startswith(b'MThd'):
-                    raise Refusal('Référence non prise en charge.')
-                parsed = read_score('partition'+options['suffix'],data)
-                part,ref = notes_from_score(parsed,options.get('reference_part'),options['bpm'],options['first'])
-                output['reference_part']=part
-                if 'notation' in output:
-                    inside=[n for n in ref if n[0]<duration]
-                    output['reference_after_end']=len(ref)-len(inside)
-                    ref=inside
-                    if not ref:
-                        raise Refusal('Aucune attaque attendue dans cet extrait. Vérifie le départ.')
-                if not 1<=len(ref)<=800:
-                    raise Refusal('Choisis une référence de 1 à 800 notes.')
-                output['alignment']=score.align(ref,notes,options['first'])
-                output['reference_sha256']=hashlib.sha256(data).hexdigest()
+                if options.get('targets'):
+                    ref=options['targets']
+                    output.update(reference_part=options['reference_part'],reference_sha256=options['reference_sha256'],
+                                  reused=True)
+                else:
+                    data=Path('reference').read_bytes()
+                    if b'<!ENTITY' in data.upper() or b'\x00' in data and not data.startswith(b'MThd'):
+                        raise Refusal('Référence non prise en charge.')
+                    parsed=read_score('partition'+options['suffix'],data)
+                    part,ref=notes_from_score(parsed,options.get('reference_part'),options['bpm'],options['first'])
+                    output.update(reference_part=part,reference_sha256=hashlib.sha256(data).hexdigest())
                 output['tempo_bpm']=options['bpm']
-                if options.get('with_coordination'):
-                    compare_coordination(output,ref)
-            except Refused as e:
-                raise Refusal(e.detail[:350]) from e
+                ref=practice.assess(output,ref,options['first'],output.get('duration_s',15))
+            except Refused as exc:
+                raise Refusal(exc.detail[:350]) from exc
+            except ValueError as exc:
+                raise Refusal(str(exc)) from exc
+            if options.get('with_coordination'):
+                compare_coordination(output,ref)
+        else:
+            output['missing'].append('Sans partition de référence, les écarts de jeu ne sont pas évalués.')
         if kind=='piano':
             progress('Suivi des mains')
             output['piano']=vision.hands(frames(),points,notes)

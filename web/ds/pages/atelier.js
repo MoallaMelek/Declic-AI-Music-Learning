@@ -5,6 +5,7 @@
     audio: ['Transcrire', 'staff', 'Du piano ou du violon à la partition', 'Repère les notes jouées dans ton enregistrement et compare-les à une partition si tu en as une.'],
     piano: ['Piano', 'keys', 'Quel doigt joue la note ?', 'Filme les 88 touches de dessus, graves à gauche, avec une caméra fixe. Le son de la vidéo sert à repérer les notes.'],
     guitar: ['Guitare', 'guitar', 'Observer un accord', 'Garde le manche horizontal et tiens un seul accord. Montre le sillet et la douzième frette. Les positions estimées restent incertaines.'],
+    scan: ['Scanner','staff','Lire une page',''],
     posture: ['Posture', 'user', 'Observer sa posture', 'Place la caméra à environ deux mètres, de profil, tête et genoux visibles. Reste stable les six premières secondes pour la calibration.']
   };
   const text = (s,cls='at-caption') => h('p',{class:cls,text:s});
@@ -76,6 +77,12 @@
       }
       if(points.length===4) {
         const q=guitar?[points[0],points[2],points[3],points[1]]:points;
+        const turns=q.map(([x,y],i)=>{
+          const [u,v]=q[(i+1)%4],[a,b]=q[(i+2)%4];return (u-x)*(b-v)-(v-y)*(a-u);
+        });
+        if(!turns.every(v=>v>.001)&&!turns.every(v=>v<-.001)){
+          guide.textContent='Repères croisés ou trop proches. Reprends les points dans l’ordre.';return;
+        }
         const at=(x,y)=>project(q,x,y);
         const count=guitar?12:52;
         for(let i=0;i<=count;i++) {
@@ -164,12 +171,12 @@
     }
     if(r.guitar) {
       const g=r.guitar;
-      item.append(h('h3',{text:'Accord de '+g.chord+' · expérimental'}),stats([g.frames,'images analysées'],[g.positions.length,'positions stables']),
+      item.append(h('h3',{text:g.chord==='observe'?'Positions repérées · expérimental':'Accord de '+g.chord+' · expérimental'}),stats([g.frames,'images analysées'],[g.positions.length,'positions stables']),
         text('Confiance non étalonnée. Vérifie les points jaunes sur la vidéo. Les cases et les cordes sont des hypothèses, sans effet sur ta maîtrise.','at-message'));
       if(!g.geometry_ok)item.append(text('Reprends la calibration avec le manche plus proche et horizontal.'));
       if(!g.positions.length)item.append(text('Aucune position exploitable. Garde la main visible et immobile sur un accord.'));
       for(const p of g.positions)item.append(cluster(seek(p.start),text(p.fingers.map(f=>({middle:'majeur',ring:'annulaire',pinky:'auriculaire',index:'index'})[f.finger]+' · '+f.string.replace('low E','mi grave').replace('high e','mi aigu')+' · case '+f.fret).join(' / '))),
-        text(!g.geometry_ok?'Calibration à revoir':({WRONG:'Écart possible avec la forme de référence',CORRECT:'Position compatible avec la forme de référence',UNCERTAIN:'Lecture incertaine'})[p.hint]));
+        text(!g.geometry_ok?'Calibration à revoir':g.chord==='observe'?'Observation seule':({WRONG:'Écart possible avec la forme de référence',CORRECT:'Position compatible avec la forme de référence',UNCERTAIN:'Lecture incertaine'})[p.hint]));
     }
     if(r.posture) {
       const p=r.posture;
@@ -179,6 +186,8 @@
       for(const s of p.samples.filter((x,i,arr)=>!i||arr[i-1].rule!==x.rule||arr[i-1].neural!==x.neural))
         item.append(cluster(seek(s.start),text(s.rule),text(s.neural?'Avis du modèle · '+s.neural+' ('+pct(s.confidence)+')':'Avis neuronal indisponible')));
     }
+    if(!r.notation&&r.reference_after_end)item.append(text(r.reference_after_end+' notes hors extrait, exclues de la comparaison.'));
+    item.append(AtelierPractice.guidance(r,media));
     for(const msg of r.missing)item.append(text(msg));
     item.append(h('details',{},h('summary',{text:'Origine des observations'}),
       text(Object.values(r.models).join(' · ')),text('Prise indépendante · '+r.id.slice(0,8)+' · versions et unités dans le fichier JSON.')));
@@ -197,7 +206,8 @@
     const base='/api/atelier/'+encodeURIComponent(ctx.id);
     const config=await request('/api/atelier/status');
     if(ctx.stale())return null;
-    let audioInstrument='piano';
+    let audioInstrument=new URLSearchParams(location.search).get('instrument')==='violon'?'violon':'piano';
+    let mic=null;
     let gen=0,job=null,blob=null,stream=null,media=null,cal=null;
     const tabs=h('div',{class:'at-tabs',role:'group','aria-label':'Activité'});
     const content=h('div',{class:'at-main'}),out=h('div',{class:'at-result','aria-live':'polite',tabindex:-1});
@@ -209,7 +219,7 @@
       stream?.getTracks().forEach(x=>x.stop());stream=null;
     }
     function reset() {
-      gen++;
+      gen++;mic?.dispose();mic=null;
       stopCamera();
       if(job)fetch(job,{method:'DELETE',keepalive:true}).catch(()=>{});
       job=null;
@@ -223,6 +233,7 @@
       if(event.key==='declic-learner' && event.newValue!==ctx.id)reset();
     },{signal:lifetime.signal});
     document.addEventListener('visibilitychange',()=>{
+      if(document.hidden)mic?.stop();
       if(document.hidden&&stream&&!ctx.stale()) stopCamera();
     },{signal:lifetime.signal});
     async function refresh() {
@@ -246,14 +257,67 @@
           try {await request(url,{method:'DELETE'});choose(r.mode);await refresh();}
           catch(e){say(e.message,true);}
         }));
+        if(r.targets)content.append(button('Rejouer le même passage',()=>choose(r.mode,r),'btn btn-primary'));
         out.focus();
       }catch(e){say(e.message,true);}
     }
-    function choose(mode) {
+    function scanPage(current){
+      const input=h('input',{type:'file',accept:'image/png,image/jpeg'});
+      const inspect=button('Lire la page',async()=>{
+        const file=input.files[0];
+        if(!file||file.size>8000000)return say('Choisis une image PNG ou JPEG de 8 Mo maximum.',true);
+        inspect.disabled=input.disabled=true;cancel.hidden=false;
+        out.replaceChildren();say('Envoi de la page au moteur local…');
+        try{
+          if(job)await request(job,{method:'DELETE'}).catch(()=>{});
+          if(ctx.stale()||current!==gen)return;
+          const {token}=await request(base+'/scan',{method:'POST',body:file});
+          const path=base+'/jobs/'+token;
+          if(ctx.stale()||current!==gen){fetch(path,{method:'DELETE'}).catch(()=>{});return;}
+          job=path;
+          while(current===gen&&!ctx.stale()){
+            const result=await request(path);
+            if(current!==gen||ctx.stale())return;
+            if(result.state==='failed')throw Error(result.message);
+            if(result.state==='ready'){
+              const r=result.result.review;
+              const block=panel(h('h2',{text:r.xml?'Partition provisoire':'Page à vérifier'}),
+                stats([r.staves,'portées'],[r.symbols,'symboles proposés'],[r.accepted+' / '+r.regions,'régions retenues']),
+                text(r.xml?'Ouvre le brouillon dans un éditeur et vérifie chaque mesure avant de le réutiliser.':
+                  'La lecture ne permet pas de fournir des notes fiables. Recadre une portée bien éclairée ou importe une partition MIDI ou MusicXML.'),
+                h('img',{class:'at-scan',src:'data:image/jpeg;base64,'+r.preview,alt:'Repères détectés sur ta page'}),
+                text('Segmentation · '+(r.models.segmentation==='loaded'?'active':'indisponible')+
+                  ' · Décodeur · '+(r.models.multimodal==='loaded'?'actif':'indisponible')+
+                  ' · Lecture du texte · '+(r.models.ocr==='available'?r.texts+' zones':'indisponible')));
+              if(r.xml)block.append(button('Télécharger le brouillon MusicXML',()=>{
+                const url=URL.createObjectURL(new Blob([r.xml],{type:'application/xml'}));
+                h('a',{href:url,download:'partition-a-verifier.musicxml'}).click();
+                setTimeout(()=>URL.revokeObjectURL(url),3000);
+              }));
+              block.append(button('Revenir à la transcription',()=>choose('audio')));
+              out.replaceChildren(block);say('');out.focus();return;
+            }
+            say(result.progress?.stage||'En attente');
+            msg.append(h('progress',{'aria-label':'Lecture de la partition'}));
+            await new Promise(resolve=>setTimeout(resolve,650));
+          }
+        }catch(e){if(current===gen)say(e.message,true);}
+        finally{inspect.disabled=input.disabled=false;cancel.hidden=true;}
+      },'btn btn-primary');
+      const cancel=button('Annuler',()=>choose('scan'));cancel.hidden=true;
+      const block=panel(h('h2',{text:'Lire une page de musique'}),
+        text('Une page imprimée ou manuscrite, à plat, avec les cinq lignes bien visibles. L’image reste temporaire. Chaque proposition doit être relue.'));
+      if(config.optical_missing?.length)block.append(text('Lecteur optique à installer · '+config.optical_missing.join(', ')));
+      else block.append(field('Page PNG ou JPEG · 8 Mo maximum',input),cluster(inspect,cancel));
+      content.replaceChildren(block);
+    }
+    function choose(mode,previous=null) {
       reset();
       const current=gen, audio=mode==='audio', posture=mode==='posture', guitar=mode==='guitar', piano=mode==='piano';
       for(const b of tabs.children)b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
+      if(mode==='scan')return scanPage(current);
       const title=h('input',{required:true,maxlength:80,placeholder:'Ex. Nocturne, mesures 1 à 4',value:modes[mode][0]+' · '+new Date().toLocaleDateString('fr-FR')});
+      if(previous&&audio)audioInstrument=previous.instrument;
       const violin=audio&&audioInstrument==='violon';
       const source=select(['piano','violon']);
       source.value=audioInstrument;
@@ -262,7 +326,8 @@
       const meter=select(['4/4','3/4','2/4','6/8']);
       const part=h('input',{maxlength:80,placeholder:'Ex. P1'});
       const graph=h('input',{type:'checkbox'});
-      const chord=select(config.chords), instrument=select(['piano','guitare','violon','batterie']);
+      if(previous)title.value=previous.title.replace(/ · reprise$/,'').slice(0,69)+' · reprise';
+      const chord=select(['Observer sans évaluer',...config.chords]), instrument=select(['piano','guitare','violon','batterie']);
       const clip=h('input',{type:'file',accept:violin?'.wav,.flac,.mp3':audio?'.wav,.flac':'.mp4','aria-label':'Enregistrement'});
       const ref=h('input',{type:'file',accept:'.mid,.midi,.xml,.musicxml'});
       const perf=h('input',{type:'file',accept:'.mid,.midi'});
@@ -272,11 +337,12 @@
       const preview=h('div',{class:'stack',hidden:true});
       const label=h('strong',{text:audio?'Choisir un enregistrement':'Choisir une vidéo'});
       const submit=button('Analyser la prise',run,'btn btn-primary');
-      const cancel=button('Annuler',()=>{choose(mode);say('Traitement annulé.');});
+      const cancel=button('Annuler',()=>{choose(mode,previous);say('Traitement annulé.');});
       cancel.hidden=true;
       const missing=config.missing[violin?'violin':mode];
       const card=panel(h('h2',{text:modes[mode][2]}),text(modes[mode][3]),
         h('div',{class:'at-fields'},field('Nom de la prise',title),audio?field('Instrument à transcrire',source):guitar?field('Accord tenu',chord):posture?field('Instrument',instrument):null));
+      if(guitar)card.append(text('Pour une comparaison, choisis un seul accord tenu, sans capodastre. Pour un enchaînement, garde le mode observation.'));
       if(violin)card.append(text('Violon seul · MUSC avec les trois têtes URMP. Sur CPU, l’analyse peut durer plus longtemps que la prise.'),
         h('details',{},h('summary',{text:'Écriture de la partition'}),
           h('div',{class:'at-fields'},field('Tempo écrit, en noires par minute',gridTempo),field('Mesure',meter)),
@@ -303,6 +369,13 @@
       clip.onchange=()=>attach(clip.files[0]);
       card.append(h('label',{class:'at-drop'},icon(audio?'rhythm':'play'),label,
         h('small',{text:(violin?'WAV, FLAC ou MP3 · 30 premières secondes':audio?'WAV ou FLAC · 30 premières secondes':'MP4 · 15 premières secondes · 1080p max')+' · 48 Mo max'}),clip),preview);
+      if(audio&&navigator.mediaDevices?.getUserMedia&&window.AudioContext){
+        mic=AtelierPractice.microphone(attach,locked=>{
+          clip.disabled=submit.disabled=source.disabled=locked;
+          if(locked)media?.pause();
+        },say);
+        card.append(cluster(mic.control,text('30 s maximum · écoute avant de lancer l’analyse')));
+      }
       if(posture&&navigator.mediaDevices) {
         const camera=button('Activer la caméra',async()=>{
           if(stream) {
@@ -373,12 +446,38 @@
         card.append(camera,text('Sans micro. Les images sont traitées sur cet ordinateur pendant une minute maximum. Termine la prise pour voir le bilan.'));
       }
       if(piano)card.append(h('details',{},h('summary',{text:'J’ai déjà le MIDI de cette prise'}),field('MIDI joué, synchronisé au début de la vidéo',perf),text('Il remplace la détection audio. N’utilise pas ici la partition attendue.')));
-      if(audio||piano)card.append(h('details',{},h('summary',{text:'Comparer avec une partition'}),h('div',{class:'stack'},
+      if(previous){
+        first.value=previous.alignment.first_s;graph.checked=!!previous.coordination;
+        if(previous.notation){meter.value=previous.notation.meter;gridTempo.value=previous.notation.bpm;}
+        card.append(h('section',{class:'at-coach stack'},h('strong',{text:'Reprise · '+previous.title}),
+          text(previous.reference_part+' · '+previous.targets.length+' notes · '+(previous.tempo_bpm?previous.tempo_bpm+' BPM':'tempo de la partition')),
+          field('Première attaque attendue (s)',first),
+          violin?h('label',{},graph,' Comparer aussi avec GraphNet'):null,
+          text('Rejoue le même extrait, au même tempo. Ajuste le départ à ton nouvel enregistrement.'),
+          button('Changer de référence',()=>choose(mode))));
+      }else if(audio||piano)card.append(h('details',{},h('summary',{text:'Comparer avec une partition'}),h('div',{class:'stack'},
         field('Référence · MIDI ou MusicXML, 500 ko max',ref),
         field('Partie si plusieurs instruments',part),
         violin?h('label',{},graph,' Comparer aussi avec GraphNet (prise monodique WAV ou FLAC, 4 à 30 s, 12 Mo max)'):null,
         h('div',{class:'at-fields'},field('Tempo en BPM',bpm),field('Première attaque attendue (s)',first)),
         text('Choisis exactement le même passage. Le tempo reste fixe sauf si la partition contient ses propres changements et que tu laisses le tempo vide.'))));
+      if(violin&&!previous){
+        const example=button('Charger l’exemple de violon',async()=>{
+          example.disabled=true;say('Chargement des pistes locales…');
+          try{
+            const d=await request('/api/ensemble/demo');
+            if(current!==gen||ctx.stale())return;
+            const m=d.members[0], decode=b=>Uint8Array.from(atob(b),ch=>ch.charCodeAt(0));
+            attach(new File([decode(m.audio_b64)],m.audio_name,{type:'audio/wav'}));
+            const dt=new DataTransfer();dt.items.add(new File([decode(d.reference_b64)],d.reference_name));
+            ref.files=dt.files;part.value=m.part;bpm.value=gridTempo.value=d.tempo_bpm;first.value=d.start_s;
+            graph.checked=true;ref.closest('details').open=true;title.value='Hark the Herald · violon 1';
+            say('Exemple URMP chargé. Écoute le début puis lance l’analyse.');
+          }catch(e){if(current===gen)say('Exemple indisponible. Vérifie le dossier local demo-ensemble.',true);}
+          finally{example.disabled=false;}
+        });
+        card.append(cluster(example,text('URMP · 30 s avec partition et GraphNet')));
+      }
       if((piano||guitar)&&!config.missing.posture.length)card.append(h('label',{},withPose,' Inclure la posture si le corps est visible'));
       card.append(cluster(submit,cancel),text('Traitement sur cet ordinateur. Le fichier temporaire est supprimé après analyse. Seules les observations que tu gardes rejoignent ton profil.'));
       content.replaceChildren(card);
@@ -386,12 +485,12 @@
         if(!file||stream)return say('Choisis un enregistrement terminé.',true);
         if(!title.value.trim())return say('Donne un nom à la prise.',true);
         if(cal&&cal.points.length!==4)return say('Place les quatre repères sur la vidéo.',true);
-        if(graph.checked&&!ref.files.length)return say('Ajoute la partition attendue pour GraphNet.',true);
+        if(graph.checked&&!previous&&!ref.files.length)return say('Ajoute la partition attendue pour GraphNet.',true);
         if(!gridTempo.checkValidity()||!first.checkValidity()||!bpm.checkValidity())return say('Vérifie le tempo et le départ.',true);
-        const options={title:title.value.trim(),mode,reference_part:part.value.trim()||null,
+        const options={title:title.value.trim(),mode,repeat_id:previous?.id||null,reference_part:part.value.trim()||null,
           notation_bpm:gridTempo.value?+gridTempo.value:null,meter:meter.value,with_coordination:graph.checked,
           instrument:audio?source.value:posture?instrument.value:guitar?'guitare':'piano',
-          points:cal?.points||[],chord:guitar?chord.value:null,bpm:bpm.value?+bpm.value:null,first:+first.value,with_pose:withPose.checked};
+          points:cal?.points||[],chord:guitar?(chord.selectedIndex?chord.value:'observe'):null,bpm:bpm.value?+bpm.value:null,first:+first.value,with_pose:withPose.checked};
         const data=new FormData();data.append('options',JSON.stringify(options));data.append('clip',file);
         if(ref.files.length)data.append('reference',ref.files[0]);
         if(perf.files.length)data.append('performance',perf.files[0]);
@@ -415,7 +514,9 @@
               if(state.result.guitar)cal.overlay(state.result.guitar.overlay);
               out.replaceChildren(report(state.result,path,media,async e=>{
                 const b=e.currentTarget;b.disabled=true;
-                try {await request(path+'/archive',{method:'POST'});b.textContent='Enregistrée dans ma progression';await refresh();}
+                try {await request(path+'/archive',{method:'POST'});b.textContent='Enregistrée dans ma progression';
+                  if(state.result.targets)b.after(button('Rejouer le même passage',()=>choose(mode,state.result),'btn btn-primary'));
+                  await refresh();}
                 catch(err){b.disabled=false;say(err.message,true);}
               }));
               out.focus({preventScroll:true});out.scrollIntoView({block:'start'});return;
@@ -430,7 +531,7 @@
       }
     }
     for(const [mode,[name,ic]] of Object.entries(modes))tabs.append(h('button',{type:'button','data-mode':mode,onclick:()=>choose(mode)},icon(ic),name));
-    choose('audio');
+    choose(new URLSearchParams(location.search).get('mode')==='scan'?'scan':'audio');
     await refresh();
     const uid=new URLSearchParams(location.search).get('prise');
     if(uid&&!ctx.stale())await open(uid);

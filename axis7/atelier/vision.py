@@ -173,7 +173,7 @@ def guitar(frames, points, chord):
         overlay.append([round(t,3), (full[1:5]/[rgb.shape[1],rgb.shape[0]]).round(4).tolist()])
     positions = []
     for grip in gi.segment_grips(samples,win=5,min_len=3):
-        decision = gi.judge_grip(grip['dets'],chord=chord)
+        decision = gi.judge_grip(grip['dets'],chord=chord) if chord!='observe' and not gi.geometry_warnings(pts) else {'verdict':'UNCERTAIN'}
         positions.append(dict(start=round(float(grip['t0']),2),end=round(float(grip['t1']),2),
                               hint=decision['verdict'], fingers=[
                                   dict(finger=gi.FINGER_NAMES[d['finger']],string=gi.STRING_NAMES[d['string']],fret=int(d['fret']))

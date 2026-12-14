@@ -21,7 +21,7 @@ from starlette.datastructures import UploadFile
 
 from .. import learning
 from ..data import ROOT
-from . import score, notation
+from . import score, notation, practice, optical
 from .integrity import KNOWN
 
 router = APIRouter(prefix='/api/atelier',tags=['atelier'])
@@ -59,11 +59,12 @@ class Options(BaseModel):
     notation_bpm: float | None = Field(default=None,ge=20,le=320)
     meter: Literal['2/4','3/4','4/4','6/8'] = '4/4'
     with_coordination: bool = False
+    repeat_id: str | None = Field(default=None,pattern=r'^[a-f0-9]{32}$')
 
 
 @router.get('/status')
 def status():
-    return {'chords': CHORDS,'missing': {
+    return {'chords': CHORDS,'optical_missing':optical.missing(),'missing': {
         k:[p.split('/')[-1] for p in paths if not (assets/p).is_file()] +
           [m for m in MODULES[k]+['multipart'] if importlib.util.find_spec(m) is None]
         for k,paths in REQUIRED.items()}}
@@ -115,6 +116,12 @@ def run(token,job,files,options):
                 logger.warning('Atelier %s exit %s at %s',options['mode'],proc.returncode,progress.get('stage'))
                 return
             result=json.loads((base/'result.json').read_text(encoding='utf8'))
+            if options.get('repeat_id'):
+                try:
+                    previous=stored(job['learner'],options['repeat_id'])
+                    result['comparison']=practice.comparison(previous,result)
+                except HTTPException:
+                    result['comparison']={'state':'removed'}
             result.update(learner_id=job['learner'],id=job['id'],created_at=job['created_at'],title=options['title'],
                           schema='declic-atelier-v1',session=job['id'],attempt=1,graded=False)
             job.update(result=result,state='ready')
@@ -151,7 +158,7 @@ def reserve(learner,title):
 @router.post('/{learner}/live',status_code=202)
 def begin_live(learner:str, body:Options):
     check_profile(learner)
-    if body.mode!='posture' or not body.title.strip():
+    if body.mode!='posture' or not body.title.strip() or body.repeat_id:
         raise HTTPException(422,'Posture uniquement.')
     if status()['missing']['posture']:
         raise HTTPException(503,'Installe le détecteur de posture avant la capture.')
@@ -234,10 +241,16 @@ async def create(learner:str,request:Request):
         raise HTTPException(422,'Vérifie les fichiers de cette prise.')
     if o.mode in ('piano','guitar') and (len(o.points)!=4 or any(not 0<=x<=1 for pt in o.points for x in pt)):
         raise HTTPException(422,'Quatre points de calibration sont nécessaires.')
-    if o.mode=='guitar' and (o.chord not in CHORDS or o.instrument!='guitare'):
+    if o.mode=='guitar' and (o.chord not in (*CHORDS,'observe') or o.instrument!='guitare'):
         raise HTTPException(422,'Accord non pris en charge.')
     violin = o.mode=='audio' and o.instrument=='violon'
-    if o.with_coordination and (not violin or 'reference' not in files):
+    previous=None
+    if o.repeat_id:
+        previous=await run_in_threadpool(stored,learner,o.repeat_id)
+        if ('reference' in files or not previous.get('targets') or o.mode not in ('audio','piano')
+                or previous['instrument']!=o.instrument or previous['mode']!=o.mode):
+            raise HTTPException(422,'Choisis la même activité et réutilise uniquement la référence enregistrée.')
+    if o.with_coordination and (not violin or ('reference' not in files and not previous)):
         raise HTTPException(422,'GraphNet nécessite une référence indépendante pour le violon.')
     if (o.mode in ('piano','audio') and not violin and o.instrument!='piano') or (o.with_pose and o.mode not in ('piano','guitar')):
         raise HTTPException(422,'Mode incompatible.')
@@ -247,7 +260,29 @@ async def create(learner:str,request:Request):
     if not o.title.strip():
         raise HTTPException(422,'Nom de prise requis.')
     token,job=reserve(learner,o.title.strip())
-    job['future']=pool.submit(run,token,job,files,dict(o.model_dump(),suffix=suffix))
+    options=dict(o.model_dump(),suffix=suffix)
+    if previous:
+        options.update(targets=practice.reuse(previous,o.first),reference_sha256=previous['reference_sha256'],
+                       reference_part=previous.get('reference_part'),bpm=previous.get('tempo_bpm'))
+    job['future']=pool.submit(run,token,job,files,options)
+    return {'token':token}
+
+
+@router.post('/{learner}/scan',status_code=202)
+async def scan(learner:str,request:Request):
+    from starlette.concurrency import run_in_threadpool
+    await run_in_threadpool(check_profile,learner)
+    if optical.missing():
+        raise HTTPException(503,'Ressources de reconnaissance optique absentes.')
+    data=bytearray()
+    async for chunk in request.stream():
+        if len(data)+len(chunk)>8_000_000:
+            raise HTTPException(413,'Réduis la page à 8 Mo maximum.')
+        data.extend(chunk)
+    if not data.startswith((b'\x89PNG\r\n\x1a\n',b'\xff\xd8\xff')):
+        raise HTTPException(415,'Choisis une page PNG ou JPEG.')
+    token,job=reserve(learner,'Lecture de partition')
+    job['future']=pool.submit(run,token,job,{'clip':data},dict(mode='optical',title=job['title']))
     return {'token':token}
 
 
@@ -276,6 +311,8 @@ def archive(learner:str,token:str):
     if job['state']!='ready':
         raise HTTPException(409,'Analyse non terminée.')
     report=job['result']
+    if report['mode']=='optical':
+        raise HTTPException(422,'Cette lecture provisoire reste temporaire.')
     with learning.connect(write=True) as db:
         learning._learner(db,learner)
         # Never save video overlays, landmarks, filenames or media.
@@ -348,7 +385,7 @@ def remove(learner:str,uid:str):
 def export(learner:str,source:Literal['history','jobs'],uid:str,ext:Literal['mid','musicxml','json']):
     check_profile(learner)
     report=stored(learner,uid) if source=='history' else owned(learner,uid).get('result')
-    if not report or (ext!='json' and not report.get('notes')):
+    if not report or report.get('mode')=='optical' or (ext!='json' and not report.get('notes')):
         raise HTTPException(404,'Export indisponible.')
     payload={'mid':lambda:score.midi(report['notes'],report.get('instrument')),
              'musicxml':lambda:notation.xml(report['notation']) if 'notation' in report else score.musicxml(report['notes']),

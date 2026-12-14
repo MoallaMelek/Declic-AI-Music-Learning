@@ -108,6 +108,7 @@ def align(reference, notes, start):
     delta = [d for i,j,d in pairs]
     for i,j,d in pairs:
         notes[j]['delta_ms'] = d
+        notes[j]['target_index'] = i
     center = median(delta) if delta else None
     return dict(first_s=start, tolerance_ms=250, matched=len(delta), expected=len(reference),
                 coverage=round(len(delta)/len(reference),3),
