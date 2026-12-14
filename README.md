@@ -167,7 +167,7 @@ Détails, mesures de performance et captures avant / après : [`docs/LIQUID_GLAS
 
 ## Atelier instrumental
 
-Ouvre **Partition → Atelier instrumental** ou **Pratiquer → Avec ton instrument** pour transcrire du piano, comparer une prise à sa partition, observer les doigtés ou travailler la posture. Garde les observations utiles dans **Progression**. Les notes du relevé sont des estimations. Elles ne modifient pas les niveaux ou le modèle prédictif.
+Ouvre **Partition → Atelier instrumental** ou **Pratiquer → Avec ton instrument** pour transcrire du piano ou du [violon](docs/VIOLON.md), comparer une prise à sa partition, observer les doigtés ou travailler la posture. Garde les observations utiles dans **Progression**. Les notes du relevé sont des estimations. Elles ne modifient pas les niveaux ou le modèle prédictif.
 
 [Installation, architecture, ressources et résultats des vérifications](docs/ATELIER.md) · [Interface](web/atelier.html) · [Tests](tests/test_atelier.py)
 

@@ -2,7 +2,7 @@
 (function (DS) {
   const {h, icon, fmt} = DS;
   const modes = {
-    audio: ['Transcrire', 'staff', 'Du piano à la partition', 'Repère les notes jouées dans ton enregistrement et compare-les à une partition si tu en as une.'],
+    audio: ['Transcrire', 'staff', 'Du piano ou du violon à la partition', 'Repère les notes jouées dans ton enregistrement et compare-les à une partition si tu en as une.'],
     piano: ['Piano', 'keys', 'Quel doigt joue la note ?', 'Filme les 88 touches de dessus, graves à gauche, avec une caméra fixe. Le son de la vidéo sert à repérer les notes.'],
     guitar: ['Guitare', 'guitar', 'Observer un accord', 'Garde le manche horizontal et tiens un seul accord. Montre le sillet et la douzième frette. Les positions estimées restent incertaines.'],
     posture: ['Posture', 'user', 'Observer sa posture', 'Place la caméra à environ deux mètres, de profil, tête et genoux visibles. Reste stable les six premières secondes pour la calibration.']
@@ -125,7 +125,24 @@
         stats([notes.length,'notes'],[note(Math.min(...notes.map(n=>n.pitch)))+' – '+note(Math.max(...notes.map(n=>n.pitch))),'étendue'],
           [num(Math.max(...notes.map(n=>n.end)))+' s','fin de la dernière note']),
         roll(notes,media),text(media?'Clique sur le relevé pour réécouter un passage.':'Lecture de gauche à droite, du grave en bas à l’aigu en haut.'));
-      if(r.note_source==='audio')item.append(text('Des attaques peuvent manquer ou être confondues. Le MusicXML conserve les temps sans inventer de mesures ni de rythme écrit.'));
+      if(r.notation){
+        const g=r.notation, how={estimated:'estimé',configured:'choisi',fallback:'par défaut'}[g.source];
+        item.append(h('h3',{text:'Partition de violon'}),
+          text(g.meter+' · '+num(g.bpm)+' BPM ('+how+') · première attaque à '+num(g.origin_s)+' s.'),
+          window.violinSheet(url+'/export/musicxml'),
+          text('Aperçu simplifié du MusicXML, arrondi à la double croche. Déplacement médian des débuts et fins de notes de '+num(g.median_shift_ms)+' ms. Le MIDI conserve le jeu original.'),
+          text('Notes estimées, à vérifier à l’oreille. Certaines attaques peuvent manquer ou être confondues.'));
+        if(r.reference_after_end)item.append(text(r.reference_after_end+' notes de la référence hors extrait, exclues de la comparaison.'));
+        if(r.coordination){
+          const s=r.coordination.summary;
+          item.append(h('h3',{text:'Bilan croisé · partie '+r.reference_part}),
+            stats([s.notes,'attaques attendues'],[num(s.median_offset_ms)+' ms','médiane GraphNet'],
+              [r.alignment.median_ms==null?'—':num(r.alignment.median_ms)+' ms','médiane MUSC']),
+            text('GraphNet estime le décalage des attaques attendues. MUSC utilise uniquement les notes associées. Une valeur négative indique une avance.'),
+            text(s.alignment_suspect||r.alignment.coverage<.5?'Vérifie la partie, le tempo et le départ avant de conclure.':
+              pct(s.within_tolerance)+' des attaques évaluées par GraphNet sont à ±'+s.tolerance_ms+' ms.'));
+        }
+      }else if(r.note_source==='audio')item.append(text('Des attaques peuvent manquer ou être confondues. Le MusicXML conserve les temps sans inventer de mesures ni de rythme écrit.'));
       if(r.alignment) {
         const a=r.alignment;
         item.append(h('h3',{text:'Comparaison avec la partition'}),stats([a.matched+' / '+a.expected,'notes associées'],[a.missing.length,'non retrouvées'],[a.extra.length,'supplémentaires']),
@@ -180,6 +197,7 @@
     const base='/api/atelier/'+encodeURIComponent(ctx.id);
     const config=await request('/api/atelier/status');
     if(ctx.stale())return null;
+    let audioInstrument='piano';
     let gen=0,job=null,blob=null,stream=null,media=null,cal=null;
     const tabs=h('div',{class:'at-tabs',role:'group','aria-label':'Activité'});
     const content=h('div',{class:'at-main'}),out=h('div',{class:'at-result','aria-live':'polite',tabindex:-1});
@@ -211,7 +229,7 @@
       const rows=await request(base+'/history');
       if(ctx.stale())return;
       list.replaceChildren(...rows.map(row=>h('li',{},h('button',{type:'button',onclick:()=>open(row.id)},
-        h('strong',{text:row.title}),h('small',{text:modes[row.mode][0]+' · '+fmt.dateTime(row.created_at)})))));
+        h('strong',{text:row.title}),h('small',{text:(row.instrument||modes[row.mode][0])+' · '+fmt.dateTime(row.created_at)})))));
       if(!rows.length)list.append(h('li',{},wave(),text('Tes prises apparaîtront ici quand tu choisiras de les garder.')));
     }
     async function open(id) {
@@ -220,6 +238,7 @@
       try {
         const r=await request(url);
         if(ctx.stale()||gen!==current)return;
+        if(r.mode==='audio')audioInstrument=r.instrument;
         content.replaceChildren(button('Nouvelle prise',()=>choose(r.mode)));
         for(const b of tabs.children)b.setAttribute('aria-pressed',String(b.dataset.mode===r.mode));
         out.replaceChildren(report(r,url,null,null,async()=>{
@@ -235,8 +254,16 @@
       const current=gen, audio=mode==='audio', posture=mode==='posture', guitar=mode==='guitar', piano=mode==='piano';
       for(const b of tabs.children)b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
       const title=h('input',{required:true,maxlength:80,placeholder:'Ex. Nocturne, mesures 1 à 4',value:modes[mode][0]+' · '+new Date().toLocaleDateString('fr-FR')});
+      const violin=audio&&audioInstrument==='violon';
+      const source=select(['piano','violon']);
+      source.value=audioInstrument;
+      source.onchange=()=>{audioInstrument=source.value;choose('audio');};
+      const gridTempo=h('input',{type:'number',min:20,max:320,step:.1,placeholder:'Estimation automatique'});
+      const meter=select(['4/4','3/4','2/4','6/8']);
+      const part=h('input',{maxlength:80,placeholder:'Ex. P1'});
+      const graph=h('input',{type:'checkbox'});
       const chord=select(config.chords), instrument=select(['piano','guitare','violon','batterie']);
-      const clip=h('input',{type:'file',accept:audio?'.wav,.flac':'.mp4','aria-label':'Enregistrement'});
+      const clip=h('input',{type:'file',accept:violin?'.wav,.flac,.mp3':audio?'.wav,.flac':'.mp4','aria-label':'Enregistrement'});
       const ref=h('input',{type:'file',accept:'.mid,.midi,.xml,.musicxml'});
       const perf=h('input',{type:'file',accept:'.mid,.midi'});
       const bpm=h('input',{type:'number',min:20,max:320,step:.1,placeholder:'Celui de la partition'});
@@ -247,9 +274,13 @@
       const submit=button('Analyser la prise',run,'btn btn-primary');
       const cancel=button('Annuler',()=>{choose(mode);say('Traitement annulé.');});
       cancel.hidden=true;
-      const missing=config.missing[mode];
+      const missing=config.missing[violin?'violin':mode];
       const card=panel(h('h2',{text:modes[mode][2]}),text(modes[mode][3]),
-        h('div',{class:'at-fields'},field('Nom de la prise',title),guitar?field('Accord tenu',chord):posture?field('Instrument',instrument):null));
+        h('div',{class:'at-fields'},field('Nom de la prise',title),audio?field('Instrument à transcrire',source):guitar?field('Accord tenu',chord):posture?field('Instrument',instrument):null));
+      if(violin)card.append(text('Violon seul · MUSC avec les trois têtes URMP. Sur CPU, l’analyse peut durer plus longtemps que la prise.'),
+        h('details',{},h('summary',{text:'Écriture de la partition'}),
+          h('div',{class:'at-fields'},field('Tempo écrit, en noires par minute',gridTempo),field('Mesure',meter)),
+          text('Ces réglages changent uniquement la partition. Le MIDI et la comparaison gardent les instants joués.')));
       if(missing.length) {
         card.append(text('Analyse indisponible sur cet ordinateur. Ressource à installer : '+missing.join(', ')+'.','at-message'));
         if (posture || piano) card.append(text('Installe les détecteurs avec « Installer les reperes.cmd », puis recharge cette page. Aucun accès à la caméra avant ton accord.'));
@@ -271,7 +302,7 @@
       }
       clip.onchange=()=>attach(clip.files[0]);
       card.append(h('label',{class:'at-drop'},icon(audio?'rhythm':'play'),label,
-        h('small',{text:(audio?'WAV ou FLAC · 30 premières secondes':'MP4 · 15 premières secondes · 1080p max')+' · 48 Mo max'}),clip),preview);
+        h('small',{text:(violin?'WAV, FLAC ou MP3 · 30 premières secondes':audio?'WAV ou FLAC · 30 premières secondes':'MP4 · 15 premières secondes · 1080p max')+' · 48 Mo max'}),clip),preview);
       if(posture&&navigator.mediaDevices) {
         const camera=button('Activer la caméra',async()=>{
           if(stream) {
@@ -343,7 +374,9 @@
       }
       if(piano)card.append(h('details',{},h('summary',{text:'J’ai déjà le MIDI de cette prise'}),field('MIDI joué, synchronisé au début de la vidéo',perf),text('Il remplace la détection audio. N’utilise pas ici la partition attendue.')));
       if(audio||piano)card.append(h('details',{},h('summary',{text:'Comparer avec une partition'}),h('div',{class:'stack'},
-        field('Référence · MIDI ou MusicXML, une partie, 500 ko max',ref),
+        field('Référence · MIDI ou MusicXML, 500 ko max',ref),
+        field('Partie si plusieurs instruments',part),
+        violin?h('label',{},graph,' Comparer aussi avec GraphNet (prise monodique WAV ou FLAC, 4 à 30 s, 12 Mo max)'):null,
         h('div',{class:'at-fields'},field('Tempo en BPM',bpm),field('Première attaque attendue (s)',first)),
         text('Choisis exactement le même passage. Le tempo reste fixe sauf si la partition contient ses propres changements et que tu laisses le tempo vide.'))));
       if((piano||guitar)&&!config.missing.posture.length)card.append(h('label',{},withPose,' Inclure la posture si le corps est visible'));
@@ -353,8 +386,11 @@
         if(!file||stream)return say('Choisis un enregistrement terminé.',true);
         if(!title.value.trim())return say('Donne un nom à la prise.',true);
         if(cal&&cal.points.length!==4)return say('Place les quatre repères sur la vidéo.',true);
-        if(!first.checkValidity()||!bpm.checkValidity())return say('Vérifie le tempo et le départ.',true);
-        const options={title:title.value.trim(),mode,instrument:posture?instrument.value:guitar?'guitare':'piano',
+        if(graph.checked&&!ref.files.length)return say('Ajoute la partition attendue pour GraphNet.',true);
+        if(!gridTempo.checkValidity()||!first.checkValidity()||!bpm.checkValidity())return say('Vérifie le tempo et le départ.',true);
+        const options={title:title.value.trim(),mode,reference_part:part.value.trim()||null,
+          notation_bpm:gridTempo.value?+gridTempo.value:null,meter:meter.value,with_coordination:graph.checked,
+          instrument:audio?source.value:posture?instrument.value:guitar?'guitare':'piano',
           points:cal?.points||[],chord:guitar?chord.value:null,bpm:bpm.value?+bpm.value:null,first:+first.value,with_pose:withPose.checked};
         const data=new FormData();data.append('options',JSON.stringify(options));data.append('clip',file);
         if(ref.files.length)data.append('reference',ref.files[0]);

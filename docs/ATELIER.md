@@ -4,13 +4,15 @@
 
 Ouvre **Pupitre.cmd** dans le dossier de cette version, puis **Partition → Atelier instrumental** ou **Pratiquer → Avec ton instrument**. Le serveur cherche un port libre sur 127.0.0.1, à partir de 8000. Chaque lancement affiche la révision réellement servie. Ferme la console du serveur pour arrêter cette instance. Deux copies de Pupitre ont des bases distinctes. Continue dans le même dossier pour retrouver tes nouvelles prises.
 
-1. **Transcrire** accepte un piano seul en WAV ou FLAC mono/stéréo. Seules les 30 premières secondes sont lues. Pour comparer, joins une seule partie MIDI ou MusicXML et indique le début attendu dans la prise. Un tempo explicite remplace la carte de tempo. Ne compare pas une longue œuvre à un extrait.
+1. **Transcrire** accepte un piano seul en WAV ou FLAC ou un [violon seul](VIOLON.md) en WAV, FLAC ou MP3. Choisis l’instrument avant le fichier. Seules les 30 premières secondes sont lues. Pour comparer, joins un fichier MIDI ou MusicXML, précise la partie si nécessaire et indique le début attendu dans la prise. Un tempo explicite remplace la carte de tempo. Ne compare pas une longue œuvre à un extrait.
 2. **Piano** utilise jusqu’à 15 s de MP4 à l’endroit, avec une caméra fixe, 88 touches visibles, graves à gauche. Place les coins arrière gauche, arrière droit, avant droit, avant gauche. Vérifie les lignes sur les touches. Le son de la vidéo fournit les notes, sauf si tu joins le MIDI synchronisé de ce que tu as effectivement joué. Un autre fichier sert de partition cible. Aucune compensation automatique pour un MIDI décalé.
 3. **Guitare** utilise un seul accord ouvert tenu. Clique le sillet côté mi grave puis mi aigu, puis les mêmes points sur le fil de la 12e frette. Les repères jaunes sont des hypothèses. Une capture de faible contraste peut ne donner aucune position. Les accords proposés proviennent de la table O05.
 4. **Posture** utilise la caméra après accord ou une vidéo MP4. Montre la tête, les épaules, les hanches et les genoux, de préférence de profil. Reste stable pendant la calibration. Le suivi en direct est limité à une minute. Au changement de page, la caméra est coupée. Le résultat est un conseil de placement, sans interprétation médicale.
 5. **Garder dans ma progression** enregistre les mesures. La prise peut être relue, exportée ou supprimée. Les fichiers médias et les points corporels ne sont pas archivés. Les observations enregistrées font partie de l’export du profil. Un export JSON peut contenir des identifiants privés.
 
-Le Bilan croisé du jeu individuel retrouve les prises d’atelier enregistrées du même profil avec exactement les mêmes octets audio (SHA-256). Réencoder le fichier change son empreinte. Ce lien indique une prise commune, sans supposer des partitions identiques. Les pistes collectives restent distinctes.
+Le Bilan croisé du jeu individuel retrouve les prises d’atelier enregistrées du même profil avec exactement les mêmes octets audio (SHA-256). Réencoder le fichier change son empreinte. La mention de référence commune exige également la même partition, la même partie, le même instrument, le même tempo et le même départ. Les pistes collectives restent distinctes.
+
+Pour le violon, consulte [les ressources MUSC, la démo URMP, les mesures CPU et les limites](VIOLON.md).
 
 ## Installation sur un autre PC
 

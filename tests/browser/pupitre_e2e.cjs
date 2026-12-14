@@ -86,6 +86,44 @@ server.stderr.on('data',x=>process.stderr.write(x));
   await click('Posture');
   await page.getByText('Observer sa posture').waitFor();
   await click('Transcrire');
+  if(process.env.DECLIC_TEST_VIOLIN) {
+    await page.getByLabel('Instrument à transcrire').selectOption('violon');
+    await page.getByLabel('Enregistrement',{exact:true}).setInputFiles(path.resolve(process.env.DECLIC_TEST_VIOLIN));
+    await page.getByText('Écriture de la partition',{exact:true}).click();
+    await page.getByLabel('Tempo écrit, en noires par minute').fill('115.9');
+    await page.getByRole('combobox',{name:/^Mesure/}).selectOption('3/4');
+    await page.getByText('Comparer avec une partition').click();
+    await page.getByLabel(/Référence · MIDI/).setInputFiles(path.join(root,'runtime/demo-ensemble/Sco_13_Hark_vn_vn_va.mid'));
+    await page.getByLabel('Partie si plusieurs instruments').fill('P1');
+    await page.getByLabel('Tempo en BPM').fill('115.9');
+    await page.getByLabel(/Première attaque attendue/).fill('3.11');
+    await page.getByLabel(/Comparer aussi avec GraphNet/).check();
+    await click('Analyser la prise');
+    await page.locator('.at-score svg').first().waitFor({timeout:200000});
+    await page.getByText('Bilan croisé · partie P1').waitFor();
+    for(const name of ['MIDI','MusicXML','Données JSON']){
+      const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('link',{name,exact:true}).click()]);
+      const bytes=fs.readFileSync(await download.path());
+      if(name==='MIDI')assert.equal(bytes.toString('ascii',0,4),'MThd');
+      if(name==='MusicXML')assert.match(bytes.toString(),/<beats>3<\/beats>/);
+      if(name==='Données JSON')assert.equal(JSON.parse(bytes).notation.meter,'3/4');
+    }
+    if(process.env.DECLIC_SCORE_CAPTURE)await page.locator('.at-score').screenshot({path:process.env.DECLIC_SCORE_CAPTURE});
+    if(await page.getByRole('button',{name:'Suivantes',exact:true}).isVisible()){
+      await click('Suivantes');await click('Précédentes');
+    }
+    await page.setViewportSize({width:390,height:844});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await page.setViewportSize({width:1280,height:900});
+    await click('Garder dans ma progression');
+    await page.locator('.at-history button').waitFor();
+    await go('progression.html');
+    await page.getByRole('link',{name:/violon · .* notes estimées/}).first().click();
+    await page.locator('.at-score svg').first().waitFor();
+    await click('Nouvelle prise');
+    await page.getByLabel('Instrument à transcrire').selectOption('piano');
+    console.log('PASS violin, sheet, reference, GraphNet and saved observation');
+  }
   if(process.env.DECLIC_TEST_WAV) {
     await page.getByLabel('Enregistrement',{exact:true}).setInputFiles(path.resolve(process.env.DECLIC_TEST_WAV));
     await click('Analyser la prise');
@@ -95,7 +133,7 @@ server.stderr.on('data',x=>process.stderr.write(x));
       assert.ok(fs.statSync(await download.path()).size>40);
     }
     await click('Garder dans ma progression');
-    await page.locator('.at-history button').waitFor();
+    await page.locator('.at-history button').first().waitFor();
     await go('progression.html');
     await page.getByText('Toutes mes prises').waitFor();
     await page.locator('a[href*="atelier.html?prise"]').first().click();

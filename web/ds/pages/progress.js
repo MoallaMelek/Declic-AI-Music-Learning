@@ -20,7 +20,7 @@
         atelier.lastChild.textContent = 'Toutes mes prises';
         for (const row of rows.slice(0,3)) {
           atelier.insertBefore(h('a', {href:'/web/atelier.html?prise='+row.id,
-            text:row.title+' · '+fmt.dateTime(row.created_at)}), atelier.lastChild);
+            text:row.title+(row.instrument==='violon'&&row.note_count?' · violon · '+row.note_count+' notes estimées':'')+' · '+fmt.dateTime(row.created_at)}), atelier.lastChild);
         }
       }).catch(() => {});
     if (!t.attempts.length) return h('div', {class: 'page'}, head, atelier, h('div', {class: 'empty'}, h('h2', {text: 'Ta progression commencera avec ta première séance'}),

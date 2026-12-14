@@ -26,7 +26,7 @@
     if (ctx.stale()) return null;
     const head = h('header', {class: 'page-head'}, h('h1', {text: 'Jouer avec la partition'}),
       h('p', {text: 'Enregistre un passage sur ton instrument et donne sa partition : DÉCLIC mesure, note par note, si tu joues en avance ou en retard.'}));
-    head.append(h('a', {href:'/web/atelier.html', text:'Piano seul ou polyphonique ? Transcrire une prise et comparer ses notes'}));
+    head.append(h('a', {href:'/web/atelier.html', text:'Piano ou violon ? Transcrire une prise et comparer ses notes'}));
     const result = h('section', {id: 'resultat', class: 'stack', 'aria-live': 'polite', tabindex: '-1'});
     const history = h('div', {class: 'stack'});
     const state = {takes: past.analyses};
@@ -66,7 +66,7 @@
         .then(r => r.ok ? r.json() : []).then(rows => {
           if (ctx.stale() || result.dataset.id !== a.id) return;
           for (const row of rows) linkBox.append(h('a',{href:'/web/atelier.html?prise='+row.id,
-            text:'Même fichier audio · '+row.title+' · voir les notes estimées'}));
+            text:(row.same_reference?'Même prise et même référence · '+row.matched+' notes associées · ':'Même fichier audio · ')+row.title+' · voir les notes estimées'}));
         }).catch(() => {});
       result.focus({preventScroll: true});
       result.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'});

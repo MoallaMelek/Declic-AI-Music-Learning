@@ -5,11 +5,13 @@ from statistics import median
 from xml.etree import ElementTree as ET
 
 
-def midi(notes):
+def midi(notes, instrument='piano'):
     import mido
     performance = mido.MidiFile(type=0, ticks_per_beat=960)
     track = performance.add_track()
     track.append(mido.MetaMessage('set_tempo', tempo=500000))
+    if instrument == 'violon':
+        track.append(mido.Message('program_change', program=40))
     events = []
     for n in notes:
         t = round(n['start'] * 1920)

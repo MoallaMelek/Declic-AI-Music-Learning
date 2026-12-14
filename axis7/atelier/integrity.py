@@ -1,5 +1,10 @@
 """Known bytes installed by scripts/install_atelier.py. No model payloads."""
 KNOWN = {
+    "violin/engine.py": "b5f445163c61af3857df3a1bb54d5ee9d7ca7aa7acd679c6fb3a5c6356e0614d",
+    "violin/violin.json": "31c4d05334095faeff3ba0ab962e2705e38570f2479e19c630fe07a117608965",
+    "violin/LICENSE": "20b067f86de375aae6db0f283ab2e65de24d537733b89bd58432c101259d84cf",
+    "violin/violin_model.pt": "a913356f059be6dc930be41158ac864f7d5511889ef0b2a6b6ba75a4a8732750",
+    "violin/musc_urmp_heads (1).pt": "2d19f612aae9167a8946db870806a7e03c7672e62fa4984481c411945acc5fdf",
     "piano/reach.json": "9794cae729a0afd59f6a3ae96c5e5eef9fe1ccd788f1734e808b74776204766f",
     "audio/oaf_key_release_best.pt": "5baba4976ceba73a54b594e9caa008ef02ab77fb81314541123af5a148ca84c2",
     "guitar/guitar_core.py": "06f9e5a0fb5a74678da6af98a6ceb503326bf3757358e73f39d806c046687bd5",

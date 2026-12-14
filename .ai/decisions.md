@@ -48,3 +48,9 @@
 - Traitement borné dans un processus par prise, hors serveur de navigation.
 - Conservation explicite de mesures par profil. Même empreinte audio pour rapprocher deux analyses. Aucune note automatique issue de ces signaux.
 - Conservation de la représentation MultimodalGRU et de toutes les preuves scientifiques. Exports MIDI et MusicXML temporels, notation par Transformer indisponible.
+
+## Violon · 14 décembre 2026
+
+- Choix explicite de l’instrument dans le parcours audio. Installation locale vérifiée hors Git, modèle chargé dans le processus de la prise.
+- Temps du signal pour les notes, le MIDI et la comparaison. Grille indépendante pour le MusicXML et son aperçu. Le piano conserve son export sans mesure.
+- GraphNet facultatif sur référence fournie, mesures séparées et conservation explicite par profil. Aucun changement à MultimodalGRU.

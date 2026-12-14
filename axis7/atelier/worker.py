@@ -146,7 +146,7 @@ def performed_midi(data):
 def provenance(options):
     from axis7.atelier.integrity import KNOWN
     mode = options['mode']
-    groups = {mode}
+    groups = {'violin'} if mode=='audio' and options.get('instrument')=='violon' else {mode}
     if mode=='piano' and not Path('performance').exists():
         groups.add('audio')
     if options.get('with_pose'):
@@ -195,8 +195,29 @@ def live_feedback(info):
     progress('Direct',feedback=info)
 
 
+def compare_coordination(output, reference):
+    from axis7 import coordination_service as graph
+    progress('Coordination avec GraphNet')
+    try:
+        # Keep the original bytes and clock. Never feed transcribed notes back as targets.
+        if Path('clip').stat().st_size > graph.MAX_AUDIO_BYTES or output['duration_s'] < 4:
+            raise graph.Refused('format','GraphNet demande au moins 4 s et au plus 12 Mo.')
+        import soundfile as sf
+        if sf.info('clip').duration > 30:
+            raise graph.Refused('duree','Découpe le même passage de 30 s maximum pour GraphNet.')
+        result = graph.analyze(Path('clip').read_bytes(),'violon',reference)
+        output['coordination']=result
+        output['models']['coordination']='GraphNet'
+    except graph.Refused as exc:
+        output['missing'].append('GraphNet · '+exc.detail)
+    except (ImportError, OSError, RuntimeError, ValueError, KeyError):
+        output['missing'].append('GraphNet indisponible. La transcription reste exploitable.')
+
+
 def analyse(options):
-    from axis7.atelier import score,vision
+    from axis7.atelier import score
+    if options['mode'] != 'audio':
+        from axis7.atelier import vision
     kind = options['mode']
     output = dict(mode=kind,instrument=options['instrument'],units={'start':'s','end':'s','pitch':'MIDI','delta_ms':'ms'},
                   source_sha256='live' if options.get('live') else hashlib.sha256(Path('clip').read_bytes()).hexdigest(),missing=[],models={})
@@ -220,6 +241,18 @@ def analyse(options):
             data = Path('performance').read_bytes()
             notes = performed_midi(data)
             output.update(note_source='midi',performance_sha256=hashlib.sha256(data).hexdigest())
+        elif options['instrument']=='violon':
+            from axis7.atelier import violin, notation
+            try:
+                notes,duration,elapsed,device = violin.transcribe('clip',ASSETS/'violin',progress)
+            except ValueError as exc:
+                raise Refusal(str(exc)) from exc
+            output.update(note_source='audio',duration_s=duration,inference_s=elapsed)
+            output['models']['audio']='MUSC · têtes URMP · '+device.upper()
+            output['musc_revision']='17e198cad1f355c566a26a6d58ee0559fd198ffa'
+            output['units'].update(inference_s='s',duration_s='s',velocity='MIDI, estimée')
+            progress('Écriture de la partition')
+            output['notation']=notation.describe(notes,options.get('notation_bpm'),options.get('meter','4/4'))
         else:
             notes,delta,duration = transcribe(kind=='piano')
             output.update(note_source='audio',av_offset_ms=delta,duration_s=duration)
@@ -236,14 +269,23 @@ def analyse(options):
                 if b'<!ENTITY' in data.upper() or b'\x00' in data and not data.startswith(b'MThd'):
                     raise Refusal('Référence non prise en charge.')
                 parsed = read_score('partition'+options['suffix'],data)
-                _,ref = notes_from_score(parsed,None,options['bpm'],options['first'])
+                part,ref = notes_from_score(parsed,options.get('reference_part'),options['bpm'],options['first'])
+                output['reference_part']=part
+                if 'notation' in output:
+                    inside=[n for n in ref if n[0]<duration]
+                    output['reference_after_end']=len(ref)-len(inside)
+                    ref=inside
+                    if not ref:
+                        raise Refusal('Aucune attaque attendue dans cet extrait. Vérifie le départ.')
                 if not 1<=len(ref)<=800:
                     raise Refusal('Choisis une référence de 1 à 800 notes.')
                 output['alignment']=score.align(ref,notes,options['first'])
                 output['reference_sha256']=hashlib.sha256(data).hexdigest()
                 output['tempo_bpm']=options['bpm']
+                if options.get('with_coordination'):
+                    compare_coordination(output,ref)
             except Refused as e:
-                raise Refusal('Partition illisible ou ambiguë. Choisis une seule partie avec son tempo.') from e
+                raise Refusal(e.detail[:350]) from e
         if kind=='piano':
             progress('Suivi des mains')
             output['piano']=vision.hands(frames(),points,notes)

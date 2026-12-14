@@ -55,3 +55,6 @@
  .at-panel .btn { white-space:normal }
  .at-readout { gap:10px 16px }
 }
+
+.at-score {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,305px),1fr));gap:4px;background:#fffdf6;color:#242722;padding:12px;border-radius:12px}
+.at-score svg {display:block;width:100%;max-width:480px;margin:auto}

@@ -21,7 +21,8 @@ from starlette.datastructures import UploadFile
 
 from .. import learning
 from ..data import ROOT
-from . import score
+from . import score, notation
+from .integrity import KNOWN
 
 router = APIRouter(prefix='/api/atelier',tags=['atelier'])
 assets = ROOT/'runtime/atelier'
@@ -32,6 +33,7 @@ logger = logging.getLogger('atelier')
 TTL = 900
 CHORDS = ('C','G','D','A','E','Am','Em','Dm','E7','A7','D7','G7','Cmaj7')
 REQUIRED = {
+    'violin':[p for p in KNOWN if p.startswith('violin/')],
     'audio':['audio/oaf_key_release_best.pt'],
     'piano':['hand_landmarker.task','piano/pipeline_config.json','piano/m1_best.pt','piano/m2_best.pt',
              'piano/best_model.pt','piano/prior_best.pt','piano/reach.json'],
@@ -39,7 +41,7 @@ REQUIRED = {
     'posture':['pose_landmarker_heavy.task','posture/coach.py','posture/extract.py','posture/live.py',
                'posture/seuils.py','posture/deep_opinion.py','posture/data.py','posture/model.py']
 }
-MODULES = {'audio':['soundfile','torchaudio','mido'],'guitar':['av','cv2','torchvision'],
+MODULES = {'violin':['soundfile','torch','torchaudio','scipy','mido'],'audio':['soundfile','torchaudio','mido'],'guitar':['av','cv2','torchvision'],
            'piano':['av','cv2','mediapipe','mido'],'posture':['av','cv2','mediapipe']}
 
 
@@ -53,6 +55,10 @@ class Options(BaseModel):
     bpm: float | None = Field(default=None,ge=20,le=320)
     first: float = Field(default=0,ge=0,le=30)
     with_pose: bool = False
+    reference_part: str | None = Field(default=None,min_length=1,max_length=80)
+    notation_bpm: float | None = Field(default=None,ge=20,le=320)
+    meter: Literal['2/4','3/4','4/4','6/8'] = '4/4'
+    with_coordination: bool = False
 
 
 @router.get('/status')
@@ -214,6 +220,8 @@ async def create(learner:str,request:Request):
                 raise HTTPException(422,'Taille du fichier invalide.')
             if key=='clip':
                 ok=(data[:4]==b'fLaC' or (data[:4]==b'RIFF' and data[8:12]==b'WAVE')) if o.mode=='audio' else data[4:8]==b'ftyp'
+                if o.mode=='audio' and o.instrument=='violon':
+                    ok = ok or data.startswith(b'ID3') or (data[0]==255 and data[1]&224==224)
             else:
                 is_midi=data[:4]==b'MThd'
                 ok=is_midi or (key=='reference' and b'<score-partwise' in data[:4096])
@@ -228,10 +236,13 @@ async def create(learner:str,request:Request):
         raise HTTPException(422,'Quatre points de calibration sont nécessaires.')
     if o.mode=='guitar' and (o.chord not in CHORDS or o.instrument!='guitare'):
         raise HTTPException(422,'Accord non pris en charge.')
-    if o.mode in ('piano','audio') and o.instrument!='piano' or o.with_pose and o.mode not in ('piano','guitar'):
+    violin = o.mode=='audio' and o.instrument=='violon'
+    if o.with_coordination and (not violin or 'reference' not in files):
+        raise HTTPException(422,'GraphNet nécessite une référence indépendante pour le violon.')
+    if (o.mode in ('piano','audio') and not violin and o.instrument!='piano') or (o.with_pose and o.mode not in ('piano','guitar')):
         raise HTTPException(422,'Mode incompatible.')
     missing=status()['missing']
-    if missing[o.mode] or (o.mode=='piano' and 'performance' not in files and missing['audio']):
+    if missing["violin" if violin else o.mode] or (o.mode=='piano' and 'performance' not in files and missing['audio']):
         raise HTTPException(503,'Ressources locales incomplètes pour cette analyse.')
     if not o.title.strip():
         raise HTTPException(422,'Nom de prise requis.')
@@ -284,14 +295,31 @@ def history(learner:str,response:Response,take:str|None=None):
     with learning.connect() as db:
         learning._learner(db,learner)
         args=[learner]
-        query='SELECT id,title,created_at,mode FROM atelier WHERE learner=?'
+        query="""SELECT id,title,created_at,mode,
+                 json_extract(report,'$.instrument') AS instrument,
+                 json_array_length(report,'$.notes') AS note_count,
+                 json_extract(report,'$.alignment.matched') AS matched,
+                 json_extract(report,'$.reference_sha256') AS hash,
+                 json_extract(report,'$.reference_part') AS part,
+                 json_extract(report,'$.tempo_bpm') AS bpm,
+                 json_extract(report,'$.alignment.first_s') AS onset
+                 FROM atelier WHERE learner=?"""
         if take:
-            row=db.execute('SELECT audio FROM coordination_analyses WHERE id=? AND learner=?',(take,learner)).fetchone()
+            row=db.execute('SELECT audio,reference,instrument FROM coordination_analyses WHERE id=? AND learner=?',(take,learner)).fetchone()
             if not row:
                 raise HTTPException(404,'Prise inconnue.')
             query+=' AND source_sha256=?'
             args.append(json.loads(row['audio'])['sha256'])
-        return [dict(r) for r in db.execute(query+' ORDER BY created_at DESC LIMIT 100',args)]
+        rows=[]
+        for record in db.execute(query+' ORDER BY created_at DESC LIMIT 100',args):
+            item={k:record[k] for k in ('id','title','created_at','mode','instrument','note_count','matched')}
+            if take:
+                ref=json.loads(row['reference'])
+                item['same_reference']=bool(record['hash'] and record['instrument']==row['instrument']
+                    and record['hash']==ref.get('sha256') and record['part']==ref.get('part')
+                    and record['bpm']==ref.get('tempo_bpm') and record['onset']==ref.get('start_s'))
+            rows.append(item)
+        return rows
 
 
 def stored(learner,uid):
@@ -322,7 +350,8 @@ def export(learner:str,source:Literal['history','jobs'],uid:str,ext:Literal['mid
     report=stored(learner,uid) if source=='history' else owned(learner,uid).get('result')
     if not report or (ext!='json' and not report.get('notes')):
         raise HTTPException(404,'Export indisponible.')
-    payload={'mid':lambda:score.midi(report['notes']),'musicxml':lambda:score.musicxml(report['notes']),
+    payload={'mid':lambda:score.midi(report['notes'],report.get('instrument')),
+             'musicxml':lambda:notation.xml(report['notation']) if 'notation' in report else score.musicxml(report['notes']),
              'json':lambda:json.dumps(report,ensure_ascii=False).encode()}[ext]()
     return Response(payload,media_type='application/octet-stream',headers={
         'Cache-Control':'no-store','Content-Disposition':f'attachment; filename="declic.{ext}"'})
