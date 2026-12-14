@@ -4,6 +4,10 @@ import hashlib
 import io
 from pathlib import Path
 from zipfile import ZipFile
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from axis7.atelier.integrity import LANDMARKS, KNOWN
 
 ROOT = Path(__file__).resolve().parents[1] / 'runtime' / 'atelier'
 BUNDLES = {
@@ -22,6 +26,10 @@ ALLOW = {
 
 
 def put(path, data):
+    key = path.relative_to(ROOT).as_posix()
+    expected = LANDMARKS.get(key) or KNOWN.get(key)
+    if expected and hashlib.sha256(data).hexdigest() != expected:
+        raise ValueError('Empreinte inattendue, installation annulée pour ' + key)
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists():
         if hashlib.sha256(path.read_bytes()).digest() != hashlib.sha256(data).digest():
@@ -91,7 +99,7 @@ def main():
             if (ROOT/name).exists():
                 continue
             url = f'https://storage.googleapis.com/mediapipe-models/{family}/{variant}/float16/latest/{name}'
-            with urlopen(url, timeout=35) as response:
+            with urlopen(url, timeout=100) as response:
                 data = response.read(64_000_001)
             if len(data)>64_000_000:
                 raise ValueError('Ressource trop grande.')

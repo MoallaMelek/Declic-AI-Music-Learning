@@ -144,7 +144,7 @@ def performed_midi(data):
 
 
 def provenance(options):
-    from axis7.atelier.integrity import KNOWN
+    from axis7.atelier.integrity import KNOWN, LANDMARKS
     mode = options['mode']
     groups = {'violin'} if mode=='audio' and options.get('instrument')=='violon' else {mode}
     if mode=='piano' and not Path('performance').exists():
@@ -165,8 +165,11 @@ def provenance(options):
         if name.endswith('.pt'):
             versions[name] = actual
     for group,task in [('piano','hand_landmarker.task'),('posture','pose_landmarker_heavy.task')]:
-        if group in groups and (ASSETS/task).is_file():
-            versions[task]=hashlib.sha256((ASSETS/task).read_bytes()).hexdigest()
+        if group in groups:
+            with (ASSETS/task).open('rb') as stream:
+                versions[task]=hashlib.file_digest(stream,'sha256').hexdigest()
+            if versions[task]!=LANDMARKS[task]:
+                raise Refusal('Détecteur MediaPipe modifié. Vérifie les ressources avant de reprendre.')
     return versions
 
 

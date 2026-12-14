@@ -1,3 +1,7 @@
+# Version de démonstration · 14 décembre 2026
+
+Point de reprise 849ce95, branche locale recovery/atelier-849ce95 et copies SQLite hors Git. Codex reste le seul auteur. Contrôle initial de 2 991 fichiers. Ressource pose officielle récupérée et vérifiée. Deux calibrations réelles et 42 doigtés annotés contrôlés. Prévol hors ligne via scripts/check_release.py. Étape suivante, limiter la référence à l’extrait joué, rapprocher les tentatives comparables, vérifier les dépendances optiques et le convertisseur piano.
+
 # Atelier instrumental · 14 décembre 2026
 
 Codex a écrit et vérifié cette branche locale à partir de main c682bf1. Le contrôle indépendant demandé à une nouvelle session Claude Code n’a pas abouti, faute de connexion. Voir docs/ATELIER.md pour les preuves d’inférence et les limites. Aucun apprentissage. Les bases et tous les poids restent hors du diff.

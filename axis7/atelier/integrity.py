@@ -1,4 +1,9 @@
 """Known bytes installed by scripts/install_atelier.py. No model payloads."""
+LANDMARKS = {
+    "hand_landmarker.task": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
+    "pose_landmarker_heavy.task": "64437af838a65d18e5ba7a0d39b465540069bc8aae8308de3e318aad31fcbc7b",
+}
+
 KNOWN = {
     "violin/engine.py": "b5f445163c61af3857df3a1bb54d5ee9d7ca7aa7acd679c6fb3a5c6356e0614d",
     "violin/violin.json": "31c4d05334095faeff3ba0ab962e2705e38570f2479e19c630fe07a117608965",
