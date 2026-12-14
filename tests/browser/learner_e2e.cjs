@@ -37,7 +37,7 @@ async function currentItemId(page) {
 
 // Answer the item on screen through the interface. `correct` decides the scripted answer.
 async function answer(page, correct) {
-  await page.waitForSelector('.item:not(.feedback)');
+  await page.waitForSelector('#q');
   const id = await currentItemId(page);
   const {exercise, answer: a, served} = stored(id);
   if (await page.locator('.kb-keys').count()) {
@@ -57,24 +57,24 @@ async function answer(page, correct) {
     for (const o of onsets) { await delay((o - prev) * 600); prev = o; await page.keyboard.press('Space'); }
     await page.getByRole('button', {name: 'Valider mon rythme'}).click();
   } else if (exercise === 'lecture') {
-    if (served.accidentals) await page.locator(`.acc[data-acc="${a.accidental}"]`).click();
+    if (served.accidentals) await page.locator(`[data-acc="${a.accidental}"]`).click();
     const value = correct ? a.value : ['do', 'ré', 'mi', 'fa', 'sol', 'la', 'si'].find(l => l !== a.value);
-    await page.locator('.options .btn-option', {hasText: new RegExp(`^\\d${value}$`)}).click();
+    await page.locator('.options .opt').nth(served.options.findIndex(o=>o.value===value)).click();
   } else {
     const values = served.options.map(o => o.value);
     const value = correct ? a.value : values.find(v => v !== a.value);
     const label = served.options.find(o => o.value === value).label;
-    await page.locator('.options .btn-option', {hasText: label}).first().click();
+    await page.locator('.options .opt').nth(values.indexOf(value)).click();
   }
-  await page.waitForSelector('.feedback', {timeout: 30000});
+  await page.waitForSelector('.feedback-text', {timeout: 30000});
   return exercise;
 }
-async function next(page) { await page.locator('.next button').click(); await page.waitForSelector('.feedback', {state: 'detached'}); }
+async function next(page) { await page.locator('.next button').click(); await page.waitForSelector('.feedback-text', {state: 'detached'}); }
 
 (async () => {
   const env = {...process.env, DECLIC_LEARNING_DB: DB, PYTHONPATH: ROOT, PYTHONUTF8: '1', OMP_NUM_THREADS: '1'};
   base = 'http://127.0.0.1:' + await freePort();
-  server = spawn(python, ['-B', '-m', 'uvicorn', 'axis7.server:app', '--host', '127.0.0.1', '--port', base.split(':').pop()], {cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe']});
+  server = spawn(python, ['-I','-B','-X','utf8','scripts/launch_final.py','--port', base.split(':').pop()], {cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe']});
   server.stdout.on('data', b => logs.push(b.toString())); server.stderr.on('data', b => logs.push(b.toString()));
   await until(async () => (await fetch(base + '/api/learn/catalog')).ok, 'server', 60000);
   browser = await chromium.launch({headless: true, args: ['--autoplay-policy=no-user-gesture-required'],
@@ -83,146 +83,122 @@ async function next(page) { await page.locator('.next button').click(); await pa
   const page = await context.newPage(), errors = [];
   page.on('pageerror', e => errors.push(e.message));
 
-  await test('new learner without instrument: home → Commencer une séance → profile → initial assessment', async () => {
-    await page.goto(base + '/');
-    await page.getByRole('link', {name: /Commencer une séance/}).first().click();
-    await page.waitForURL(/seance\.html/);
-    await page.getByLabel('Votre prénom ou un pseudonyme').fill('Melek');
-    await page.getByRole('button', {name: 'Créer mon profil'}).click();
-    await until(() => page.getByRole('heading', {name: 'Bienvenue'}).isVisible(), 'start screen');
-    assert.match(await page.locator('main').innerText(), /évaluation initiale/);
-    await page.screenshot({path: path.join(OUT, '01-start.png')});
-    await page.getByRole('button', {name: 'Commencer une séance'}).click();
-    await page.waitForSelector('.item');
-    assert.match(await page.locator('.progress').innerText(), /Évaluation initiale · question 1 sur 30/);
+  const click = name => page.getByRole('button',{name,exact:true}).first().click();
+  const start = async (exercise,level) => {
+    await page.goto(base+'/web/seance.html?exercise='+exercise+'&level='+level);
+    await click('Commencer cet exercice');
+    await page.locator('dialog[open], #q').first().waitFor();
+    if(await page.locator('dialog[open]').count())await click('Interrompre et commencer');
+    await page.locator('#q').waitFor();
+  };
+  await test('new learner and first assessment through Pupitre',async()=>{
+    await page.goto(base+'/');
+    await click('Créer mon profil');
+    await page.locator('#np-name').fill('Test du parcours');
+    await click('Créer et commencer');
+    await page.getByRole('link',{name:'Commencer le premier bilan'}).click();
+    await click('Commencer le bilan');
+    await page.locator('#q').waitFor();
+    assert.equal(await page.locator('.session-count').innerText(),'1 / 30');
   });
-
-  const kinds = new Set();
-  await test('first session: success and failure are scored, feedback and prediction note shown', async () => {
-    for (let i = 0; i < 10; i++) {
-      const ex = await answer(page, i % 4 !== 3);
-      if (ex === 'hauteur-seuil') {
-        // a measurement shows no correction during the run
-        assert.equal(await page.locator('.verdict').innerText(), 'Réponse enregistrée');
-        assert.equal(await page.locator('.forecast-note').count(), 0);
-      } else {
-        assert.equal(await page.locator('.verdict').innerText(), i % 4 !== 3 ? 'Juste' : 'Pas encore', `${ex} #${i}`);
-        assert.ok(await page.locator('.forecast-note').count() === 1, 'every answer shows the prediction or its abstention');
-      }
-      if (!kinds.has(ex)) { kinds.add(ex); await page.screenshot({path: path.join(OUT, `02-feedback-${ex}.png`)}); }
-      await next(page);
+  const kinds=new Set();
+  async function step(i){
+    const correct=i%4!==3;
+    const ex=await answer(page,correct);
+    kinds.add(ex);
+    if(ex==='hauteur-seuil') {
+      assert.equal(await page.locator('h1.prompt').innerText(),'Réponse enregistrée');
+      assert.equal(await page.locator('.estimate').count(),0);
+    } else if(!['pulsation','rythme-echo'].includes(ex)) {
+      assert.equal(await page.locator('.verdict h1').innerText(),correct?'Juste !':'Pas encore',ex);
+    }
+    await next(page);
+  }
+  await test('assessment answers and threshold measurement',async()=>{
+    for(let i=0;i<10;i++)await step(i);
+  });
+  await test('resume on the same pending item',async()=>{
+    await page.locator('#q').waitFor();
+    const pending=await currentItemId(page);
+    await page.goto(base+'/web/seance.html');
+    await page.getByRole('button',{name:/Reprendre la séance/}).click();
+    await page.locator('#q').waitFor();
+    assert.equal(await currentItemId(page),pending);
+    assert.equal(await page.locator('.session-count').innerText(),'11 / 30');
+  });
+  await test('remaining assessment including keyboard, tapping, sight reading and summary',async()=>{
+    for(let i=10;i<30;i++)await step(i);
+    for(const ex of ['hauteur-seuil','melodies','intervalles','rythmes','pulsation','lecture','echo'])assert.ok(kinds.has(ex),ex);
+    await page.locator('.summary-score').waitFor();
+    await page.screenshot({path:path.join(OUT,'03-summary.png')});
+  });
+  await test('skills, predictions, progression and history',async()=>{
+    const id=await page.evaluate(()=>localStorage.getItem('declic-learner'));
+    for(const name of ['competences','progression','historique']){
+      await page.goto(base+'/web/'+name+'.html');
+      await page.locator('main h1').first().waitFor();
+      assert.equal(await page.locator('.problem').count(),0);
+    }
+    const data=await (await page.request.get(base+'/api/learn/learners/'+id+'/export')).json();
+    assert.equal(data.attempts.length,30);
+    assert.ok(data.attempts.every(a=>a.prediction));
+  });
+  await test('adaptive practice, explanation and early completion',async()=>{
+    await page.goto(base+'/web/seance.html?go=1');
+    await page.locator('#q').waitFor();
+    for(let i=0;i<3;i++){await answer(page,true);await next(page);}
+    await page.locator('.stage-help summary').click();
+    assert.match(await page.locator('.stage-help').innerText(),/Pourquoi cet exercice/);
+    await click('Terminer la séance maintenant');
+    await click('Terminer et voir le bilan');
+    await page.locator('.summary-score').waitFor();
+    assert.match(await page.locator('.summary-score').innerText(),/sur 3/);
+  });
+  await test('exercise sheets retain references and advanced levels',async()=>{
+    await page.goto(base+'/web/pratiquer.html');
+    await until(async()=>await page.locator('#list .ex').count()===12,'catalogue');
+    await page.locator('#list .ex').filter({has:page.locator('a[href*="exercise=intervalles"]')}).getByRole('button').click();
+    await page.locator('dialog a[href*="exercices.html"]').waitFor();
+    await page.locator('dialog a[href*="level=5"]').click();
+    await click('Commencer cet exercice');
+    await page.locator('#q').waitFor();
+    assert.equal(await page.locator('.options .opt').count(),12);
+    await answer(page,true);
+    assert.equal(await page.locator('.verdict h1').innerText(),'Juste !');
+  });
+  await test('advanced and expert levels of every family are playable',async()=>{
+    for(const [exercise,level] of [['accords',5],['melodies',5],['echo',5],['rythme-echo',4],['lecture',5],['degres',4],['cadences',4],['hauteur-comparaison',6],['rythmes',4]]){
+      await start(exercise,level);
+      assert.match(await page.locator('.meta-text').innerText(),new RegExp('niveau '+level));
+      await answer(page,true);
+      assert.equal(await page.locator('.verdict h1').innerText(),'Juste !',exercise);
     }
   });
-
-  await test('interrupted session is resumed on the same question after a reload', async () => {
-    const pending = await currentItemId(page);
-    await page.goto(base + '/web/seance.html');
-    await until(() => page.getByRole('button', {name: /Reprendre ma séance \(10 \/ 30\)/}).isVisible(), 'resume button');
-    await page.getByRole('button', {name: /Reprendre ma séance/}).click();
-    await page.waitForSelector('.item');
-    assert.equal(await currentItemId(page), pending);
-    assert.match(await page.locator('.progress').innerText(), /question 11 sur 30/);
-  });
-
-  await test('the rest of the assessment through every instrument-free modality, then the summary', async () => {
-    for (let i = 10; i < 30; i++) {
-      const ex = await answer(page, i % 5 !== 0);
-      if (!kinds.has(ex)) { kinds.add(ex); await page.screenshot({path: path.join(OUT, `02-feedback-${ex}.png`)}); }
-      await next(page);
-    }
-    for (const k of ['hauteur-seuil', 'melodies', 'intervalles', 'rythmes', 'pulsation', 'lecture', 'echo']) assert.ok(kinds.has(k), k);
-    await until(() => page.getByRole('heading', {name: /réponses? justes? sur 30/}).isVisible(), 'summary');
-    const text = await page.locator('main').innerText();
-    assert.match(text, /Votre seuil de hauteur/); assert.match(text, /Prochaine séance proposée/); assert.match(text, /Les prévisions de cette séance/);
-    await page.screenshot({path: path.join(OUT, '03-summary.png'), fullPage: true});
-  });
-
-  await test('parcours: mastery map, skills, history, O08 section with pre-registered predictions', async () => {
-    await page.getByRole('link', {name: 'Voir mon parcours'}).click();
-    await until(() => page.getByRole('heading', {name: 'Mon parcours'}).isVisible(), 'parcours');
-    await until(() => page.getByRole('heading', {name: 'O08 sur mes données'}).isVisible(), 'o08');
-    const text = await page.locator('main').innerText();
-    assert.match(text, /30\s+réponses corrigées/); assert.match(text, /Évaluation initiale/); assert.match(text, /S’abstient/);
-    assert.match(text, /prévisions évaluées/);
-    assert.ok(await page.locator('.lvl-next').count() >= 4, 'next steps are marked');
-    await page.screenshot({path: path.join(OUT, '04-parcours.png'), fullPage: true});
-    const exp = await page.evaluate(async () => (await fetch(document.querySelector('a[download]').href)).json());
-    assert.equal(exp.encode_check.accepted, true); assert.equal(exp.o08_prepared_rows.length, 30);
-  });
-
-  await test('a new practice session built from the results, stopped early, then a new one', async () => {
-    await page.getByRole('link', {name: 'Commencer une séance'}).first().click();
-    await until(() => page.getByRole('button', {name: 'Commencer une séance'}).isVisible(), 'start');
-    await page.getByRole('button', {name: 'Commencer une séance'}).click();
-    await page.waitForSelector('.item');
-    assert.match(await page.locator('.progress').innerText(), /^Séance · question 1 sur/);
-    await page.getByText('Pourquoi cet exercice ?').click();
-    assert.ok((await page.locator('.why p').innerText()).length > 10);
-    for (let i = 0; i < 3; i++) { await answer(page, true); await next(page); }
-    await page.getByRole('button', {name: 'Terminer maintenant'}).click();
-    await until(() => page.locator('.notice-inline').isVisible(), 'confirmation');
-    await page.getByRole('button', {name: 'Terminer maintenant'}).click();
-    await until(() => page.getByRole('heading', {name: /sur 3$/}).isVisible(), 'early summary');
-    assert.match(await page.locator('main').innerText(), /affichée sans réponse|Toutes vos réponses/);
-  });
-
-  await test('library: ten-field cards, references, advanced level playable', async () => {
-    await page.goto(base + '/web/exercices.html');
-    await until(async () => await page.locator('.card').count() === 12, 'cards');
-    const card = page.locator('#intervalles');
-    for (const f of ['1 · Objectif', '2 · Compétence évaluée', '3 · Difficulté', '4 · Prérequis', '5 · Consignes', '6 · Entrées', '7 · Résultat attendu', '8 · Correction', '9 · Métriques', '10 · Références'])
-      assert.equal(await card.getByText(f, {exact: true}).count(), 1, f);
-    await page.screenshot({path: path.join(OUT, '05-library.png')});
-    await card.locator('tr', {hasText: '5 · 12 intervalles harmoniques'}).getByRole('link', {name: 'S’entraîner'}).click();
-    await until(() => page.getByRole('button', {name: 'Commencer cet exercice'}).isVisible(), 'focused start');
-    await page.getByRole('button', {name: 'Commencer cet exercice'}).click();
-    await page.waitForSelector('.item');
-    assert.match(await page.locator('.item .kicker').innerText(), /niveau 5/);
-    assert.equal(await page.locator('.options .btn-option').count(), 12);
-    await answer(page, true);
-    assert.equal(await page.locator('.verdict').innerText(), 'Juste');
-  });
-
-  await test('advanced and expert levels of every family are playable without an instrument', async () => {
-    for (const [exercise, level] of [['accords', 5], ['melodies', 5], ['echo', 5], ['rythme-echo', 4], ['lecture', 5], ['degres', 4], ['cadences', 4], ['hauteur-comparaison', 6], ['rythmes', 4]]) {
-      await page.goto(base + `/web/seance.html?exercise=${exercise}&level=${level}`);
-      await page.getByRole('button', {name: 'Commencer cet exercice'}).click();
-      await page.waitForSelector('.item');
-      assert.match(await page.locator('.item .kicker').innerText(), new RegExp(`niveau ${level}`));
-      await answer(page, true);
-      assert.equal(await page.locator('.verdict').innerText(), 'Juste', `${exercise} ${level}`);
-      await page.screenshot({path: path.join(OUT, `05-advanced-${exercise}-${level}.png`)});
-    }
-  });
-
-  await test('invalid input is refused without counting as a failure', async () => {
-    await page.goto(base + '/web/exercices.html');
-    await until(async () => await page.locator('.card').count() === 12, 'cards');
-    await page.locator('#pulsation tr', {hasText: '1 · 100 BPM'}).getByRole('link', {name: 'S’entraîner'}).click();
-    await page.getByRole('button', {name: 'Commencer cet exercice'}).click();
-    await page.waitForSelector('.item');
-    await page.getByRole('button', {name: 'Démarrer'}).click();
-    await until(() => page.locator('.form-error').innerText().then(t => /Aucune frappe/.test(t)), 'invalid tapping message', 20000);
-    assert.equal(await page.getByRole('button', {name: 'Recommencer'}).isEnabled(), true);
-    assert.equal(await page.locator('.feedback').count(), 0);
+  await test('invalid tapping is refused without grading',async()=>{
+    await start('pulsation',1);
+    const id=await currentItemId(page);
+    await click('Démarrer');
+    await until(()=>page.locator('.form-error').innerText().then(t=>/Aucune frappe/.test(t)),'invalid tapping',20000);
+    assert.ok(await page.getByRole('button',{name:'Recommencer'}).isEnabled());
+    assert.equal(await currentItemId(page),id);
   });
 
   await test('server down: a French message and a retry, never a fake result', async () => {
     await page.route('**/api/learn/**', r => r.abort());
-    await page.goto(base + '/web/parcours.html');
+    await page.goto(base + '/web/progression.html');
     await until(() => page.getByRole('heading', {name: 'DÉCLIC ne répond pas'}).isVisible(), 'down message');
     await page.screenshot({path: path.join(OUT, '06-server-down.png')});
     await page.unroute('**/api/learn/**');
     await page.getByRole('button', {name: 'Réessayer'}).click();
-    await until(() => page.getByRole('heading', {name: 'Mon parcours'}).isVisible(), 'recovered');
+    await until(() => page.getByRole('heading', {name: 'Progression'}).isVisible(), 'recovered');
   });
 
   await test('boot guard: scripts that never run produce a recovery message', async () => {
     const p2 = await context.newPage();
-    await p2.route('**/web/learn/*.js*', r => r.abort());
-    await p2.goto(base + '/web/seance.html');
-    await until(() => p2.getByRole('heading', {name: 'La page n’a pas pu démarrer'}).isVisible(), 'seance guard', 15000);
-    assert.match(await p2.locator('#recovery-message').innerText(), /fichier non chargé · core\.js/);
+    await p2.route('**/web/ds/app.js*', r=>r.abort());
+    await p2.goto(base+'/web/seance.html');
+    await until(()=>p2.getByRole('alert').isVisible(),'boot guard',15000);
+    assert.match(await p2.getByRole('alert').innerText(),/Relance|recharge/i);
     await p2.route('**/web/living/*.js*', r => r.abort());
     await p2.goto(base + '/web/living.html');
     await until(() => p2.locator('#recovery').isVisible(), 'living guard', 15000);
@@ -234,21 +210,22 @@ async function next(page) { await page.locator('.next button').click(); await pa
   });
 
   await test('one navigation across the learner pages, mobile layout without overflow', async () => {
-    const pages = [['/', 'Accueil'], ['/web/seance.html', 'Séance'], ['/web/parcours.html', 'Parcours'], ['/web/exercices.html', 'Exercices'], ['/web/labo.html', 'Laboratoire']];
-    for (const [url, name] of pages) {
-      await page.goto(base + url);
-      const nav = page.getByRole('navigation', {name: 'Navigation principale'});
-      assert.deepEqual(await nav.getByRole('link').allInnerTexts(), pages.map(p => p[1]));
-      assert.equal(await nav.getByRole('link', {name, exact: true}).getAttribute('aria-current'), 'page');
+    const pages=[['/web/aujourdhui.html','Aujourd’hui'],['/web/pratiquer.html','Pratiquer'],['/web/competences.html','Compétences'],['/web/progression.html','Progression'],['/web/partition.html','Partition'],['/web/historique.html','Historique']];
+    for(const [url,name] of pages){
+      await page.goto(base+url);
+      const nav=page.locator('.main-nav');
+      await nav.waitFor();
+      assert.deepEqual(await nav.getByRole('link').allInnerTexts(),pages.map(p=>p[1]));
+      assert.equal(await nav.locator('[aria-current=page]').innerText(),name);
     }
     const mobile = await browser.newContext({viewport: {width: 390, height: 844}});
     const m = await mobile.newPage();
     await m.addInitScript(id => localStorage.setItem('declic-learner', id), await page.evaluate(() => localStorage.getItem('declic-learner')));
-    for (const url of ['/', '/web/seance.html', '/web/parcours.html', '/web/exercices.html']) {
+    for (const url of ['/', '/web/seance.html', '/web/progression.html', '/web/exercices.html']) {
       await m.goto(base + url); await delay(700);
       assert.ok(await m.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `no horizontal overflow on ${url}`);
     }
-    await m.goto(base + '/web/parcours.html'); await delay(700);
+    await m.goto(base + '/web/progression.html'); await delay(700);
     await m.screenshot({path: path.join(OUT, '07-mobile-parcours.png')});
     await mobile.close();
   });

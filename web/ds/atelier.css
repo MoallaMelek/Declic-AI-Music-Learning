@@ -1,0 +1,57 @@
+.atelier { --accent:var(--data-ecoute); }
+.atelier [hidden] { display:none!important }
+.atelier .page-head { gap:10px }
+.atelier .page-head a { font-size:.92rem; font-weight:650; text-decoration:none }
+.at-layout { display:grid; grid-template-columns:minmax(0,2.1fr) minmax(250px,1fr); gap:24px; align-items:start }
+.at-layout > *, .at-panel, .at-field, .at-main { min-width:0 }
+.at-result { scroll-margin-top:96px; min-width:0 }
+.at-main { display:grid; gap:22px }
+.at-panel { padding:clamp(18px,3vw,32px); gap:20px }
+.at-tabs { display:grid; grid-template-columns:repeat(4,1fr); border-radius:20px; padding:5px; background:var(--surface-2); gap:4px }
+.at-tabs button { padding:12px 6px; border:0; background:none; font:inherit; font-weight:600; border-radius:16px; cursor:pointer; color:var(--muted); display:flex; align-items:center; justify-content:center; gap:9px; min-height:48px }
+.at-tabs button[aria-pressed=true] { background:var(--surface); color:var(--accent); box-shadow:0 2px 8px #11182712 }
+.at-tabs svg { width:21px; height:21px }
+.at-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr)); gap:14px }
+.at-field { display:grid; gap:6px; font-weight:620; font-size:.96rem }
+.at-field input,.at-field select { width:100%; min-width:0; border:1px solid var(--line); padding:10px 12px; font:inherit; font-weight:440; color:var(--text); background:var(--surface); border-radius:10px }
+.at-drop { position:relative; display:grid; justify-items:center; gap:8px; border:1.5px dashed color-mix(in srgb,var(--accent) 65%,transparent); padding:25px 15px; text-align:center; border-radius:18px; color:var(--accent); background:color-mix(in srgb,var(--fam-ecoute) 10%,transparent); cursor:pointer; overflow-wrap:anywhere }
+.at-drop:focus-within { outline:3px solid var(--focus) }
+.at-drop:hover { background:color-mix(in srgb,var(--fam-ecoute) 17%,transparent) }
+.at-drop input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer }
+.at-drop svg { width:32px; height:32px }
+.at-caption,.at-panel small { font-size:.93rem; line-height:1.5; color:var(--muted) }
+.at-panel details summary { cursor:pointer; font-weight:650; padding-block:6px }
+.at-panel details[open] summary { margin-bottom:10px }
+.at-history { list-style:none; padding:0; margin:0 }
+.at-history button { background:transparent; display:grid; border:0; border-bottom:1px solid var(--surface-3); padding:14px 0; text-align:left; color:var(--text); font:inherit; width:100%; cursor:pointer; overflow-wrap:anywhere; gap:3px }
+.at-history button:hover strong { color:var(--accent) }
+.at-history button[aria-current=true] strong { color:var(--accent) }
+.at-wave { width:100%; height:70px; color:var(--accent) }
+.at-panel audio, .at-panel video { display:block; width:100% }
+.at-frame { position:relative; background:#14171b; border-radius:12px; overflow:hidden }
+.at-frame canvas { width:100%; height:100%; position:absolute; inset:0; cursor:crosshair; touch-action:manipulation }
+.at-readout { display:flex; flex-wrap:wrap; gap:12px 30px }
+.at-readout strong { display:block; font-size:1.65rem; font-weight:640; letter-spacing:-.03em; font-variant-numeric:tabular-nums; line-height:1.25 }
+.at-readout span { color:var(--muted); font-size:.9rem }
+.at-roll { width:100%; background:var(--surface-2); border-radius:12px; cursor:pointer; display:block; touch-action:manipulation }
+.at-scroll { max-height:340px; overflow:auto; border-radius:10px }
+.at-scroll table { width:100%; text-align:left; border-collapse:collapse; white-space:nowrap; font-variant-numeric:tabular-nums }
+.at-scroll td,.at-scroll th { padding:10px; border-bottom:1px solid var(--surface-3) }
+.at-scroll th { position:sticky; top:0; background:var(--surface-2); font-size:.9rem }
+.at-scroll button { background:none; color:var(--link); border:0; font:inherit; cursor:pointer; text-decoration:underline }
+.at-message:not(:empty) { border-left:3px solid var(--accent); padding:8px 14px; font-size:.96rem; background:var(--info-bg); border-radius:4px 12px 12px 4px }
+.at-message:empty { display:none }
+.at-message[role=alert] { background:var(--ko-bg); color:var(--ko); border-color:currentColor }
+.at-message progress { display:block; width:100%; accent-color:var(--accent) }
+.at-panel h2 { font-size:1.47rem; letter-spacing:-.024em }
+.at-panel .btn { align-self:flex-start }
+.at-panel .cluster { flex-wrap:wrap; gap:10px }
+.at-panel :is(h2,h3,p) { margin:0; overflow-wrap:anywhere }
+.at-panel input[type=checkbox] { accent-color:var(--accent); width:18px; height:18px; vertical-align:middle }
+@media(max-width:850px) { .at-layout { grid-template-columns:1fr } }
+@media(max-width:600px) {
+ .at-tabs { grid-template-columns:1fr 1fr }
+ .at-tabs button { padding:8px 2px; font-size:.94rem }
+ .at-panel .btn { white-space:normal }
+ .at-readout { gap:10px 16px }
+}

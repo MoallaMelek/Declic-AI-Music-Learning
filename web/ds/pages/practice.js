@@ -62,6 +62,9 @@
         h('div', {class: 'filterbar'}, chips(CATEGORIES, 'cat', 'Catégorie'), chips(STATES, 'state', 'État')),
         pill, count, list),
       h('section', {class: 'cat-all', 'aria-labelledby': 'instrument'}, h('h2', {id: 'instrument', class: 'cat-h', text: 'Avec ton instrument'}),
+        h('div', {class:'panel row',style:'margin-bottom:12px'},h('div',{class:'row-main'},h('h3',{text:'Atelier instrumental'}),
+          h('p',{text:'Retrouve les notes de ta prise de piano, observe tes mains ou travaille ta posture.'})),
+          h('a',{class:'btn btn-secondary',href:'/web/atelier.html',text:'Ouvrir l’atelier'})),
         h('div', {class: 'panel row'}, h('div', {class: 'row-main'}, h('h3', {text: 'Jouer avec la partition'}),
           h('p', {text: 'Enregistre un passage joué sur ton instrument : DÉCLIC mesure, note par note, ton avance ou ton retard sur la partition. Expérimental, sans effet sur tes niveaux.'})),
           h('a', {class: 'btn btn-secondary', href: '/web/coordination.html', text: 'Analyser un enregistrement'}))));

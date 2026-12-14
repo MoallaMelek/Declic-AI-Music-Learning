@@ -80,6 +80,11 @@ def connect(write=False):
     conn.executescript('''
       CREATE TABLE IF NOT EXISTS learners(id TEXT PRIMARY KEY, name TEXT NOT NULL, instrument TEXT NOT NULL,
         created_at TEXT NOT NULL, schema TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS atelier(
+        id TEXT PRIMARY KEY, learner TEXT NOT NULL REFERENCES learners(id) ON DELETE CASCADE,
+        created_at TEXT NOT NULL, title TEXT NOT NULL, mode TEXT NOT NULL, source_sha256 TEXT NOT NULL,
+        report TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS atelier_owner ON atelier(learner,created_at DESC);
       CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY, learner TEXT NOT NULL REFERENCES learners(id) ON DELETE CASCADE,
         kind TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, finished_at TEXT, plan TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS items(id TEXT PRIMARY KEY, session TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
@@ -993,6 +998,8 @@ def export(learner_id: str):
                   'reference_sha256': r['reference_sha256'], 'audio_sha256': json.loads(r['audio'])['sha256'],
                   'features': json.loads(r['summary']), 'model_sha256': r['model_sha256'], 'provenance': r['schema']}
                  for r in conn.execute('SELECT * FROM coordination_analyses WHERE learner=? ORDER BY created_at', (learner_id,))]
+        atelier = [json.loads(r['report']) for r in conn.execute(
+            'SELECT report FROM atelier WHERE learner=? ORDER BY created_at', (learner_id,))]
         fusion = [json.loads(r['report']) for r in
                   conn.execute('SELECT report FROM fusion_reports WHERE learner=? ORDER BY cutoff', (learner_id,))]
     vocab = [s['id'] for s in cat.SKILLS]
@@ -1003,7 +1010,8 @@ def export(learner_id: str):
     return {'schema': 'declic-learner-export-v1', 'learner': {'id': learner_id, 'name': learner['name']},
             'skill_vocabulary': vocab, 'item_vocabulary': items,
             'attempts': [{k: h[k] for k in ('exercise', 'level', 'skill', 'correct', 'score', 'answered_at', 'created_at', 'response_ms')} | {'prediction': h['prediction'], 'neural_shadow': neural.get(h['id']), 'multimodal': multimodal.get(h['id'])} for h in history],
-            'o08_prepared_rows': rows, 'encode_check': check, 'neural_model': dl_shadow.model_card(),
+            'atelier': atelier,
+              'o08_prepared_rows': rows, 'encode_check': check, 'neural_model': dl_shadow.model_card(),
             'coordination_features': {'status': 'enregistrées, non utilisées par un modèle de progression : aucune validation longitudinale',
                                       'takes': takes},
             'fusion_reports': {'status': 'bilans croisés par règles explicites (declic-fusion-v1), sans effet sur la maîtrise ni les séances',

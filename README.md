@@ -1,7 +1,7 @@
 <div align="center">
 
 # DÉCLIC
-### Pupitre — apprendre la musique à l’oreille, sans instrument
+### Pupitre · apprendre la musique, avec ou sans instrument
 
 **Axe 7 · Objectif O08 — compétences de l’apprenant et performance future**
 
@@ -165,6 +165,14 @@ Détails, mesures de performance et captures avant / après : [`docs/LIQUID_GLAS
   <img src="docs/assets/readme/ensemble-light.png" width="49%" alt="Jouer ensemble : formulaire par musicien et analyses enregistrées.">
 </p>
 
+## Atelier instrumental
+
+Ouvre **Partition → Atelier instrumental** ou **Pratiquer → Avec ton instrument** pour transcrire du piano, comparer une prise à sa partition, observer les doigtés ou travailler la posture. Garde les observations utiles dans **Progression**. Les notes du relevé sont des estimations. Elles ne modifient pas les niveaux ou le modèle prédictif.
+
+[Installation, architecture, ressources et résultats des vérifications](docs/ATELIER.md) · [Interface](web/atelier.html) · [Tests](tests/test_atelier.py)
+
+Cette version vise un usage individuel sur PC local. La caméra de posture nécessite le détecteur MediaPipe Heavy. Le MusicXML exporté est un relevé temporel sans mesures. Les essais sur des vidéos réelles de musiciens restent à valider.
+
 ## Lancer sous Windows
 
 **Prérequis** : Windows 10/11, Python **3.12+** avec `torch`, `fastapi`, `uvicorn`, `numpy`, `pydantic`, `pandas`,
@@ -174,7 +182,7 @@ Détails, mesures de performance et captures avant / après : [`docs/LIQUID_GLAS
 git clone https://github.com/MoallaMelek/Declics-Knowledge-Tracing-for-Learner-Progress-and-Skill-Prediction..git declic
 cd declic
 python -m venv .venv
-.\.venv\Scripts\python -m pip install -e ".[test]" --extra-index-url https://download.pytorch.org/whl/cpu
+.\.venv\Scripts\python -m pip install -e ".[test,atelier]" --extra-index-url https://download.pytorch.org/whl/cpu
 ```
 
 Puis double-cliquer sur **`Lancer DECLIC.cmd`** (ou `Lancer VERSION FINALE.cmd`). Le lanceur choisit le premier port libre à
@@ -225,7 +233,7 @@ La CI GitHub relance la suite Python (verte) et les scénarios Chromium à chaqu
 - Le réseau de coordination n’a été validé que sur des enregistrements de musiciens (URMP), pas sur des prises d’élèves ;
   pas de piano, de voix ni de polyphonie ; la lecture optique d’une image de partition n’est pas disponible.
 - Le bilan collectif est un calcul explicite sur les mesures, pas un modèle entraîné sur des ensembles d’élèves.
-- Les scénarios navigateur Playwright (`tests/browser/`) n’ont pas été mis à jour depuis la refonte de la navigation (décembre 2026) : ils vérifient encore l’ancienne barre « Accueil · Séance · Parcours · Exercices · Laboratoire ». L’application a été vérifiée dans un navigateur par d’autres moyens ; ces scénarios restent à réécrire.
+- Les scénarios Playwright suivent la navigation de Pupitre. Pour tester une transcription complète dans Chromium, définir DECLIC_TEST_WAV avec un extrait de piano autorisé. Voir [Atelier](docs/ATELIER.md).
 - Pistes : collecte multi-apprenants avec consentement, réentraînement et calibration sur données réelles, évaluation
   prospective des prédictions affichées, extension des instruments couverts par la coordination.
 

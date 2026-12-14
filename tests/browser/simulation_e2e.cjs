@@ -21,14 +21,14 @@ const fr = (v, d) => Number(v).toLocaleString('fr-FR', {minimumFractionDigits: d
 (async () => {
   const env = {...process.env, DECLIC_LEARNING_DB: DB, PYTHONPATH: ROOT, PYTHONUTF8: '1', OMP_NUM_THREADS: '1'};
   base = 'http://127.0.0.1:' + await freePort();
-  server = spawn(python, ['-B', '-m', 'uvicorn', 'axis7.server:app', '--host', '127.0.0.1', '--port', base.split(':').pop()], {cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe']});
+  server = spawn(python, ['-I','-B','-X','utf8','scripts/launch_final.py','--port', base.split(':').pop()], {cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe']});
   server.stdout.on('data', b => logs.push(b.toString())); server.stderr.on('data', b => logs.push(b.toString()));
   await until(async () => (await fetch(base + '/api/sim/studies')).ok, 'server', 60000);
   const studies = await (await fetch(base + '/api/sim/studies')).json();
   assert.ok(studies.synthetic && studies.studies.length, 'a committed study is served');
   const study = studies.studies[studies.studies.length - 1].id;
   const overview = await (await fetch(`${base}/api/sim/${study}/overview`)).json();
-  browser = await chromium.launch();
+  browser = await chromium.launch({headless:true, executablePath:process.env.DECLIC_BROWSER_EXECUTABLE || undefined});
   const page = await (await browser.newContext({viewport: {width: 1280, height: 900}})).newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));

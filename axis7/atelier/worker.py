@@ -1,0 +1,289 @@
+"""Bounded one-job process. Input directory belongs to the server, never to the user."""
+from pathlib import Path
+import hashlib
+import json
+import math
+import os
+import site
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0,str(ROOT))
+sys.path.append(site.getusersitepackages())
+ASSETS = ROOT / 'runtime/atelier'
+
+
+class Refusal(Exception):
+    pass
+
+
+def progress(stage, **extra):
+    tmp = Path('progress.tmp')
+    tmp.write_text(json.dumps(dict(stage=stage,**extra)),encoding='utf8')
+    try:
+        os.replace(tmp,'progress.json')
+    except PermissionError:
+        pass
+
+
+def frames():
+    import av
+    with av.open('clip',format='mov',options={'enable_drefs':'0','use_absolute_path':'0','protocol_whitelist':'file'}) as stream:
+        track = stream.streams.video[0]
+        if track.width*track.height > 2073600 or track.codec_context.name not in ('h264','hevc','mpeg4','av1'):
+            raise Refusal('Utilise une vidéo MP4 de 1080p maximum.')
+        first = last = None
+        for i,frame in enumerate(stream.decode(track)):
+            if frame.time is None or frame.width != track.width or frame.height != track.height or i >= 1000:
+                raise Refusal('Horodatage ou résolution vidéo incompatible.')
+            if first is None:
+                first = frame.time
+            t = frame.time-first
+            if t >= 15:
+                break
+            if last is not None and t-last<.001:
+                raise Refusal('Les images ne sont pas dans l’ordre temporel.')
+            last = t
+            if i%15==0:
+                progress('Lecture vidéo',seconds=round(t,1))
+            yield t,frame.to_ndarray(format='rgb24')
+
+
+def audio(video):
+    import torch
+    import numpy as np
+    import torchaudio
+    if not video:
+        import soundfile as sf
+        with sf.SoundFile('clip') as f:
+            if f.channels not in (1,2) or f.format not in ('WAV','WAVEX','FLAC') or f.samplerate not in (8000,16000,22050,24000,32000,44100,48000,88200,96000):
+                raise Refusal('Utilise un WAV ou FLAC mono ou stéréo à fréquence standard.')
+            x = f.read(30*f.samplerate,dtype='float32',always_2d=True).mean(axis=1)
+            sr = f.samplerate
+        wav = torch.from_numpy(x)
+        if sr != 16000:
+            wav = torchaudio.functional.resample(wav,sr,16000)
+        return wav,0
+    import av
+    with av.open('clip',format='mov',options={'enable_drefs':'0','protocol_whitelist':'file'}) as v:
+        video_start = next(v.decode(video=0)).time
+    with av.open('clip',format='mov',options={'enable_drefs':'0','protocol_whitelist':'file'}) as v:
+        if not v.streams.audio or video_start is None:
+            raise Refusal('Il faut une piste sonore synchronisée ou un MIDI de la prise.')
+        resampler = av.AudioResampler(format='fltp',layout='mono',rate=16000)
+        buffer = np.zeros(15*16000,np.float32)
+        first = None
+        end = 0
+        for i,frame in enumerate(v.decode(audio=0)):
+            if frame.time is None or i>4000:
+                raise Refusal('Synchronisation audio impossible.')
+            pos = round((frame.time-video_start)*16000)
+            if first is None:
+                first = pos
+            if pos>=len(buffer):
+                break
+            for chunk in resampler.resample(frame):
+                samples = chunk.to_ndarray().ravel()
+                start = round((chunk.time-video_start)*16000) if chunk.time is not None else pos
+                stop = min(len(buffer),start+len(samples))
+                if stop > max(0,start):
+                    buffer[max(start,0):stop] = samples[max(-start,0):stop-start]
+                    end = max(end,stop)
+        return torch.from_numpy(buffer[:end]),round((first or 0)/16)
+
+
+def transcribe(video):
+    import torch
+    from axis7.atelier import oaf
+    wav,offset = audio(video)
+    if wav.numel()<1600 or not torch.isfinite(wav).all() or wav.abs().max()<1e-4:
+        raise Refusal('Son absent, trop court ou silencieux. Choisis une prise de piano seul.')
+    weights = torch.load(ASSETS/'audio/oaf_key_release_best.pt',map_location='cpu',weights_only=True)
+    if weights['step'] != 59000:
+        raise Refusal('Version du modèle audio non reconnue.')
+    model = oaf.OnsetsAndFrames()
+    model.load_state_dict(weights['model'],strict=True)
+    progress('Détection des notes')
+    padded = oaf.fix_length(wav,math.ceil(len(wav)/512)*512)
+    probs = oaf.predict_probs(model.eval(),padded,batch_windows=1)
+    events = oaf.decode_notes(probs['onset'],probs['frame'],probs['velocity'])
+    duration = len(wav)/16000
+    notes = [dict(start=round(a,4),end=round(min(b,duration),5),pitch=int(p),velocity=int(v),
+                  onset=round(float(probs['onset'][round(a*oaf.FRAME_RATE),int(p)-21]),4))
+             for a,b,p,v in events if a<duration]
+    if not notes:
+        raise Refusal('Aucune note détectée. Essaie un passage plus clair.')
+    return notes,offset,round(duration,3)
+
+
+def performed_midi(data):
+    from io import BytesIO
+    import mido
+    f = mido.MidiFile(file=BytesIO(data))
+    if f.type==2 or f.ticks_per_beat<=0:
+        raise Refusal('MIDI sans horloge commune.')
+    active,notes,t = {},[],0.
+    for m in f:
+        t += m.time
+        if t>15:
+            t=15.
+            break
+        if m.type not in ('note_on','note_off') or m.channel==9 or not 21<=m.note<=108:
+            continue
+        key = (m.channel,m.note)
+        n = active.pop(key,None)
+        if n and n['start']<t:
+            notes.append(dict(n,end=t))
+        if m.type=='note_on' and m.velocity:
+            active[key]=dict(pitch=m.note,velocity=m.velocity,start=t)
+    notes.extend(dict(n,end=t) for n in active.values() if n['start']<t)
+    if not notes:
+        raise Refusal('Aucune note de piano dans les 15 premières secondes du MIDI.')
+    return sorted(notes,key=lambda n:(n['start'],n['pitch']))
+
+
+def provenance(options):
+    from axis7.atelier.integrity import KNOWN
+    mode = options['mode']
+    groups = {mode}
+    if mode=='piano' and not Path('performance').exists():
+        groups.add('audio')
+    if options.get('with_pose'):
+        groups.add('posture')
+    versions = {}
+    for name,expected in KNOWN.items():
+        if name.split('/')[0] not in groups:
+            continue
+        path = ASSETS/name
+        if name.startswith('posture/') and not path.exists() and path.suffix!='.py':
+            continue
+        with path.open('rb') as stream:
+            actual = hashlib.file_digest(stream,'sha256').hexdigest()
+        if actual!=expected:
+            raise Refusal('Fichier du modèle différent de la livraison. Vérifie les ressources locales.')
+        if name.endswith('.pt'):
+            versions[name] = actual
+    for group,task in [('piano','hand_landmarker.task'),('posture','pose_landmarker_heavy.task')]:
+        if group in groups and (ASSETS/task).is_file():
+            versions[task]=hashlib.sha256((ASSETS/task).read_bytes()).hexdigest()
+    return versions
+
+
+def live_frames():
+    import cv2
+    import numpy as np
+    sample = Path('sample.jpg')
+    progress('Prêt')
+    start = last = time.monotonic()
+    while not Path('finish').exists() and time.monotonic()-start < 60:
+        if not sample.exists():
+            if time.monotonic()-last>10:
+                break
+            time.sleep(.025)
+            continue
+        raw = sample.read_bytes()
+        sample.unlink()
+        rgb = cv2.imdecode(np.frombuffer(raw,np.uint8),cv2.IMREAD_COLOR)
+        if rgb is None or rgb.shape[0]*rgb.shape[1]>640*480:
+            raise Refusal('Image webcam illisible.')
+        last = time.monotonic()
+        yield last-start,cv2.cvtColor(rgb,cv2.COLOR_BGR2RGB)
+
+
+def live_feedback(info):
+    progress('Direct',feedback=info)
+
+
+def analyse(options):
+    from axis7.atelier import score,vision
+    kind = options['mode']
+    output = dict(mode=kind,instrument=options['instrument'],units={'start':'s','end':'s','pitch':'MIDI','delta_ms':'ms'},
+                  source_sha256='live' if options.get('live') else hashlib.sha256(Path('clip').read_bytes()).hexdigest(),missing=[],models={})
+    output['resources']=provenance(options)
+    points = options.get('points')
+    if points:
+        import cv2
+        import numpy as np
+        poly = np.float32(points)
+        if kind=='guitar':
+            poly = poly[[0,2,3,1]]
+        if not cv2.isContourConvex(poly) or cv2.contourArea(poly)<.015:
+            raise Refusal('Zone trop petite ou croisée. Reprends les quatre points dans l’ordre.')
+        output['points']=points
+    if kind=='guitar':
+        output['guitar']=vision.guitar(frames(),points,options['chord'])
+        output['missing'].append('Confiance guitare non étalonnée.')
+        output['models']['guitar']='TipNet ResNet34 v3'
+    if kind in ('piano','audio'):
+        if Path('performance').exists():
+            data = Path('performance').read_bytes()
+            notes = performed_midi(data)
+            output.update(note_source='midi',performance_sha256=hashlib.sha256(data).hexdigest())
+        else:
+            notes,delta,duration = transcribe(kind=='piano')
+            output.update(note_source='audio',av_offset_ms=delta,duration_s=duration)
+            output['models']['audio']='Onsets and Frames · 59000'
+        if len(notes)>800:
+            raise Refusal('Trop de notes. Choisis un extrait plus court.')
+        output['notes']=notes
+        if not Path('reference').exists():
+            output['missing'].append('Sans partition de référence, les écarts de jeu ne sont pas évalués.')
+        if Path('reference').exists():
+            from axis7.coordination_service import read_score,notes_from_score,Refused
+            data = Path('reference').read_bytes()
+            try:
+                if b'<!ENTITY' in data.upper() or b'\x00' in data and not data.startswith(b'MThd'):
+                    raise Refusal('Référence non prise en charge.')
+                parsed = read_score('partition'+options['suffix'],data)
+                _,ref = notes_from_score(parsed,None,options['bpm'],options['first'])
+                if not 1<=len(ref)<=800:
+                    raise Refusal('Choisis une référence de 1 à 800 notes.')
+                output['alignment']=score.align(ref,notes,options['first'])
+                output['reference_sha256']=hashlib.sha256(data).hexdigest()
+                output['tempo_bpm']=options['bpm']
+            except Refused as e:
+                raise Refusal('Partition illisible ou ambiguë. Choisis une seule partie avec son tempo.') from e
+        if kind=='piano':
+            progress('Suivi des mains')
+            output['piano']=vision.hands(frames(),points,notes)
+            if not output['piano']['visible']:
+                output['missing'].append('Aucune main exploitable près des attaques. Vérifie le cadrage et la synchronisation.')
+            output['models']['piano']='O05 M1 + M2 + M3 sélectionné · prior · 60 Hz'
+    if kind=='posture' or options.get('with_pose'):
+        try:
+            if options.get('live'):
+                output['posture']=vision.posture(live_frames(),options['instrument'],live_feedback)
+                if not output['posture']['frames']:
+                    raise Refusal('Aucune image reçue.')
+            else:
+                output['posture']=vision.posture(frames(),options['instrument'])
+            output['models']['posture']='O06 Coach + KP2 sans image' if output['posture']['neural_available'] else 'O06 Coach'
+        except Exception:
+            if kind=='posture':
+                raise
+            output['missing'].append('Posture indisponible sur cette prise.')
+    return output
+
+
+def main():
+    started = time.monotonic()
+    progress('Préparation des modèles')
+    os.environ.setdefault('OPENCV_IO_MAX_IMAGE_PIXELS','2073600')
+    import torch
+    torch.set_num_threads(2)
+    with torch.inference_mode():
+        output = analyse(json.loads(Path('options.json').read_text(encoding='utf8')))
+    output['elapsed_s']=round(time.monotonic()-started,2)
+    Path('result.json').write_text(json.dumps(output,allow_nan=False),encoding='utf8')
+
+
+if __name__=='__main__':
+    try:
+        main()
+    except Refusal as exc:
+        progress('refused',message=str(exc))
+        sys.exit(2)
+    except (FileNotFoundError, ImportError):
+        progress('refused',message='Ressource locale manquante. Vérifie les modules de l’atelier.')
+        raise

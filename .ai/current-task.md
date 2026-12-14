@@ -1,3 +1,9 @@
+# Atelier instrumental · 14 décembre 2026
+
+Codex a écrit et vérifié cette branche locale à partir de main c682bf1. Le contrôle indépendant demandé à une nouvelle session Claude Code n’a pas abouti, faute de connexion. Voir docs/ATELIER.md pour les preuves d’inférence et les limites. Aucun apprentissage. Les bases et tous les poids restent hors du diff.
+
+## État antérieur
+
 # Phase 10 · DÉCLIC utilisable sans instrument (boucle de l'apprenant)
 
 Writer and tester: Claude (claude.ai session, cloud clone + PC linked through the desktop app). Branch `phase10/declic-learner-loop` from `main` @ 7467e8d.

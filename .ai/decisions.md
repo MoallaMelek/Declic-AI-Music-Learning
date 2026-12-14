@@ -42,3 +42,9 @@
 - 2026-10-27 · Mastery = ≥80 % of the last W answers AND one-sided binomial p < 0.05 vs chance (W = 10 choice, 6 keyboard/tap). Prerequisites guide the planner but never lock a level.
 - 2026-10-27 · Navigation becomes Accueil · Séance · Parcours · Exercices · Laboratoire. The Phase 8 replay page keeps its URL, is renamed « Rejeu O08 » and lives under Laboratoire; the piano notebook is a research tool there.
 - 2026-10-27 · YouTube media is not ingested (no audio model in this axis; ToS restrict downloading). Documented options instead (embed for listening, licensed/public-domain sources, own recordings later, synthetic stimuli).
+
+## 2026-12-14 · Atelier
+
+- Traitement borné dans un processus par prise, hors serveur de navigation.
+- Conservation explicite de mesures par profil. Même empreinte audio pour rapprocher deux analyses. Aucune note automatique issue de ces signaux.
+- Conservation de la représentation MultimodalGRU et de toutes les preuves scientifiques. Exports MIDI et MusicXML temporels, notation par Transformer indisponible.

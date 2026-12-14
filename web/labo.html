@@ -140,6 +140,17 @@
     <div id="limits" class="limits-grid"><p class="loading">Chargement…</p></div>
   </section>
 
+  <section class="wrap block" aria-labelledby="atelier-title">
+    <div class="block-head"><h2 id="atelier-title">Ce que mesure l’atelier</h2>
+      <p class="sub">Les observations restent séparées des décisions pédagogiques. Elles ne modifient ni Elo, ni les entrées de MultimodalGRU.</p></div>
+    <ul class="archive-list">
+      <li><div><strong>Piano · signal et partition</strong><p>Onsets and Frames, étape 59 000, estime des notes toutes les 32 ms. MIDI et MusicXML sans mesure conservent les temps. Le Transformer de notation n’est pas actif. L’alignement par hauteur suppose le tempo indiqué et une première attaque connue.</p></div></li>
+      <li><div><strong>Doigté · O05</strong><p>PianoVAM fournit 106 enregistrements préparés pour la recherche. BiGRU, TCN et Transformer croisent trois décalages. Le seuil de détection est 0,50 et celui du prior 0,04. Les 92,44 % de détection du fichier de configuration sont rapportés par l’équipe. Les mains masquées et les transcriptions incertaines limitent le transfert à une vidéo personnelle.</p></div></li>
+      <li><div><strong>Guitare · expérimental</strong><p>TipNet ResNet-34 sur GuiFiR localise des extrémités de doigts. Les cordes et cases dépendent du calibrage. Les 13 formes ouvertes ne couvrent pas toutes les variantes. Aucune fiabilité chiffrée sur tes prises.</p></div></li>
+      <li><div><strong>Posture · O06</strong><p>Le coach applique des règles après calibration. Cinq réseaux PostureNetKP2 sans jeton image donnent un avis séparé. F1 macro de 0,80 rapportée par l’équipe sur des étiquettes issues de règles. Peu de cas par classe, pas de validation médicale.</p></div></li>
+    </ul>
+    <p>Ces résultats de recherche n’ont pas été réévalués ici. <a href="/web/atelier.html">Retour à l’atelier</a></p>
+  </section>
   <section class="wrap block" aria-labelledby="integration-title">
     <div class="block-head">
       <h2 id="integration-title">Coordination, OMR et prochain modèle</h2>

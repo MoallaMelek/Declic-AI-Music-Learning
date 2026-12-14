@@ -14,7 +14,7 @@ async function until(fn, label, ms=30000) { const end=Date.now()+ms; let last; w
 async function test(name, fn) { await fn(); results.push({name, passed:true}); console.log(`PASS ${name}`); }
 async function freePort() {return new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});}
 async function start(env) {
-  server=spawn(python,['-B','-m','uvicorn','axis7.server:app','--host','127.0.0.1','--port',base.split(':').pop()],{cwd:ROOT,env,stdio:['ignore','pipe','pipe']});
+  server=spawn(python,['-I','-B','-X','utf8','scripts/launch_final.py','--port',base.split(':').pop()],{cwd:ROOT,env,stdio:['ignore','pipe','pipe']});
   server.stdout.on('data',b=>logs.push(b.toString()));server.stderr.on('data',b=>logs.push(b.toString()));
   await until(async()=>{const r=await fetch(base+'/api/readiness');const s=await r.json();if(!r.ok)throw new Error(JSON.stringify(s));assert.equal(s.application,'declic-phase8');assert.equal(s.identity_contract,'living-generation-v1');assert.equal(s.data_mode,real?'private_research_data':'synthetic_fixture');return s.ready;},'readiness',60000);
 }
@@ -23,7 +23,7 @@ async function selected(page,source,learner='01',cutoff=3) {await until(async()=
 async function views(page,cutoff) {assert.equal(await page.locator('#fp-main .fp-ring').count(),cutoff);assert.equal(await page.locator('#track .tl-bar').count(),cutoff);assert.equal(await page.locator('#cutoff').inputValue(),String(cutoff));assert.match(await page.locator('#cutoff-label').innerText(),new RegExp(` ${cutoff} sur `));}
 
 (async()=>{
-  const env={...process.env,OMP_NUM_THREADS:'1',MKL_NUM_THREADS:'1',PYTHONPATH:ROOT,PYTHONUTF8:'1',PYTHONIOENCODING:'utf-8'};
+  const env={...process.env,DECLIC_LEARNING_DB:path.join(OUT,'browser-only.sqlite'),OMP_NUM_THREADS:'1',MKL_NUM_THREADS:'1',PYTHONPATH:ROOT,PYTHONUTF8:'1',PYTHONIOENCODING:'utf-8'};
   if(!real) {
     const fixture=path.join(OUT,'fixture');
     const run=spawnSync(python,['-B','-m','scripts.integration_fixture',fixture],{cwd:ROOT,env,encoding:'utf8'});
@@ -137,7 +137,7 @@ async function views(page,cutoff) {assert.equal(await page.locator('#fp-main .fp
   });
   await test('one navigation across the four destinations, with live data and keyboard access',async()=>{
     const NAV=['Accueil','Séance','Parcours','Exercices','Laboratoire'];
-    const pages=[['/','Accueil'],['/web/living.html','Laboratoire'],['/web/carnet.html','Laboratoire'],['/web/labo.html','Laboratoire']];
+    const pages=[['/web/living.html','Laboratoire'],['/web/carnet.html','Laboratoire'],['/web/labo.html','Laboratoire']];
     for(const [url,name] of pages){
       await page.goto(base+url);
       const nav=page.getByRole('navigation',{name:'Navigation principale'});
@@ -152,12 +152,14 @@ async function views(page,cutoff) {assert.equal(await page.locator('#fp-main .fp
     await page.goto(base+'/web/carnet.html');await until(()=>page.locator('#content[aria-busy="false"]').count().then(n=>n===1),'notebook ready');
     await page.goto(base+'/');await page.keyboard.press('Tab');
     assert.equal(await page.evaluate(()=>document.activeElement.textContent.trim()),'Aller au contenu');
-    await page.goto(base+'/?page=progress');await page.waitForURL(/\/web\/carnet\.html\?page=progress$/);
+    await page.goto(base+'/web/carnet.html?page=progress');await page.waitForURL(/\/web\/carnet\.html\?page=progress$/);
   });
   await test('first visit: home to journey, plain forecast and reveal without the researcher view',async()=>{
-    await page.goto(base+'/');await until(()=>page.locator('#system[data-state]').count().then(n=>n===1),'home readiness');
-    assert.match(await page.locator('#system').innerText(),/DÉCLIC est prêt/);
-    await page.getByRole('link',{name:'Entrer au laboratoire'}).click();
+    await page.goto(base+'/');
+    await page.locator('.main-nav').waitFor();
+    assert.equal(await page.locator('.main-nav [aria-current=page]').innerText(),'Aujourd’hui');
+    await page.locator('.lab-link').click();
+    await until(()=>page.locator('#system .verdict').isVisible(),'live readiness');
     await page.getByRole('link',{name:'Ouvrir le rejeu O08'}).click();await selected(page,'singpad');
     assert.equal(await page.locator('#observatory').isVisible(),false);assert.equal(await page.getByRole('switch',{name:'Vue chercheur'}).isChecked(),false);
     await until(()=>page.getByRole('heading',{name:'En bref'}).isVisible(),'summary');await until(()=>page.getByRole('heading',{name:'Le prochain essai'}).isVisible(),'forecast card');

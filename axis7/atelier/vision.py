@@ -1,0 +1,228 @@
+"""Visual inference adapters. Pixels and landmarks are transient."""
+import json
+import sys
+from pathlib import Path
+import numpy as np
+import torch
+
+ASSETS = Path(__file__).resolve().parents[2] / 'runtime/atelier'
+
+
+def load(path):
+    return torch.load(path, map_location='cpu', weights_only=True)
+
+
+def chord_checks(notes, table):
+    # Same-hand onset groups and signed pitch intervals from O05. Never grade a chord.
+    from itertools import combinations
+    groups = []
+    for hand in ('L','R'):
+        last = None
+        for row in notes:
+            if row.get('detector',0)<.5 or not row['finger'].startswith(hand):
+                continue
+            t = round(row['start'],2)
+            if last is None or t-last>.03000001:
+                groups.append([])
+            groups[-1].append(row)
+            last = t
+    for group in groups:
+        for a,b in combinations(sorted(group,key=lambda x:x['finger']),2):
+            hand,da = a['finger']
+            db = b['finger'][1]
+            delta = (b['pitch']-a['pitch'])*table['sign'][hand]
+            limits = table['range'].get(hand+da+db)
+            if da==db and delta:
+                reason='same_finger'
+            elif limits and delta<limits[1]:
+                reason='crossed'
+            elif limits and delta>limits[2]:
+                reason='reach'
+            else:
+                continue
+            for row in (a,b):
+                row['check']=reason
+
+
+@torch.inference_mode()
+def identify(notes, lm):
+    from . import fingers as net
+    root = ASSETS / 'piano'
+    cfg = json.loads((root/'pipeline_config.json').read_text())
+    with torch.serialization.safe_globals([np._core.multiarray.scalar, np.dtype,
+                                            np.dtypes.Float64DType, np.dtypes.Float32DType]):
+        selected = load(root/'best_model.pt')
+    models = [net.GRUModel(), net.TCNModel(), net.TransformerModel()]
+    for model, name in zip(models[:2], ('m1_best.pt','m2_best.pt')):
+        model.load_state_dict(load(root/name)['model_state_dict'], strict=True)
+    models[2].load_state_dict(selected['state_dict'], strict=True)
+    prior = net.FingerPrior()
+    prior.load_state_dict(load(root/'prior_best.pt'), strict=True)
+    kcx, black = np.asarray(selected['kcx']), np.asarray(selected['kblack'])
+    p = np.array([n['pitch'] for n in notes], dtype=np.int64)
+    t = np.array([n['start'] for n in notes], dtype=np.float32)
+    dur = np.array([n['end']-n['start'] for n in notes], dtype=np.float32)
+    n = len(p)
+    context = net.ctx_generic(p,t,dur,np.arange(n),np.zeros(n,int),np.full(n,n),black)
+    pitch = torch.from_numpy(p)
+    usual = prior.eval()(torch.from_numpy(context), pitch).softmax(1).numpy()
+    key = torch.tensor(np.stack([black[p], kcx[p]/52],1), dtype=torch.float32)
+    frame = np.rint(t*cfg['fps']).astype(int)
+    before, after = cfg['window']
+    ensemble = []
+    for shift in cfg['DET_SHIFTS']:
+        idx = frame[:,None] + shift + np.arange(-before, after+1)
+        x = lm[np.clip(idx,0,len(lm)-1)].astype(np.float32)
+        seen = np.isfinite(x[:,:,:,0,0])
+        x[...,0] -= kcx[p,None,None,None]
+        x[...,2] *= 10
+        x[~seen] = 0
+        features = torch.from_numpy(np.nan_to_num(x))
+        mask = torch.from_numpy(seen.astype('float32'))
+        for model in models:
+            out = model.eval()(features, mask, pitch, key)
+            ensemble.append(out['logits'].softmax(1).numpy())
+    v, finger, conf, prob = net.assess_fingering(np.mean(ensemble,0), usual, cfg['TAU'], cfg['C_MIN'])
+    covered = 0
+    for i, row in enumerate(notes):
+        f = frame[i]
+        # Never infer a finger from key context alone.
+        hand = int(finger[i])//5
+        near = lm[max(0,f-3):f+4,hand,:,0]
+        if not (0 <= f < len(lm)) or not np.isfinite(near).any():
+            row['verdict'] = 'not_visible'
+            continue
+        covered += 1
+        row.update(finger=selected['classes'][finger[i]], detector=round(float(conf[i]),4),
+                   prior=round(float(prob[i]),4), verdict=str(v[i]))
+    chord_checks(notes,json.loads((root/'reach.json').read_text()))
+    return {'coverage':round(covered/n,3),'visible':covered,
+            'confident':sum(r.get('detector',0)>=cfg['C_MIN'] for r in notes)}
+
+
+def detector(kind):
+    from mediapipe.tasks.python import BaseOptions, vision
+    hand = kind == 'hand'
+    task = ASSETS / ('hand_landmarker.task' if hand else 'pose_landmarker_heavy.task')
+    config = dict(base_options=BaseOptions(model_asset_buffer=task.read_bytes()),
+                  running_mode=vision.RunningMode.VIDEO)
+    if hand:
+        return vision.HandLandmarker.create_from_options(vision.HandLandmarkerOptions(**config, num_hands=2))
+    return vision.PoseLandmarker.create_from_options(vision.PoseLandmarkerOptions(**config, num_poses=1))
+
+
+def detect(model,rgb,t):
+    import mediapipe as mp
+    return model.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB,data=np.ascontiguousarray(rgb)),round(t*1000))
+
+
+def hands(frames, points, notes):
+    import cv2
+    H = cv2.getPerspectiveTransform(np.float32(points), np.float32([[0,0],[52,0],[52,1],[0,1]]))
+    times, rows = [], []
+    with detector('hand') as model:
+        for t, rgb in frames:
+            result = detect(model,rgb,t)
+            row = np.full((2,21,3), np.nan, dtype=np.float32)
+            for labels, landmarks in zip(result.handedness, result.hand_landmarks):
+                # Tasks already uses the delivered notebook's hand order.
+                hand = int(labels[0].category_name == 'Right')
+                pts = np.array([[m.x,m.y,m.z] for m in landmarks],np.float32)
+                xy = cv2.perspectiveTransform(pts[None,:,:2].copy(),H)[0]
+                row[hand,:,:2] = np.clip(xy,[-10,-10],[62,10])
+                row[hand,:,2] = pts[:,2]
+            rows.append(row)
+            times.append(t)
+    if not times:
+        raise ValueError('video')
+    times = np.array(times)
+    ticks = np.arange(0,times[-1]+.016,1/60)
+    nearest = np.searchsorted((times[:-1]+times[1:])/2,ticks)
+    lm = np.stack(rows)[nearest].astype(np.float16)
+    lm[np.abs(times[nearest]-ticks)>.075] = np.nan
+    return identify(notes,lm)
+
+
+def guitar(frames, points, chord):
+    folder = ASSETS/'guitar'
+    sys.path.insert(0,str(folder))
+    import guitar_infer as gi
+    model = gi.load_model(folder/'tipnet_resnet34_v3.pt','cpu')
+    crops, metas, times = [], [], []
+    for t,rgb in frames:
+        if times and t-times[-1]<.095:
+            continue
+        if not times:
+            pts = dict(zip(gi.POINT_KEYS, np.asarray(points)*[rgb.shape[1],rgb.shape[0]]))
+            board = gi.make_board(pts)
+        crop, meta = gi.crop_for(board,rgb[:,:,::-1].copy(),gi.CROP_FRET)
+        crops.append(crop)
+        metas.append(meta)
+        times.append(t)
+    if not crops:
+        raise ValueError('video')
+    predictions, conf = gi.predict(model,crops,'cpu')
+    # A heatmap has an argmax even on an empty image. Abstain on featureless crops.
+    blank = all(float(np.std(crop))<2.0 for crop in crops)
+    heatmap = round(float(np.median(conf[:,1:])),4)
+    samples, overlay = [], []
+    for loc,meta,t in zip(predictions,metas,times):
+        full = gi.uncrop(loc,meta)
+        tips = {k:tuple(map(float,full[k])) for k in range(1,5)}
+        samples.append(dict(t=t,dets=gi.map_fingers(board,tips)))
+        overlay.append([round(t,3), (full[1:5]/[rgb.shape[1],rgb.shape[0]]).round(4).tolist()])
+    positions = []
+    for grip in gi.segment_grips(samples,win=5,min_len=3):
+        decision = gi.judge_grip(grip['dets'],chord=chord)
+        positions.append(dict(start=round(float(grip['t0']),2),end=round(float(grip['t1']),2),
+                              hint=decision['verdict'], fingers=[
+                                  dict(finger=gi.FINGER_NAMES[d['finger']],string=gi.STRING_NAMES[d['string']],fret=int(d['fret']))
+                                  for d in grip['dets']]))
+    if blank:
+        positions,overlay = [],[]
+    return dict(chord=chord,positions=positions,frames=len(times),overlay=overlay,
+                median_heatmap_peak=heatmap,blank=blank,
+                geometry_ok=not gi.geometry_warnings(pts), confidence=None,
+                coverage=round(sum(x['end']-x['start'] for x in positions)/max(.1,times[-1]),3))
+
+
+def posture(frames, instrument, feedback=None):
+    folder = ASSETS/'posture'
+    sys.path.insert(0,str(folder))
+    from coach import Coach
+    from extract import COCO_FROM_MP
+    from deep_opinion import DeepOpinion
+    coach = Coach(instrument)
+    coach.auto_delay = 1.5
+    opinion = None
+    if all((folder/name).is_file() for name in ('reseaux_5graines.pt','vocab.json','geo_mu.npy','geo_sd.npy','final.json')):
+        opinion = DeepOpinion(folder)
+    samples, seen, count, previous = [],0,0,-1
+    with detector('pose') as model:
+        for t,rgb in frames:
+            if t-previous<.09:
+                continue
+            previous = t
+            count += 1
+            pose = detect(model,rgb,t)
+            if not pose.pose_landmarks:
+                if feedback:
+                    feedback({'message':'Recule pour montrer la tête, les épaules, les hanches et les genoux.'})
+                continue
+            seen += 1
+            landmarks = [pose.pose_landmarks[0][i] for i in COCO_FROM_MP]
+            xy = np.array([[p.x,p.y] for p in landmarks])
+            vis = np.array([p.visibility for p in landmarks])
+            world = np.array([[p.x,p.y,p.z] for p in (pose.pose_world_landmarks[0][i] for i in COCO_FROM_MP)])
+            h,w = rgb.shape[:2]
+            r = coach.step(xy,vis,w,h,t,world)
+            if not r['ok']:
+                continue
+            if feedback:
+                feedback({'message':r['msg'], 'stage': r['stage'], 'points':xy.round(3).tolist()})
+            if r['stage']=='coach' and r['score'] is not None and (not samples or t-samples[-1]['start']>=.5):
+                pred = opinion.predict(xy,vis,w,h,instrument) if opinion else None
+                samples.append(dict(start=round(t,2),rule=r['msg'],partial=bool(r.get('partial')),
+                                    neural=pred[0] if pred else None,confidence=round(pred[1],3) if pred else None))
+    return dict(samples=samples, frames=count, seen=seen, coverage=round(seen/max(1,count),3),
+                calibrated=bool(coach.ref), neural_available=opinion is not None)

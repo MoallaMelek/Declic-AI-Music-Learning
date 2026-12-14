@@ -1,0 +1,328 @@
+"""Local, single-user Pupitre. Capabilities for transient jobs, explicit archival per learner."""
+
+import importlib.util
+import json
+import logging
+import os
+from pathlib import Path
+import secrets
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from typing import Literal
+
+from fastapi import APIRouter, HTTPException, Request, Response
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from starlette.datastructures import UploadFile
+
+from .. import learning
+from ..data import ROOT
+from . import score
+
+router = APIRouter(prefix='/api/atelier',tags=['atelier'])
+assets = ROOT/'runtime/atelier'
+pool = ThreadPoolExecutor(max_workers=1,thread_name_prefix='atelier')
+jobs = {}
+lock = threading.RLock()
+logger = logging.getLogger('atelier')
+TTL = 900
+CHORDS = ('C','G','D','A','E','Am','Em','Dm','E7','A7','D7','G7','Cmaj7')
+REQUIRED = {
+    'audio':['audio/oaf_key_release_best.pt'],
+    'piano':['hand_landmarker.task','piano/pipeline_config.json','piano/m1_best.pt','piano/m2_best.pt',
+             'piano/best_model.pt','piano/prior_best.pt','piano/reach.json'],
+    'guitar':['guitar/tipnet_resnet34_v3.pt','guitar/guitar_infer.py','guitar/guitar_core.py','guitar/tipnet.py'],
+    'posture':['pose_landmarker_heavy.task','posture/coach.py','posture/extract.py','posture/live.py',
+               'posture/seuils.py','posture/deep_opinion.py','posture/data.py','posture/model.py']
+}
+MODULES = {'audio':['soundfile','torchaudio','mido'],'guitar':['av','cv2','torchvision'],
+           'piano':['av','cv2','mediapipe','mido'],'posture':['av','cv2','mediapipe']}
+
+
+class Options(BaseModel):
+    model_config = ConfigDict(extra='forbid',allow_inf_nan=False)
+    mode: Literal['audio','guitar','piano','posture']
+    instrument: Literal['piano','guitare','violon','batterie']
+    title: str = Field(min_length=1,max_length=80)
+    points: list[tuple[float,float]] = Field(default_factory=list,max_length=4)
+    chord: str | None = None
+    bpm: float | None = Field(default=None,ge=20,le=320)
+    first: float = Field(default=0,ge=0,le=30)
+    with_pose: bool = False
+
+
+@router.get('/status')
+def status():
+    return {'chords': CHORDS,'missing': {
+        k:[p.split('/')[-1] for p in paths if not (assets/p).is_file()] +
+          [m for m in MODULES[k]+['multipart'] if importlib.util.find_spec(m) is None]
+        for k,paths in REQUIRED.items()}}
+
+
+def check_profile(learner):
+    with learning.connect() as db:
+        learning._learner(db,learner)
+
+
+def expire(token):
+    with lock:
+        jobs.pop(token,None)
+
+
+def run(token,job,files,options):
+    try:
+        with tempfile.TemporaryDirectory(prefix='declic-') as directory:
+            base = Path(directory)
+            for key,data in files.items():
+                (base/key).write_bytes(data)
+            files.clear()
+            (base/'options.json').write_text(json.dumps(options),encoding='utf8')
+            if job['cancel'].is_set():
+                return
+            if options.get('live'):
+                job['directory']=base
+            job['state']='working'
+            start = time.monotonic()
+            with subprocess.Popen([sys.executable,'-I','-B','-X','utf8',str(Path(__file__).with_name('worker.py'))],
+                                  cwd=base,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
+                                  stderr=subprocess.DEVNULL,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0),
+                                  env={**os.environ,'OMP_NUM_THREADS':'2','MKL_NUM_THREADS':'2',
+                                       'OPENBLAS_NUM_THREADS':'1','DO_NOT_TRACK':'1'}) as proc:
+                while proc.poll() is None:
+                    if job['cancel'].wait(.2) or time.monotonic()-start>180:
+                        proc.kill()
+                        proc.wait()
+                        job.update(state='failed',message='Délai dépassé. Essaie une prise plus courte.')
+                        return
+                    try:
+                        job['progress']=json.loads((base/'progress.json').read_text(encoding='utf8'))
+                    except (OSError,ValueError):
+                        pass
+            job.pop('directory',None)
+            if proc.returncode:
+                progress=json.loads((base/'progress.json').read_text(encoding='utf8'))
+                job.update(state='failed',message=progress.get('message','Lecture impossible. Vérifie le format, le cadrage et les ressources.'))
+                logger.warning('Atelier %s exit %s at %s',options['mode'],proc.returncode,progress.get('stage'))
+                return
+            result=json.loads((base/'result.json').read_text(encoding='utf8'))
+            result.update(learner_id=job['learner'],id=job['id'],created_at=job['created_at'],title=options['title'],
+                          schema='declic-atelier-v1',session=job['id'],attempt=1,graded=False)
+            job.update(result=result,state='ready')
+    except Exception as exc:
+        logger.warning('Atelier failure %s',type(exc).__name__)
+        job.update(state='failed',message='Le traitement local a échoué. Réessaie avec un autre extrait.')
+    finally:
+        job.pop('directory',None)
+        job.pop('progress',None)
+        timer=threading.Timer(TTL,expire,args=(token,))
+        timer.daemon=True
+        timer.start()
+
+
+def owned(learner,token):
+    with lock:
+        job=jobs.get(token)
+        if not job or job['learner']!=learner or job['cancel'].is_set():
+            raise HTTPException(404,'Analyse absente ou expirée.')
+        return job
+
+
+def reserve(learner,title):
+    with lock:
+        if len(jobs)>=12 or sum(j['state'] in ('queued','working') for j in jobs.values())>=3:
+            raise HTTPException(429,'Atelier occupé. Réessaie dans un instant.')
+        token=secrets.token_urlsafe(24)
+        job=dict(state='queued',learner=learner,cancel=threading.Event(),id=secrets.token_hex(16),
+                 created_at=datetime.now(timezone.utc).isoformat(),title=title)
+        jobs[token]=job
+        return token,job
+
+
+@router.post('/{learner}/live',status_code=202)
+def begin_live(learner:str, body:Options):
+    check_profile(learner)
+    if body.mode!='posture' or not body.title.strip():
+        raise HTTPException(422,'Posture uniquement.')
+    if status()['missing']['posture']:
+        raise HTTPException(503,'Installe le détecteur de posture avant la capture.')
+    token,job=reserve(learner,body.title.strip())
+    job['live']=True
+    job['future']=pool.submit(run,token,job,{},dict(body.model_dump(),live=True))
+    return {'token':token}
+
+
+@router.put('/{learner}/jobs/{token}/frame')
+async def live_frame(learner:str,token:str,request:Request):
+    # At most one pending frame. No filenames or timestamps supplied by the client.
+    job=owned(learner,token)
+    data=await request.body()
+    if not job.get('live') or not job.get('directory') or job['state']!='working':
+        raise HTTPException(409,'Capture indisponible.')
+    if len(data)>300000 or not data.startswith(b'\xff\xd8\xff'):
+        raise HTTPException(415,'Image JPEG requise.')
+    with lock:
+        root=job.get('directory')
+        if root is None or job['cancel'].is_set():
+            raise HTTPException(409,'Capture terminée.')
+        try:
+            if not (root/'sample.jpg').exists():
+                (root/'sample.tmp').write_bytes(data)
+                os.replace(root/'sample.tmp',root/'sample.jpg')
+        except OSError:
+            raise HTTPException(409,'Capture terminée.')
+    return job.get('progress',{})
+
+
+@router.post('/{learner}/jobs/{token}/finish')
+def finish_live(learner:str,token:str):
+    job=owned(learner,token)
+    root=job.get('directory')
+    if not job.get('live') or root is None:
+        raise HTTPException(409,'Capture terminée.')
+    try:
+        (root/'finish').touch()
+    except OSError:
+        raise HTTPException(409,'Capture terminée.')
+    return {'ok':True}
+
+
+@router.post('/{learner}/jobs',status_code=202)
+async def create(learner:str,request:Request):
+    from starlette.concurrency import run_in_threadpool
+    await run_in_threadpool(check_profile,learner)
+    if importlib.util.find_spec('multipart') is None:
+        raise HTTPException(503,'Installe python-multipart pour importer une prise.')
+    async with request.form(max_files=3,max_fields=1) as form:
+        try:
+            o=Options.model_validate_json(form.get('options',''))
+        except (ValidationError,TypeError,ValueError):
+            raise HTTPException(422,'Paramètres incomplets.')
+        files={}
+        suffix=None
+        for key,item in form.multi_items():
+            if key=='options':
+                continue
+            if key not in ('clip','reference','performance') or not isinstance(item,UploadFile) or key in files:
+                raise HTTPException(422,'Fichier inattendu.')
+            limit=48_000_000 if key=='clip' else 500_000
+            data=await item.read(limit+1)
+            if not 12<=len(data)<=limit:
+                raise HTTPException(422,'Taille du fichier invalide.')
+            if key=='clip':
+                ok=(data[:4]==b'fLaC' or (data[:4]==b'RIFF' and data[8:12]==b'WAVE')) if o.mode=='audio' else data[4:8]==b'ftyp'
+            else:
+                is_midi=data[:4]==b'MThd'
+                ok=is_midi or (key=='reference' and b'<score-partwise' in data[:4096])
+                if key=='reference':
+                    suffix='.mid' if is_midi else '.musicxml'
+            if not ok:
+                raise HTTPException(415,'Contenu incompatible avec le format demandé.')
+            files[key]=data
+    if 'clip' not in files or ('performance' in files and o.mode!='piano') or ('reference' in files and o.mode not in ('audio','piano')):
+        raise HTTPException(422,'Vérifie les fichiers de cette prise.')
+    if o.mode in ('piano','guitar') and (len(o.points)!=4 or any(not 0<=x<=1 for pt in o.points for x in pt)):
+        raise HTTPException(422,'Quatre points de calibration sont nécessaires.')
+    if o.mode=='guitar' and (o.chord not in CHORDS or o.instrument!='guitare'):
+        raise HTTPException(422,'Accord non pris en charge.')
+    if o.mode in ('piano','audio') and o.instrument!='piano' or o.with_pose and o.mode not in ('piano','guitar'):
+        raise HTTPException(422,'Mode incompatible.')
+    missing=status()['missing']
+    if missing[o.mode] or (o.mode=='piano' and 'performance' not in files and missing['audio']):
+        raise HTTPException(503,'Ressources locales incomplètes pour cette analyse.')
+    if not o.title.strip():
+        raise HTTPException(422,'Nom de prise requis.')
+    token,job=reserve(learner,o.title.strip())
+    job['future']=pool.submit(run,token,job,files,dict(o.model_dump(),suffix=suffix))
+    return {'token':token}
+
+
+@router.get('/{learner}/jobs/{token}')
+def poll(learner:str,token:str,response:Response):
+    response.headers['Cache-Control']='no-store'
+    check_profile(learner)
+    job=owned(learner,token)
+    return {k:job[k] for k in ('state','progress','message','result') if k in job}
+
+
+@router.delete('/{learner}/jobs/{token}')
+def cancel(learner:str,token:str):
+    with lock:
+        job=owned(learner,token)
+        job['cancel'].set()
+        if 'future' in job:
+            job['future'].cancel()
+        expire(token)
+    return {'ok':True}
+
+
+@router.post('/{learner}/jobs/{token}/archive')
+def archive(learner:str,token:str):
+    job=owned(learner,token)
+    if job['state']!='ready':
+        raise HTTPException(409,'Analyse non terminée.')
+    report=job['result']
+    with learning.connect(write=True) as db:
+        learning._learner(db,learner)
+        # Never save video overlays, landmarks, filenames or media.
+        saved=dict(report)
+        saved['learner_id']=learner
+        if 'guitar' in saved:
+            saved['guitar']={k:v for k,v in saved['guitar'].items() if k!='overlay'}
+        db.execute('''INSERT INTO atelier(id,learner,created_at,title,mode,source_sha256,report)
+                      VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING''',
+                   (job['id'],learner,job['created_at'],job['title'],report['mode'],report['source_sha256'],json.dumps(saved)))
+    return {'id':job['id']}
+
+
+@router.get('/{learner}/history')
+def history(learner:str,response:Response,take:str|None=None):
+    response.headers['Cache-Control']='no-store'
+    with learning.connect() as db:
+        learning._learner(db,learner)
+        args=[learner]
+        query='SELECT id,title,created_at,mode FROM atelier WHERE learner=?'
+        if take:
+            row=db.execute('SELECT audio FROM coordination_analyses WHERE id=? AND learner=?',(take,learner)).fetchone()
+            if not row:
+                raise HTTPException(404,'Prise inconnue.')
+            query+=' AND source_sha256=?'
+            args.append(json.loads(row['audio'])['sha256'])
+        return [dict(r) for r in db.execute(query+' ORDER BY created_at DESC LIMIT 100',args)]
+
+
+def stored(learner,uid):
+    with learning.connect() as db:
+        row=db.execute('SELECT report FROM atelier WHERE learner=? AND id=?',(learner,uid)).fetchone()
+        if not row:
+            raise HTTPException(404,'Observation introuvable.')
+        return json.loads(row['report'])
+
+
+@router.get('/{learner}/history/{uid}')
+def detail(learner:str,uid:str,response:Response):
+    response.headers['Cache-Control']='no-store'
+    return stored(learner,uid)
+
+
+@router.delete('/{learner}/history/{uid}')
+def remove(learner:str,uid:str):
+    with learning.connect(write=True) as db:
+        if not db.execute('DELETE FROM atelier WHERE learner=? AND id=?',(learner,uid)).rowcount:
+            raise HTTPException(404,'Observation introuvable.')
+    return {'ok':True}
+
+
+@router.get('/{learner}/{source}/{uid}/export/{ext}')
+def export(learner:str,source:Literal['history','jobs'],uid:str,ext:Literal['mid','musicxml','json']):
+    check_profile(learner)
+    report=stored(learner,uid) if source=='history' else owned(learner,uid).get('result')
+    if not report or (ext!='json' and not report.get('notes')):
+        raise HTTPException(404,'Export indisponible.')
+    payload={'mid':lambda:score.midi(report['notes']),'musicxml':lambda:score.musicxml(report['notes']),
+             'json':lambda:json.dumps(report,ensure_ascii=False).encode()}[ext]()
+    return Response(payload,media_type='application/octet-stream',headers={
+        'Cache-Control':'no-store','Content-Disposition':f'attachment; filename="declic.{ext}"'})

@@ -31,6 +31,7 @@
 
   // Icônes dessinées (trait 1,75, bouts ronds) : pas d'emoji ni de glyphe Unicode en guise d'icône.
   const ICONS = {
+    guitar: ['M12 9l7-7 3 3-7 7c1 3-1 4-3 4-1 0-1 2-2 3-5 6-12-2-6-7 1-1 3-1 3-2 0-2 2-3 5-1Z','circle:9,14,1.7','M17 4l3 3'],
     today: ['pad:3.5,3.5,7,7', 'rect:13.5,3.5,7,7', 'rect:3.5,13.5,7,7', 'rect:13.5,13.5,7,7'],
     practice: ['circle:12,12,9', 'M10 8.4v7.2l6-3.6z'],
     skills: ['M6 4v16M12 4v16M18 4v16', 'pad:3.5,13,5,3.5', 'pad:9.5,7,5,3.5', 'pad:15.5,10,5,3.5'],
@@ -404,7 +405,7 @@
     document.body.prepend(h('a', {class: 'skip', href: '#main', text: 'Aller au contenu'}), bar);
     document.body.append(main);
     if (cfg.footer !== false) document.body.append(h('footer', {class: 'foot'}, h('div', {class: 'foot-in'},
-      h('p', {text: 'DÉCLIC · apprendre la musique à l’oreille, sans instrument.'}),
+      h('p', {text: 'DÉCLIC · apprendre la musique, avec ou sans instrument.'}),
       h('nav', {class: 'cluster', 'aria-label': 'Liens utiles'}, h('a', {href: '/web/guide.html', text: 'Guide'}), h('a', {href: '/web/labo.html', text: 'Laboratoire scientifique'})))));
     document.body.append(bottom);
     if (root.DSTheme) syncThemeControls();

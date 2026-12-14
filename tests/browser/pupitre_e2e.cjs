@@ -1,0 +1,144 @@
+// Actual Pupitre routes, fresh temporary DB only. No real learner required.
+const {chromium} = require('playwright');
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+const {spawn} = require('node:child_process');
+const root = path.resolve(__dirname, '../..');
+const temp = fs.mkdtempSync(path.join(os.tmpdir(),'declic-browser-'));
+const python = process.env.DECLIC_PYTHON || 'python';
+const server = spawn(python,['-I','-B','-X','utf8','scripts/launch_final.py','--port','8923'],{
+  cwd:root, windowsHide:true,env:{...process.env,DECLIC_LEARNING_DB:path.join(temp,'test.sqlite')}});
+let browser;
+server.stderr.on('data',x=>process.stderr.write(x));
+(async()=>{
+  const base=await new Promise((resolve,reject)=>{
+    let buffer='';
+    const timeout=setTimeout(()=>reject(Error('startup timeout')),100000);
+    server.stdout.on('data',b=>{
+      buffer+=b;
+      for (const line of buffer.split('\n')) {
+        if (!line.startsWith('{') || !line.includes('"ready"')) continue;
+        const info=JSON.parse(line);
+        assert.equal(info.profiles,0);
+        clearTimeout(timeout);
+        resolve(info.url);
+      }
+    });
+    server.on('exit',()=>{clearTimeout(timeout);reject(Error('server stopped'));});
+  });
+  browser=await chromium.launch({headless:true,executablePath:process.env.DECLIC_BROWSER_EXECUTABLE||undefined,
+    args:['--mute-audio','--autoplay-policy=no-user-gesture-required']});
+  const page=await browser.newPage({viewport:{width:1280,height:900},reducedMotion:'reduce'});
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.setDefaultTimeout(15000);
+  const go=async route=>{await page.goto(base+'/web/'+route);await page.locator('h1').first().waitFor();};
+  const click=name=>page.getByRole('button',{name,exact:true}).first().click();
+  await go('aujourdhui.html');
+  await click('Créer mon profil');
+  await page.locator('#np-name').fill('Essai Pupitre');
+  await click('Créer et commencer');
+  await page.getByRole('button',{name:/Profil actif : Essai Pupitre/}).waitFor();
+  console.log('PASS create profile');
+  await go('seance.html?exercise=hauteur-comparaison&level=1');
+  await click('Commencer cet exercice');
+  let completed=false,count=0;
+  for(let i=0;i<20;i++) {
+    await page.locator('.options .opt').first().waitFor();
+    if (i===1) {
+      const pending=await page.evaluate(async()=>{
+        const uid=localStorage.getItem('declic-learner');
+        const learner=await (await fetch('/api/learn/learners/'+uid)).json();
+        const session=await (await fetch('/api/learn/sessions/'+learner.active_session.id)).json();
+        return session.current_item.id;
+      });
+      await page.goto(base+'/web/seance.html?resume=1');
+      await page.locator('.options .opt').first().waitFor();
+      assert.equal(pending,await page.evaluate(async()=>{
+        const uid=localStorage.getItem('declic-learner');
+        const learner=await (await fetch('/api/learn/learners/'+uid)).json();
+        const session=await (await fetch('/api/learn/sessions/'+learner.active_session.id)).json();
+        return session.current_item.id;
+      }));
+    }
+    await page.locator('.options .opt').first().click();
+    await page.locator('.feedback-text').waitFor();
+    count++;
+    completed=await page.getByText('Voir le bilan',{exact:true}).isVisible();
+    await page.locator('.next button').click();
+    if(completed)break;
+  }
+  assert.ok(completed);
+  await page.locator('.summary-score').waitFor();
+  const attempts=await page.evaluate(async()=>{
+    const id=localStorage.getItem('declic-learner');
+    return (await (await fetch('/api/learn/learners/'+id+'/timeline')).json()).attempts.length;
+  });
+  assert.equal(attempts,count);
+  console.log('PASS resume, complete, summary and timeline',count);
+  await go('partition.html');
+  await page.getByRole('link',{name:'Ouvrir l’atelier'}).click();
+  await page.getByText('Analyser la prise').waitFor();
+  await click('Analyser la prise');
+  await page.getByRole('alert').filter({hasText:/enregistrement/}).waitFor();
+  await click('Guitare');
+  await page.getByText('Observer un accord').waitFor();
+  await click('Posture');
+  await page.getByText('Observer sa posture').waitFor();
+  await click('Transcrire');
+  if(process.env.DECLIC_TEST_WAV) {
+    await page.getByLabel('Enregistrement',{exact:true}).setInputFiles(path.resolve(process.env.DECLIC_TEST_WAV));
+    await click('Analyser la prise');
+    await page.getByText('Garder dans ma progression').waitFor({timeout:120000});
+    for(const name of ['MIDI','MusicXML','Données JSON']){
+      const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('link',{name,exact:true}).click()]);
+      assert.ok(fs.statSync(await download.path()).size>40);
+    }
+    await click('Garder dans ma progression');
+    await page.locator('.at-history button').waitFor();
+    await go('progression.html');
+    await page.getByText('Toutes mes prises').waitFor();
+    await page.locator('a[href*="atelier.html?prise"]').first().click();
+    await page.getByText('Supprimer cette prise').waitFor();
+    await page.getByRole('button',{name:/Profil actif/}).click();
+    await click('Créer un profil');
+    await page.locator('#np-name').fill('Autre profil');
+    await click('Créer et commencer');
+    await page.getByRole('button',{name:/Profil actif : Autre profil/}).waitFor();
+    await go('atelier.html');
+    await page.getByText(/Tes prises apparaîtront/).waitFor();
+    assert.equal(await page.locator('.at-history button').count(),0);
+    console.log('PASS real upload, downloads, archive, profile isolation');
+  }
+  if(process.env.DECLIC_TEST_NEGATIVE_MP4) {
+    for(const mode of ['piano','guitar']){
+      await page.locator('[data-mode='+mode+']').click();
+      await page.getByLabel('Enregistrement',{exact:true}).setInputFiles(path.resolve(process.env.DECLIC_TEST_NEGATIVE_MP4));
+      const canvas=page.locator('.at-frame canvas');
+      await canvas.waitFor();
+      await page.waitForFunction(()=>document.querySelector('video')?.videoWidth>0);
+      const box=await canvas.boundingBox();
+      const points=mode==='piano'?[[.05,.05],[.95,.05],[.95,.95],[.05,.95]]:[[.1,.25],[.1,.6],[.9,.25],[.9,.6]];
+      for(const [x,y] of points)await canvas.click({position:{x:x*box.width,y:y*box.height}});
+      await page.getByText(/Vérifie que la grille/).waitFor();
+      await click('Analyser la prise');
+      await page.getByText('Garder dans ma progression').waitFor({timeout:120000});
+      const report=await page.locator('.at-result').innerText();
+      assert.match(report,mode==='piano'?/Aucune main exploitable/:/Aucune position exploitable/);
+      assert.equal(await page.locator('.at-history button').count(),0);
+    }
+    console.log('PASS piano and guitar video calibration, abstention, opt-in history');
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.evaluate(()=>window.DSTheme.set('dark'));
+  for(const name of ['atelier','partition','progression','coordination','ensemble','aujourdhui','historique',
+    'profil','pratiquer','competences','labo','modeles','multimodal','living','simulation','temporal','o08','research']){
+    await go(name+'.html');
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name);
+  }
+  assert.deepEqual(errors,[]);
+  console.log('PASS 18 mobile routes and laboratory');
+})().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{
+  await browser?.close();
+  server.kill();
+});

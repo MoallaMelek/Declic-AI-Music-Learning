@@ -12,7 +12,18 @@
     const [p, t] = await Promise.all([api.progress(ctx.id), api.timeline(ctx.id)]);
     if (ctx.stale()) return null;
     const head = h('header', {class: 'page-head'}, h('h1', {text: 'Progression'}), h('p', {text: 'Ce qui change avec le temps, et ce que tes réponses permettent d’en dire.'}));
-    if (!t.attempts.length) return h('div', {class: 'page'}, head, h('div', {class: 'empty'}, h('h2', {text: 'Ta progression commencera avec ta première séance'}),
+    const atelier = h('section', {class: 'panel stack'}, h('h2', {text: 'Prises instrumentales'}),
+      h('a', {class:'btn', href:'/web/atelier.html', text:'Ouvrir l’atelier'}));
+    fetch('/api/atelier/' + encodeURIComponent(ctx.id) + '/history', {cache:'no-store'})
+      .then(r => r.ok ? r.json() : []).then(rows => {
+        if (!rows.length || ctx.stale()) return;
+        atelier.lastChild.textContent = 'Toutes mes prises';
+        for (const row of rows.slice(0,3)) {
+          atelier.insertBefore(h('a', {href:'/web/atelier.html?prise='+row.id,
+            text:row.title+' · '+fmt.dateTime(row.created_at)}), atelier.lastChild);
+        }
+      }).catch(() => {});
+    if (!t.attempts.length) return h('div', {class: 'page'}, head, atelier, h('div', {class: 'empty'}, h('h2', {text: 'Ta progression commencera avec ta première séance'}),
       h('p', {text: 'Chaque réponse est enregistrée : tu verras ici ta pratique jour après jour et les niveaux que tu franchis.'}), h('a', {class: 'btn btn-primary', href: '/web/aujourdhui.html', text: 'Aller à Aujourd’hui'})));
 
     const {viz} = DS;
@@ -28,7 +39,7 @@
     buttons = periods.map(([id, label, n]) => h('button', {type: 'button', class: 'chip', 'aria-pressed': 'false', disabled: n != null && span < n,
       title: n != null && span < n ? 'Ta pratique ne remonte pas assez loin' : null, onclick: () => pick(id, n)}, label));
     pick('all', null);
-    return h('div', {class: 'page'}, head, h('div', {class: 'chips', role: 'group', 'aria-label': 'Période affichée'}, buttons), body, estimates);
+    return h('div', {class: 'page'}, head, h('div', {class: 'chips', role: 'group', 'aria-label': 'Période affichée'}, buttons), body, atelier, estimates);
   }
 
   // ------------------------------------------------------------ estimations enregistrées avant les réponses

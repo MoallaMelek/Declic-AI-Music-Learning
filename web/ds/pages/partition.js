@@ -10,8 +10,10 @@
       h('a', {class: 'btn btn-primary', href, text: label}));
     return h('div', {class: 'page'},
       h('header', {class: 'page-head'}, h('h1', {text: 'Partition'}),
-        h('p', {text: 'Joue un passage avec sa partition : DÉCLIC mesure, note par note, l’avance et le retard, seul ou en groupe.'})),
+        h('p', {text: 'Pars de ton enregistrement ou compare ton jeu à une partition, seul ou en groupe.'})),
       h('div', {class: 'mode-cards'},
+        card('keys', 'Atelier instrumental', 'Transcris un extrait de piano, regarde ton doigté ou observe ta posture. Retrouve chaque prise dans ta progression.',
+          '/web/atelier.html', 'Ouvrir l’atelier', 'ecoute'),
         card('solo', 'Jouer seul', 'Analyse ton interprétation, découvre tes avances et tes retards, et identifie les difficultés à travailler.',
           '/web/coordination.html', 'Analyse individuelle', 'jeu'),
         card('group', 'Jouer ensemble', 'Analyse la synchronisation entre les musiciens d’un même ensemble et découvre les passages à retravailler collectivement.',
