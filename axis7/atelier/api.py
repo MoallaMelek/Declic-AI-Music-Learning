@@ -21,7 +21,7 @@ from starlette.datastructures import UploadFile
 
 from .. import learning
 from ..data import ROOT
-from . import score, notation, practice, optical
+from . import score, notation, practice, optical, engraving
 from .integrity import KNOWN
 
 router = APIRouter(prefix='/api/atelier',tags=['atelier'])
@@ -54,6 +54,7 @@ class Options(BaseModel):
     chord: str | None = None
     bpm: float | None = Field(default=None,ge=20,le=320)
     first: float = Field(default=0,ge=0,le=30)
+    written: bool = False
     with_pose: bool = False
     reference_part: str | None = Field(default=None,min_length=1,max_length=80)
     notation_bpm: float | None = Field(default=None,ge=20,le=320)
@@ -64,7 +65,7 @@ class Options(BaseModel):
 
 @router.get('/status')
 def status():
-    return {'chords': CHORDS,'optical_missing':optical.missing(),'missing': {
+    return {'engraving':engraving.available(),'chords': CHORDS,'optical_missing':optical.missing(),'missing': {
         k:[p.split('/')[-1] for p in paths if not (assets/p).is_file()] +
           [m for m in MODULES[k]+['multipart'] if importlib.util.find_spec(m) is None]
         for k,paths in REQUIRED.items()}}
@@ -100,9 +101,11 @@ def run(token,job,files,options):
                                   env={**os.environ,'OMP_NUM_THREADS':'2','MKL_NUM_THREADS':'2',
                                        'OPENBLAS_NUM_THREADS':'1','DO_NOT_TRACK':'1'}) as proc:
                 while proc.poll() is None:
-                    if job['cancel'].wait(.2) or time.monotonic()-start>180:
+                    if job['cancel'].wait(.2) or time.monotonic()-start>(300 if options.get('written') else 180):
                         proc.kill()
                         proc.wait()
+                        if (base/'fallback.json').exists() and not job['cancel'].is_set():
+                            break
                         job.update(state='failed',message='Délai dépassé. Essaie une prise plus courte.')
                         return
                     try:
@@ -110,12 +113,17 @@ def run(token,job,files,options):
                     except (OSError,ValueError):
                         pass
             job.pop('directory',None)
-            if proc.returncode:
+            if proc.returncode and (base/'fallback.json').exists() and not job['cancel'].is_set():
+                os.replace(base/'fallback.json',base/'result.json')
+            elif proc.returncode:
                 progress=json.loads((base/'progress.json').read_text(encoding='utf8'))
                 job.update(state='failed',message=progress.get('message','Lecture impossible. Vérifie le format, le cadrage et les ressources.'))
                 logger.warning('Atelier %s exit %s at %s',options['mode'],proc.returncode,progress.get('stage'))
                 return
             result=json.loads((base/'result.json').read_text(encoding='utf8'))
+            if result.pop('fallback',False):
+                result['elapsed_s']=round(time.monotonic()-start,2)
+                result['missing'].append('Partition mesurée interrompue. Export en temps joué.')
             if options.get('repeat_id'):
                 try:
                     previous=stored(job['learner'],options['repeat_id'])
@@ -243,6 +251,8 @@ async def create(learner:str,request:Request):
         raise HTTPException(422,'Quatre points de calibration sont nécessaires.')
     if o.mode=='guitar' and (o.chord not in (*CHORDS,'observe') or o.instrument!='guitare'):
         raise HTTPException(422,'Accord non pris en charge.')
+    if o.written and (o.mode not in ('audio','piano') or o.instrument!='piano'):
+        raise HTTPException(422,'Notation réservée au piano.')
     violin = o.mode=='audio' and o.instrument=='violon'
     previous=None
     if o.repeat_id:
@@ -318,6 +328,8 @@ def archive(learner:str,token:str):
         # Never save video overlays, landmarks, filenames or media.
         saved=dict(report)
         saved['learner_id']=learner
+        if 'engraving' in saved:
+            saved['engraving']={k:v for k,v in saved['engraving'].items() if k!='preview'}
         if 'guitar' in saved:
             saved['guitar']={k:v for k,v in saved['guitar'].items() if k!='overlay'}
         db.execute('''INSERT INTO atelier(id,learner,created_at,title,mode,source_sha256,report)
@@ -388,7 +400,8 @@ def export(learner:str,source:Literal['history','jobs'],uid:str,ext:Literal['mid
     if not report or report.get('mode')=='optical' or (ext!='json' and not report.get('notes')):
         raise HTTPException(404,'Export indisponible.')
     payload={'mid':lambda:score.midi(report['notes'],report.get('instrument')),
-             'musicxml':lambda:notation.xml(report['notation']) if 'notation' in report else score.musicxml(report['notes']),
+             'musicxml':lambda:report['engraving']['xml'].encode('utf8') if 'engraving' in report else
+                               notation.xml(report['notation']) if 'notation' in report else score.musicxml(report['notes']),
              'json':lambda:json.dumps(report,ensure_ascii=False).encode()}[ext]()
     return Response(payload,media_type='application/octet-stream',headers={
         'Cache-Control':'no-store','Content-Disposition':f'attachment; filename="declic.{ext}"'})

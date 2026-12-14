@@ -2,6 +2,7 @@
 from copy import deepcopy
 import json
 import pytest
+from scripts.measure_attacks import measure
 from axis7.atelier import api, practice, worker
 from test_learning import env, new_learner  # noqa: F401
 
@@ -93,3 +94,33 @@ def test_unverified_pose_refused(tmp_path,monkeypatch):
     (tmp_path/'pose_landmarker_heavy.task').write_bytes(b'wrong')
     with pytest.raises(worker.Refusal):
         worker.provenance({'mode':'posture'})
+
+
+def test_measured_attacks_require_same_pitch_and_one_to_one_matches():
+    r=dict(notes=[dict(start=1.0,pitch=60),dict(start=2,pitch=54)])
+    summary=measure(r,[(1,60),(1.02,60),(2,55)])
+    assert summary['paired']==1 and summary['f1']==.4
+
+
+def test_engraving_never_changes_performance_or_stores_preview(env):
+    client,_,_=env
+    learner=new_learner(client,'P')
+    path='/api/atelier/'+learner
+    token,job=api.reserve(learner,'Piano')
+    result=report('take')
+    for n in result['notes']:
+        n.update(end=n['start']+.1,velocity=75)
+    job.update(state='ready',result=result)
+    try:
+        url=path+'/jobs/'+token
+        before=client.get(url+'/export/mid').content
+        assert before.startswith(b'MThd')
+        assert b'senza-misura' in client.get(url+'/export/musicxml').content
+        result['engraving']={'xml':'<score-partwise/>','preview':'temporary'}
+        assert client.post(url+'/archive').status_code==200
+        stored=path+'/history/'+job['id']
+        assert 'preview' not in client.get(stored).json()['engraving']
+        assert client.get(stored+'/export/musicxml').content==b'<score-partwise/>'
+        assert client.get(stored+'/export/mid').content==before
+    finally:
+        api.expire(token)

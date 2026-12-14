@@ -149,6 +149,11 @@
             text(s.alignment_suspect||r.alignment.coverage<.5?'Vérifie la partie, le tempo et le départ avant de conclure.':
               pct(s.within_tolerance)+' des attaques évaluées par GraphNet sont à ±'+s.tolerance_ms+' ms.'));
         }
+      }else if(r.engraving){
+        const g=r.engraving;
+        item.append(h('h3',{text:'Partition pour piano · '+g.measures+' mesures'}),
+          text('Proposition à relire. '+g.pitches+' têtes de notes écrites pour '+r.notes.length+' attaques estimées. Les liaisons et le découpage peuvent modifier ce nombre. La comparaison et le MIDI gardent le temps joué.'));
+        if(g.preview)item.append(h('img',{class:'at-scan',src:'data:image/svg+xml;base64,'+g.preview,alt:'Première page de la proposition pour piano'}));
       }else if(r.note_source==='audio')item.append(text('Des attaques peuvent manquer ou être confondues. Le MusicXML conserve les temps sans inventer de mesures ni de rythme écrit.'));
       if(r.alignment) {
         const a=r.alignment;
@@ -343,6 +348,12 @@
       const card=panel(h('h2',{text:modes[mode][2]}),text(modes[mode][3]),
         h('div',{class:'at-fields'},field('Nom de la prise',title),audio?field('Instrument à transcrire',source):guitar?field('Accord tenu',chord):posture?field('Instrument',instrument):null));
       if(guitar)card.append(text('Pour une comparaison, choisis un seul accord tenu, sans capodastre. Pour un enchaînement, garde le mode observation.'));
+      const written=h('input',{type:'checkbox'});
+      if((audio&&!violin)||piano){
+        if(config.engraving)card.append(h('label',{},written,' Écrire une partition pour piano'),
+          text('Option expérimentale · ajoute du temps de calcul. Le MusicXML propose des mesures à relire. Le MIDI conserve les temps joués.'));
+        else card.append(text('Notation mesurée non installée. Export en temps joué disponible.'));
+      }
       if(violin)card.append(text('Violon seul · MUSC avec les trois têtes URMP. Sur CPU, l’analyse peut durer plus longtemps que la prise.'),
         h('details',{},h('summary',{text:'Écriture de la partition'}),
           h('div',{class:'at-fields'},field('Tempo écrit, en noires par minute',gridTempo),field('Mesure',meter)),
@@ -472,7 +483,7 @@
             const dt=new DataTransfer();dt.items.add(new File([decode(d.reference_b64)],d.reference_name));
             ref.files=dt.files;part.value=m.part;bpm.value=gridTempo.value=d.tempo_bpm;first.value=d.start_s;
             graph.checked=true;ref.closest('details').open=true;title.value='Hark the Herald · violon 1';
-            say('Exemple URMP chargé. Écoute le début puis lance l’analyse.');
+            say('Exemple URMP chargé. Il s’agit d’un interprète du corpus. Utilise un profil de démonstration.');
           }catch(e){if(current===gen)say('Exemple indisponible. Vérifie le dossier local demo-ensemble.',true);}
           finally{example.disabled=false;}
         });
@@ -487,7 +498,7 @@
         if(cal&&cal.points.length!==4)return say('Place les quatre repères sur la vidéo.',true);
         if(graph.checked&&!previous&&!ref.files.length)return say('Ajoute la partition attendue pour GraphNet.',true);
         if(!gridTempo.checkValidity()||!first.checkValidity()||!bpm.checkValidity())return say('Vérifie le tempo et le départ.',true);
-        const options={title:title.value.trim(),mode,repeat_id:previous?.id||null,reference_part:part.value.trim()||null,
+        const options={title:title.value.trim(),mode,written:written.checked,repeat_id:previous?.id||null,reference_part:part.value.trim()||null,
           notation_bpm:gridTempo.value?+gridTempo.value:null,meter:meter.value,with_coordination:graph.checked,
           instrument:audio?source.value:posture?instrument.value:guitar?'guitare':'piano',
           points:cal?.points||[],chord:guitar?(chord.selectedIndex?chord.value:'observe'):null,bpm:bpm.value?+bpm.value:null,first:+first.value,with_pose:withPose.checked};

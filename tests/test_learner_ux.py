@@ -31,6 +31,8 @@ def ds_text():return '\n'.join(p.read_text(encoding='utf8') for p in (WEB/'ds').
 
 def test_no_raw_html_injection_and_no_emoji():
     t=ds_text();assert 'innerHTML' not in t and 'insertAdjacentHTML' not in t and 'document.write' not in t
+    # Unicode's miscellaneous symbols block includes three standard musical accidentals.
+    t=t.translate(str.maketrans('', '', '♭♮♯'))
     assert not re.search('[\U0001F300-\U0001FAFF☀-➿]',t+(WEB/'ds/declic-ds.css').read_text(encoding='utf8'))
 
 def test_profile_switch_invalidates_stale_state_and_is_not_presented_as_authentication():

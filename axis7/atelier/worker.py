@@ -323,7 +323,18 @@ def main():
     import torch
     torch.set_num_threads(2)
     with torch.inference_mode():
-        output = analyse(json.loads(Path('options.json').read_text(encoding='utf8')))
+        options=json.loads(Path('options.json').read_text(encoding='utf8'))
+        output = analyse(options)
+        if options.get('written') and output.get('notes'):
+            from axis7.atelier import score, engraving
+            progress('Écriture pour piano · MIDI2ScoreTransformer')
+            Path('partial').write_text(json.dumps(dict(output,fallback=True),allow_nan=False),encoding='utf8')
+            os.replace('partial','fallback.json')
+            try:
+                output['engraving']=engraving.convert(score.midi(output['notes']))
+                output['models']['notation']='MIDI2ScoreTransformer · partition à relire'
+            except Exception:
+                output['missing'].append('Notation mesurée indisponible. Le MusicXML conserve les temps joués.')
     output['elapsed_s']=round(time.monotonic()-started,2)
     Path('result.json').write_text(json.dumps(output,allow_nan=False),encoding='utf8')
 

@@ -15,7 +15,11 @@ from axis7.atelier.integrity import KNOWN, LANDMARKS
 def check(root=ROOT):
     assets = root/'runtime/atelier'
     issues = []
-    for key, expected in {**KNOWN, **LANDMARKS}.items():
+    from axis7.atelier import optical, engraving
+    from scripts.install_notation import FILES
+    optional = {('optical/' if k=='ocr' else 'engraving/')+name:digest for k,(name,digest) in FILES.items()}
+    checks = {**KNOWN, **LANDMARKS, **optional}
+    for key, expected in checks.items():
         try:
             with (assets/key).open('rb') as stream:
                 valid = hashlib.file_digest(stream,'sha256').hexdigest() == expected
@@ -37,8 +41,15 @@ def check(root=ROOT):
                     ('demo.json','Sco_13_Hark_vn_vn_va.mid','piste_1_violon.wav','piste_2_violon.wav','piste_3_alto.wav')),
         'coordination': any((root/'runtime/coordination/model').glob('*.pt')),
     }
+    for name, expected in optical.WEIGHTS.items():
+        try:
+            optical.verify(omr/'checkpoints'/name/'best.pt',expected)
+        except (OSError, ValueError):
+            issues.append([name,'poids optiques absents ou différents'])
+    resources['notation']=engraving.available()
+    resources['ocr']=all((assets/'optical/packages'/n).exists() for n in ('verovio','tesserocr'))
     return dict(python=sys.version.split()[0], missing=missing, issues=issues, resources=resources,
-                verified=len(KNOWN)+len(LANDMARKS)-len(issues))
+                verified=len(checks)+len(optical.WEIGHTS)-len(issues))
 
 
 if __name__ == '__main__':
