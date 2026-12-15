@@ -167,7 +167,8 @@
     </details>
     <details><summary>03 · Écrire et relire <small>Vérification fonctionnelle</small></summary>
       <p>Le MIDI conserve les attaques jouées. Au violon, les règles arrondissent une copie à la double croche. Au piano, MIDI2ScoreTransformer propose un découpage en mesures. Le contrôle MAESTRO fournit 12 mesures et 127 têtes de notes. Sans édition de référence, aucun score de gravure musicale n’est calculé.</p>
-      <p>Sur image, le U-Net MUSCIMA repère les symboles, Tesseract recherche le texte et le décodeur visuel tente de reconstruire les régions musicales. Sur les trois pages fournies, 25 portées détectées et 0 région sur 12 validée. L’image annotée sert à la relecture. Seul un MIDI ou MusicXML vérifié peut guider une comparaison.</p>
+      <p>Sur image, le U-Net MUSCIMA repère les symboles, Tesseract recherche le texte et le décodeur visuel tente de reconstruire les régions musicales. Sur 28 pages test MUSCIMA++, l’équipe rapporte 65,36 % d’intersection sur union des pixels de premier plan. Sur 48 extraits gravés automatiquement, elle indique 10,2 % de hauteurs correctes et aucune séquence entièrement correcte. Ce sont deux tâches distinctes.</p>
+      <p>Sur les trois pages fournies, 25 portées détectées et 0 région sur 12 validée. L’image annotée sert à la relecture. Seul un MIDI ou MusicXML vérifié peut guider une comparaison.</p>
       <a href="/web/atelier.html?mode=scan">Lire une page</a>
     </details>
     <details><summary>04 · Reconnaître le doigt au piano <small>O05 · annotations expertes</small></summary>
@@ -175,7 +176,8 @@
       <p>Contrôle local sur deux extraits consécutifs de la Sonate K.360 de Scarlatti, même interprète du lot test. Avec coins fournis et attaques MIDI connues, 104 mains sur 104 et 103 doigts sur 104 correspondent aux annotations (42/42 puis 61/62). Ce protocole isole le doigté. Une main masquée ou une erreur audio peut dégrader la chaîne complète.</p>
     </details>
     <details><summary>05 · Observer la guitare et la posture <small>Couverture sans diagnostic</small></summary>
-      <p>Après projection du manche, TipNet ResNet-34 localise les doigts sur GuiFiR. Pour trois clips et quatre repères manuels, les positions stables couvrent 34,0 %, 55,6 % et 42,9 % du signal analysé. Les changements d’accord et le capodastre rendent la comparaison à une forme ouverte incertaine. L’observation sans accord cible est le mode initial.</p>
+      <p>Après projection du manche, TipNet ResNet-34 localise les doigts sur GuiFiR. Sur 26 clips de test parmi 130, l’équipe rapporte 56,8 % de couples corde et case exacts. Sur 411 images, sa règle signale à tort 12 % des véritables doigtés. C’est la raison du mode d’observation seule.</p>
+      <p>Pour trois clips et quatre repères manuels, les positions stables couvrent 34,0 %, 55,6 % et 42,9 % du signal analysé. Les changements d’accord et le capodastre rendent la comparaison à une forme ouverte incertaine. L’observation sans accord cible est le mode initial.</p>
       <p>Pour O06, MediaPipe fournit les points du corps. Le coach compare la posture au calibrage individuel. Cinq PostureNetKP2 sans image donnent un second avis. Sur deux violonistes assis d’URMP, les deux calibrages aboutissent et les 144 images analysées sont exploitables pour le suivi. Le F1 macro de 0,80 rapporté par l’équipe porte sur des étiquettes issues de règles. Aucune validation clinique ou précision ergonomique n’en découle.</p>
     </details>
     <details><summary>06 · Rejouer un passage <small>Décision pédagogique</small></summary>

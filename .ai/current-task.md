@@ -1,3 +1,9 @@
+# Livraison locale · 15 décembre 2026
+
+Branche integration/atelier-pupitre. Sauvegarde recovery/atelier-849ce95, copies SQLite et inventaire hors Git. Vérification de 2 991 fichiers d’origine, zéro modification. Melek conserve 76 séances, 451 items, 39 prévisions multimodales, 64 prévisions DL et 2 analyses de coordination. Aucun apprentissage. Codex a écrit, testé et revu les changements. La revue externe n’a pas eu lieu, la destination configurée n’était pas vérifiée.
+
+Voir docs/SOUTENANCE.md pour Jury.cmd, la procédure et les mesures. Groupes de 175 et 90 tests réussis, puis 83 contrôles ciblés réussis après correction du titre des exemples. Parcours Chromium et 18 routes mobiles. La prochaine vérification sur un second poste avec les ressources autorisées devrait couvrir caméra et micro physiques, environnement Python neuf et durées sous charge. Le scanner demande une révision des trois exemples. La guitare et la posture restent indicatives.
+
 # Version de démonstration · 14 décembre 2026
 
 Point de reprise 849ce95, branche locale recovery/atelier-849ce95 et copies SQLite hors Git. Codex reste le seul auteur. Contrôle initial de 2 991 fichiers. Ressource pose officielle récupérée et vérifiée. Deux calibrations réelles et 42 doigtés annotés contrôlés. Prévol hors ligne via scripts/check_release.py. Étape suivante, limiter la référence à l’extrait joué, rapprocher les tentatives comparables, vérifier les dépendances optiques et le convertisseur piano.

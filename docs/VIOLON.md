@@ -1,5 +1,7 @@
 # Violon dans l’Atelier instrumental
 
+Le [scénario de soutenance](SOUTENANCE.md) ajoute l’exemple URMP prérempli, le mode de démonstration isolé et des mesures face aux annotations individuelles des deux violons. Les valeurs historiques ci-dessous portent sur la référence musicale nominale. Les observations sauvegardées depuis cette mise à jour incluent la fenêtre symbolique utile à la reprise.
+
 Lance **Pupitre.cmd** dans cette copie, puis **Partition → Atelier instrumental → Transcrire → violon**. Si le serveur tournait déjà avant la mise à jour, relance-le. Le piano reste sélectionné par défaut.
 
 ## Essayer sur une prise réelle
