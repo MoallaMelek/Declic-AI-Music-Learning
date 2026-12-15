@@ -125,6 +125,7 @@
 
   function report(r,url,media,save,remove) {
     const item=panel(h('h2',{text:r.title}),text(fmt.dateTime(r.created_at)+' · '+r.instrument+' · '+num(r.elapsed_s)+' s de traitement'));
+    if(r.demonstration)item.append(text('Interprétation du corpus URMP. Tu peux reprendre sa partition. Les écarts de cet exemple restent exclus des comparaisons personnelles.'));
     const seek=t=>media?button(num(t)+' s',()=>{media.currentTime=t;media.play();},''):num(t)+' s';
     if(r.notes) {
       const notes=r.notes;

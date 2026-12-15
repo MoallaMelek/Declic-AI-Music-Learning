@@ -3,6 +3,12 @@ from statistics import median
 
 from . import score
 
+# Exact original demonstration files only. This does not identify trimmed or re-encoded audio.
+URMP_DEMO = frozenset({
+    '30bd2434ae31d174b8b8833e0668141873b8301407940d97e9d070141c3f035a',
+    '3a28404c7243571b5056f51745a87d1c8f41f70f3e1a2866881a9b184c1273e3',
+})
+
 
 def assess(output, targets, first, duration):
     if duration is not None:
@@ -49,6 +55,8 @@ def comparison(previous, current):
     """Same measured passage only. Compare common note IDs to avoid survivor bias."""
     if previous['source_sha256']==current['source_sha256']:
         return dict(state='duplicate')
+    if any(r['source_sha256'] in URMP_DEMO for r in (previous,current)):
+        return dict(state='example')
     if previous.get('performance_sha256') and previous['performance_sha256']==current.get('performance_sha256'):
         return dict(state='duplicate')
     for key in ('instrument','mode','note_source','reference_sha256','reference_part','tempo_bpm','resources'):

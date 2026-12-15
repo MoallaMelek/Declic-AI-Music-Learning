@@ -130,7 +130,10 @@ def run(token,job,files,options):
                     result['comparison']=practice.comparison(previous,result)
                 except HTTPException:
                     result['comparison']={'state':'removed'}
-            result.update(learner_id=job['learner'],id=job['id'],created_at=job['created_at'],title=options['title'],
+            if result.get('source_sha256') in practice.URMP_DEMO:
+                job['title']='Exemple URMP · '+job['title'][:65]
+                result['demonstration']=True
+            result.update(learner_id=job['learner'],id=job['id'],created_at=job['created_at'],title=job['title'],
                           schema='declic-atelier-v1',session=job['id'],attempt=1,graded=False)
             job.update(result=result,state='ready')
     except Exception as exc:

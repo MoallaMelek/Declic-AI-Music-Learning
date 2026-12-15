@@ -98,6 +98,7 @@ def test_real_urmp(env):
               r['alignment']['expected'],r['alignment']['median_ms'],r['notation']['median_shift_ms'],
               r.get('coordination',{}).get('summary'),flush=True)
         assert r['alignment']['matched']>0 and not r['graded']
+        assert r['demonstration'] and r['title'].startswith('Exemple URMP')
         assert r['models']['audio'].endswith(('CPU','CUDA'))
         assert r['coordination']['audio']['sha256']==r['source_sha256']
         assert r['reference_part']=='P1' and r['notation']['events'][0][0]==0

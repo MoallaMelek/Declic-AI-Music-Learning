@@ -16,6 +16,7 @@ window.AtelierPractice = (()=>{
             'Écart '+(change<0?'réduit':'accru')+' de '+number(Math.abs(change))+' ms.')),
           p('Notes associées sur '+c.expected+' attendues · '+c.before+' puis '+c.after+'. Ces deux prises ne suffisent pas à établir une tendance.'));
       }else panel.append(p(({duplicate:'Même source que la prise précédente. Enregistre un nouvel essai pour comparer.',
+        example:'La piste URMP sert de démonstration. Enregistre deux prises personnelles pour mesurer une évolution.',
         limited:'Trop peu de notes communes pour comparer le placement.',
         length:'Les deux extraits couvrent des passages différents. Rejoue le même nombre de mesures.',
         removed:'La prise précédente a été supprimée.'})[c.state]||'Les sources ou les méthodes diffèrent. Les écarts ne sont pas comparés.'));

@@ -29,6 +29,7 @@ def test_window_precedes_limit_and_focus_uses_played_notes():
 
 def test_same_recording_cannot_be_progress():
     a=report('a')
+    assert practice.comparison(a,report(next(iter(practice.URMP_DEMO))))['state']=='example'
     assert practice.comparison(a,a)['state']=='duplicate'
     assert practice.comparison(a,report('b',length=5))['state']=='length'
     assert practice.comparison(a,dict(report('b'),resources={}))['state']=='incompatible'
