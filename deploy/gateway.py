@@ -1,0 +1,99 @@
+"""One invited operator per instance. Only run behind TLS with an exact origin."""
+import asyncio
+import base64
+import collections
+import hmac
+import os
+from pathlib import Path
+import re
+import tempfile
+import time
+
+from starlette.responses import PlainTextResponse
+
+
+class Gate:
+    def __init__(self, app, host, password):
+        if not re.fullmatch(r'[a-z0-9.-]+(:[0-9]+)?',host) or len(password)<32:
+            raise ValueError('Configure the external host and a random key of at least 32 characters')
+        self.host,self.app=host,app
+        self.auth=b'Basic '+base64.b64encode(('jury:'+password).encode())
+        self.failures=collections.deque()
+        self.writes=collections.deque()
+        self.frames=collections.deque()
+        self.heavy=asyncio.Semaphore(1)
+        self.uploads=asyncio.Semaphore(3)
+
+    async def __call__(self,scope,receive,send):
+        if scope['type']=='lifespan':
+            return await self.app(scope,receive,send)
+        if scope['type']!='http':
+            return await send({'type':'websocket.close','code':1008})
+        async def safe(event):
+            if event['type']=='http.response.start':
+                event['headers']=[(k,v) for k,v in event.get('headers',[]) if k.lower()!=b'cache-control']+[
+                    (b'cache-control',b'private, no-store'),(b'x-content-type-options',b'nosniff'),
+                    (b'referrer-policy',b'no-referrer'),(b'x-frame-options',b'DENY'),
+                    (b'permissions-policy',b'camera=(self), microphone=(self)'),
+                    (b'content-security-policy',b"frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'")]
+            await send(event)
+        def refuse(code):
+            extra={'WWW-Authenticate':'Basic realm="DECLIC jury"'} if code==401 else {}
+            return PlainTextResponse('Accès limité',code,headers=extra)(scope,receive,safe)
+        method,path=scope['method'],scope['path']
+        if path=='/healthz' and method=='GET':
+            return await PlainTextResponse('ok')(scope,receive,safe)
+        headers=scope['headers']
+        def values(name):
+            return [v for k,v in headers if k==name]
+        if values(b'host')!=[self.host.encode()]:
+            return await refuse(421)
+        now=time.monotonic()
+        for window in (self.failures,self.writes,self.frames):
+            while window and now-window[0]>=60:
+                window.popleft()
+        if len(self.failures)>=12:
+            return await refuse(429)
+        auth=values(b'authorization')
+        if len(auth)!=1 or not hmac.compare_digest(auth[0],self.auth):
+            if auth:
+                self.failures.append(now)
+            return await refuse(401)
+        if path.startswith(('/docs','/redoc','/openapi.json')) or path in ('/api/simulate',):
+            return await refuse(404)
+        if values(b'sec-fetch-site')==[b'cross-site'] and path!='/':
+            return await refuse(403)
+        if method not in ('GET','HEAD'):
+            if values(b'origin')!=[('https://'+self.host).encode()]:
+                return await refuse(403)
+            frames=method=='PUT' and path.startswith('/api/atelier/') and path.endswith('/frame')
+            window=self.frames if frames else self.writes
+            if len(window)>=(600 if frames else 180):
+                return await refuse(429)
+            window.append(now)
+        clean=[(k,v) for k,v in headers if k not in (b'authorization',b'host',b'origin',b'cookie')]
+        inner=dict(scope,headers=clean+[(b'host',b'localhost')],scheme='https')
+        async def run():
+            await self.app(inner,receive,safe)
+        if method in ('GET','HEAD'):
+            return await run()
+        limit=self.heavy if path.startswith(('/api/coordination','/api/ensemble')) else self.uploads
+        if limit.locked():
+            return await refuse(429)
+        async with limit:
+            return await run()
+
+
+def create():
+    host=os.environ.get('SPACE_HOST') or os.environ['JURY_HOST']
+    password=os.environ.pop('JURY_PASSWORD')
+    # Never import the personal server before its two databases have been replaced.
+    data=Path(tempfile.mkdtemp(prefix='jury-db-'))
+    os.environ.update(DECLIC_LEARNING_DB=str(data/'learning.sqlite'),DECLIC_EVENTS_DB=str(data/'events.sqlite'),
+                      DECLIC_OMR_ROOT=str(Path(__file__).resolve().parents[1]/'runtime/producers/omr-original'),
+                      DO_NOT_TRACK='1',HF_HUB_OFFLINE='1',OMP_NUM_THREADS='2',MKL_NUM_THREADS='2',OPENBLAS_NUM_THREADS='1')
+    import atexit,shutil
+    atexit.register(shutil.rmtree,data,ignore_errors=True)
+    from axis7.server import app
+    from starlette.middleware.gzip import GZipMiddleware
+    return Gate(GZipMiddleware(app,minimum_size=4096,compresslevel=2),host,password)
