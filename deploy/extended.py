@@ -40,7 +40,9 @@ def run(name):
         members=[{k:m[k] for k in ['name','part','audio_b64','instrument']} for m in demo['members']]
         r=c.post('/api/ensemble/analyses',json=dict(body,owner=uid,confirmed=True,members=members))
         r.raise_for_status()
-        return {'status':r.status_code,'members':len(members),'summary':bool(r.json().get('summary'))}
+        body=r.json()
+        assert body['metrics'] and body['model_sha256'] and len(body['members'])==3
+        return {'status':r.status_code,'members':len(body['members']),'events':len(body['events'])}
     if name=='scan':
         clip=next((samples/'pupitre/runtime/producers/omr-original/data').rglob('fur elise.png'))
         r=c.post(base+'/scan',content=clip.read_bytes(),headers={'content-type':'image/png'})

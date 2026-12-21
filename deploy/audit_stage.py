@@ -24,6 +24,8 @@ for p in base.rglob('*'):
         f.seek(0)
         if hashlib.file_digest(f,'sha256').hexdigest()!=expected[name]:raise ValueError('Changed: '+name)
     if p.suffix.lower() in {'.py','.json','.js','.md','.txt','.yaml','.yml','.html','.toml'}:
+        if name.startswith('artifacts/') and b'c:/users/' in p.read_bytes().lower().replace(bytes([92]),b'/').replace(b'//',b'/'):
+            raise ValueError('Local user path: '+name)
         if re.search(rb'-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\bhf_[A-Za-z0-9]{30,}\b|\bghp_[A-Za-z0-9]{36}\b',p.read_bytes()):
             raise ValueError('Potential credential: '+name)
     kinds[p.suffix.lower()]+=1

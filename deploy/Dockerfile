@@ -1,4 +1,5 @@
 FROM python:3.12-slim-bookworm
+ENV DECLIC_JURY_CPU_BASIC=1
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HF_HUB_OFFLINE=1 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1 HOME=/tmp NUMBA_CACHE_DIR=/tmp/numba MPLCONFIGDIR=/tmp/mpl
 RUN apt-get update && apt-get install --no-install-recommends -y libgl1 libglib2.0-0 libsndfile1 libportaudio2 ffmpeg tesseract-ocr-eng && rm -rf /var/lib/apt/lists/*
 RUN useradd --create-home --uid 1000 jury

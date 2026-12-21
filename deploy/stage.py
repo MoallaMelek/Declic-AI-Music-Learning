@@ -20,6 +20,17 @@ def stage(src,dst,native=False):
         output=dst/name
         output.parent.mkdir(parents=True,exist_ok=True)
         shutil.copyfile(path,output)
+        if str(name).replace(chr(92),'/') in ('artifacts/multimodal/omr-original-inference-evidence.json',
+                                             'artifacts/science-history/tabm/v1/environment-manifest.json'):
+            import json
+            def redact(value):
+                if isinstance(value,dict):return {k:redact(v) for k,v in value.items()}
+                if isinstance(value,list):return [redact(v) for v in value]
+                if isinstance(value,str) and value.replace(chr(92),'/').lower().startswith('c:/users/'):
+                    return '[local path omitted]'
+                return value
+            output.write_text(json.dumps(redact(json.loads(output.read_text(encoding='utf8'))),
+                                         ensure_ascii=False,indent=2),encoding='utf8')
         if expected:
             with output.open('rb') as f:
                 if hashlib.file_digest(f,'sha256').hexdigest()!=expected:

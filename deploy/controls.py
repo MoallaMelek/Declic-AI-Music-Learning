@@ -27,6 +27,13 @@ def run():
         assert c.get('/').headers['cache-control']=='private, no-store'
         assert c.post('/api/atelier',headers={'origin':'https://other.test'}).status_code==403
         c.headers['origin']=origin
+        gate.busy=lambda:True
+        for path in ('/api/atelier/test/jobs','/api/atelier/test/scan','/api/atelier/test/live',
+                     '/api/ensemble/analyses','/api/coordination/analyses'):
+            assert c.post(path).status_code==429
+        assert c.get('/api/atelier/test/history').status_code==200
+        assert c.post('/api/atelier/test/jobs/id/finish').status_code==200
+        gate.busy=None
         assert c.post('/api/atelier',content=b'12345678').status_code==200
         assert c.post('/api/atelier',content=b'123456789').status_code==413
         assert c.post('/api/atelier',content=iter([b'12345',b'6789'])).status_code==413

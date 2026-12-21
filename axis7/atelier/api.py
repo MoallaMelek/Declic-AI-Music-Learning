@@ -95,13 +95,16 @@ def run(token,job,files,options):
                 job['directory']=base
             job['state']='working'
             start = time.monotonic()
+            # Async jobs are polled independently. Keep live sessions on the original budget.
+            slow_cpu = os.environ.get('DECLIC_JURY_CPU_BASIC') == '1' and not options.get('live')
+            deadline_seconds = 300 if options.get('written') or slow_cpu else 180
             with subprocess.Popen([sys.executable,'-I','-B','-X','utf8',str(Path(__file__).with_name('worker.py'))],
                                   cwd=base,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
                                   stderr=subprocess.DEVNULL,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0),
                                   env={**os.environ,'OMP_NUM_THREADS':'2','MKL_NUM_THREADS':'2',
                                        'OPENBLAS_NUM_THREADS':'1','DO_NOT_TRACK':'1'}) as proc:
                 while proc.poll() is None:
-                    if job['cancel'].wait(.2) or time.monotonic()-start>(300 if options.get('written') else 180):
+                    if job['cancel'].wait(.2) or time.monotonic()-start>deadline_seconds:
                         proc.kill()
                         proc.wait()
                         if (base/'fallback.json').exists() and not job['cancel'].is_set():

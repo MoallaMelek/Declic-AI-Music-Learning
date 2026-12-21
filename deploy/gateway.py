@@ -26,6 +26,7 @@ class Gate:
         self.heavy=asyncio.Semaphore(1)
         self.uploads=asyncio.Semaphore(3)
         self.upload_seconds=120
+        self.busy=None
 
     async def __call__(self,scope,receive,send):
         if scope['type']=='lifespan':
@@ -103,7 +104,12 @@ class Gate:
             return await self.app(inner,receive,capture)
         if method in ('GET','HEAD'):
             return await run()
-        limit=self.heavy if path.startswith(('/api/coordination','/api/ensemble')) else self.uploads
+        admission=method=='POST' and (
+            path.rstrip('/') in ('/api/coordination/analyses','/api/ensemble/analyses')
+            or re.fullmatch(r'/api/atelier/[^/]+/(jobs|scan|live)/?',path))
+        if admission and self.busy and self.busy():
+            return await refuse(429)
+        limit=self.heavy if admission or path.startswith(('/api/coordination','/api/ensemble')) else self.uploads
         if limit.locked():
             return await refuse(429)
         async with limit:
@@ -147,6 +153,11 @@ def create():
         raise RuntimeError('Incomplete jury runtime: '+str(inventory))
     from starlette.middleware.gzip import GZipMiddleware
     gate=Gate(GZipMiddleware(app,minimum_size=4096,compresslevel=2),host,password)
+    from axis7.atelier.api import lock,jobs
+    def busy():
+        with lock:
+            return any(job['state'] in ('queued','working') for job in jobs.values())
+    gate.busy=busy
     if space:
         from deploy.space_session import SpaceSession
         return SpaceSession(gate,password)
