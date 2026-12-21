@@ -26,10 +26,13 @@ def stage(src,dst,native=False):
                     raise ValueError(name)
     tracked=subprocess.check_output(['git','ls-files','-z','axis7','schemas','web','configs','artifacts','vendor','data'],cwd=ROOT)
     for name in tracked.decode().strip(chr(0)).split(chr(0)):
+        if name in ('data/DATA_LICENSE.md','data/music-phase4/README.md','data/music-phase4/Rach3/README.md'):
+            copy(ROOT,name)
+            continue
         if name.endswith(('.ipynb','.csv','.parquet','.log','.zip','.md','.wav','.mp4')) and not name.endswith('/metrics.csv'):
             continue
         copy(ROOT,name)
-    for name in ('deploy/accept.py','deploy/bench.py','deploy/present.py','deploy/controls.py','deploy/verify.py','deploy/gateway.py','deploy/serve.py','scripts/check_release.py','scripts/install_notation.py','deploy/requirements.txt'):
+    for name in ('deploy/accept.py','deploy/bench.py','deploy/present.py','deploy/controls.py','deploy/verify.py','deploy/two_cpu.py','deploy/space_session.py','deploy/space_check.py','deploy/gateway.py','deploy/serve.py','scripts/check_release.py','scripts/install_notation.py','deploy/requirements.txt'):
         copy(ROOT,name)
     for name,sha in {**KNOWN,**LANDMARKS}.items():
         copy(src,'runtime/atelier/'+name,sha)
@@ -57,6 +60,14 @@ def stage(src,dst,native=False):
     else:
         for name in ('Dockerfile','README.md'):
             shutil.copyfile(ROOT/'deploy'/name,dst/name)
+        files=sorted(f for f in dst.rglob('*') if f.is_file())
+        with (dst/'jury.sha256').open('w',encoding='utf8',newline=chr(10)) as manifest:
+            for f in files:
+                name=f.relative_to(dst).as_posix()
+                if any(c in name for c in (chr(10),chr(13),chr(92))) or f.is_symlink():
+                    raise ValueError(name)
+                with f.open('rb') as stream:
+                    print(hashlib.file_digest(stream,'sha256').hexdigest(),name,sep='  ',file=manifest)
     print('Bytes',sum(p.stat().st_size for p in dst.rglob('*') if p.is_file()))
 
 if __name__=='__main__':

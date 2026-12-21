@@ -6,6 +6,8 @@ root=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root))
 sys.path.append(site.getusersitepackages())
 start=time.monotonic()
+os.environ.pop('SPACE_HOST',None)
+os.environ.pop('HF_SPACE_HOST',None)
 key=secrets.token_urlsafe(32)
 os.environ.update(JURY_PASSWORD=key,JURY_HOST='jury.test')
 from deploy.gateway import create
@@ -75,6 +77,10 @@ if len(sys.argv)>1:
     print('observed child CPUs',sorted(affinity),flush=True)
     result=row['result']
     print('seconds,peak RSS MB,child CPU seconds,median history ms,notes',time.monotonic()-start,peak/1e6,cpu,statistics.median(latencies),len(result['notes']))
+    import hashlib
+    for field in ('notes','coordination'):
+        if field in result:
+            print(field,'sha256',hashlib.sha256(json.dumps(result[field],sort_keys=True).encode()).hexdigest())
     if violin:print('GraphNet',result['coordination']['summary']['notes'])
     check(client.post(path+'/archive'))
     for ext in ('mid','musicxml','json'):

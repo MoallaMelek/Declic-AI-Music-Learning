@@ -55,3 +55,4 @@
 - Temps du signal pour les notes, le MIDI et la comparaison. Grille indépendante pour le MusicXML et son aperçu. Le piano conserve son export sans mesure.
 - GraphNet facultatif sur référence fournie, mesures séparées et conservation explicite par profil. Aucun changement à MultimodalGRU.
 Keep compute local. No paid Space or public model distribution. Prefer private network for one presenter.
+CPU Basic candidate supersedes local-first plan at user request. Private only pending rights, account, Docker and access tests. No request for paid hardware.

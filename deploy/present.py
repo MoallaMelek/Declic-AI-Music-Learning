@@ -32,6 +32,7 @@ def main():
         host=args.private_host or '127.0.0.1:'+str(sock.getsockname()[1])
         key=secrets.token_urlsafe(32)
         os.environ.pop('SPACE_HOST',None)
+        os.environ.pop('HF_SPACE_HOST',None)
         os.environ.update(JURY_HOST=host,JURY_PASSWORD=key)
         app=create()
         server=uvicorn.Server(uvicorn.Config(app,access_log=False,proxy_headers=False,

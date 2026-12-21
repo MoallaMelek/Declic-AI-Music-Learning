@@ -130,7 +130,8 @@ class Gate:
 
 
 def create():
-    host=os.environ.get('SPACE_HOST') or os.environ['JURY_HOST']
+    space=os.environ.get('HF_SPACE_HOST') or os.environ.get('SPACE_HOST')
+    host=space or os.environ['JURY_HOST']
     password=os.environ.pop('JURY_PASSWORD')
     # Never import the personal server before its two databases have been replaced.
     data=Path(tempfile.mkdtemp(prefix='jury-db-'))
@@ -145,4 +146,8 @@ def create():
     if any(inventory['missing'].values()) or inventory['optical_missing'] or not inventory['engraving']:
         raise RuntimeError('Incomplete jury runtime: '+str(inventory))
     from starlette.middleware.gzip import GZipMiddleware
-    return Gate(GZipMiddleware(app,minimum_size=4096,compresslevel=2),host,password)
+    gate=Gate(GZipMiddleware(app,minimum_size=4096,compresslevel=2),host,password)
+    if space:
+        from deploy.space_session import SpaceSession
+        return SpaceSession(gate,password)
+    return gate
