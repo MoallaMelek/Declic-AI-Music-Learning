@@ -21,3 +21,37 @@ Use Sonia Mesbeh’s original DOCX, pages 3–4 for the exact English prompts. D
 4. Dec 25. Select 3–5 priorities by severity then urgency. Record risk, responsible person, deadline, expected result and observable completion criterion. Keep a full buffer day.
 5. Dec 26–28. Exchange plans with another team. Record their actual difficult question, your answer or revision, agreed check-in and remaining risks. One team file with Templates 1–5, complete transcript or working link, tool name and attribution of AI assistance. Each member writes their own #15. Target Dec 28, leave Dec 29 for contingencies.
 6. Separately, the comprehensive report needs a table of completed tasks and actual responsible members. The group has 20 minutes including at most 10 minutes live on Dec 30. Do not claim remote validation until you have external evidence.
+
+## Further technical evidence, 21 December
+The following controls ran on an isolated, authenticated native test instance with two disposable profiles. The simulated Space hostname did not contact Hugging Face. No security claims extend to the provider or to other workloads.
+
+| Check | Observed |
+| --- | --- |
+| Invalid audio container | 415 before job creation |
+| Silent 5 s synthetic WAV | job refused, no result |
+| Second profile requesting the first profile’s job | 404 |
+| Additional ensemble request while Atelier busy | 429 |
+| Read history while busy | 200 |
+| Archive unfinished job | 409 |
+| Read deleted job | 404 |
+| Offline Space login | missing origin 403, wrong password 401, oversized form 413, valid login 303 |
+| Expired session | 401 |
+| Upload guard fixtures | rejected public, static, nonempty, persistent storage, requested upgrade, GPU and unknown hardware |
+
+A fresh authenticated HTTP piano test under concurrent system load returned 123 notes in 24.21 s, three exports, and 29 history probes with median 37.37 ms. The faster 4.67 s result is a different run. Report observed variability. These durations exclude user interaction and are not provider service guarantees.
+
+### CPU rehearsal
+Windows process affinity limited the application to two logical CPUs. A dedicated acceptance test verified that the worker inherited the restriction. The separate extended test used two other logical CPUs. The machine was shared with other tasks. No Linux cgroup, 16 GB memory ceiling or remote network was emulated. RSS is sampled and summed across processes and may include shared pages. It is neither a worst-case bound nor a whole-machine measurement.
+
+| Input and output | Seconds | Sampled MB |
+| --- | ---: | ---: |
+| Piano, 123 notes | 11.97 | 907 |
+| Violin 30 s, 48 notes and 50 GraphNet reference attacks | 106.93 | 1868 |
+| Guitar, 13 positions | 150.55 | 1672 |
+| Piano video with MIDI, 42 notes with finger assignments | 89.48 | 895 |
+| Recorded posture, 9 samples | 59.40 | 1172 |
+| Optical score, 8 staves, 560 symbols, review required | 60.71 | 857 |
+
+Repeating the full violin task with one torch thread took 151.73 s. Another two-thread run exceeded the old 180 s deadline while other work was active. No scientific equivalence claim is based on the failed run. Kept two threads, bounded simultaneous heavy work and set a 300 s deadline for non-live CPU Basic workers. A longer deadline does not improve speed. Do not perform every workflow live. Rehearse a short approved clip on the actual server before committing to the demo.
+
+The written-score run completed in 178.86 s with sampled RSS 1398 MB, 123 detected notes and 127 pitch elements in measured notation. The score converter produced an engraving result. Pitch elements are not an accuracy measurement. A separate trio check returned 200 in 15.30 s with sampled RSS 519 MB, 3 analyzed members, a model digest, metrics and 49 events. The earlier check looked for an absent summary key. The corrected test verifies the actual response contract.
