@@ -27,3 +27,4 @@ Scope: additive learner loop (`axis7/learning*.py`, `/api/learn`, web pages Séa
 Reports: docs/PHASE10_LEARNER_LOOP.md, docs/PHASE10_MODEL_AUDIT.md, docs/PHASE10_PEDAGOGY.md, docs/GUIDE_SANS_INSTRUMENT.md.
 
 Status 2026-10-27 (cloud): pytest 507 passed / 3 skipped; learner e2e 12/12; living e2e 16/16 (synthetic fixture, real weights). PC acceptance run: see PHASE10_LEARNER_LOOP.md §6.
+2026-12-21 Codex deployment continuation. See deploy/HANDOVER.md for active state.

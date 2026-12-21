@@ -29,17 +29,17 @@ def present(binary, expected, duration):
                             hosts.put_nowait(match[1])
                         if 'Registered tunnel connection' in line:
                             connected.set()
-                        if ' ERR ' in line:
-                            print(line[:240].strip(),flush=True)
+                        if ' ERR ' in line or 'error' in line.lower() or 'failed' in line.lower():
+                            print(line[:350].strip(),flush=True)
                 threading.Thread(target=read,daemon=True).start()
                 for _ in range(75):
                     if connected.wait(1):break
                     if proc.poll() is not None:raise RuntimeError('Tunnel unavailable')
                 if not connected.is_set():raise RuntimeError('No connection within 75s')
                 host=hosts.get(timeout=5)
+                os.environ.pop('SPACE_HOST',None)
                 key=secrets.token_urlsafe(32)
                 os.environ.update(JURY_HOST=host,JURY_PASSWORD=key)
-                os.environ.pop('SPACE_HOST',None)
                 from deploy.gateway import create
                 app=create()
                 server=uvicorn.Server(uvicorn.Config(app,proxy_headers=False,access_log=False,

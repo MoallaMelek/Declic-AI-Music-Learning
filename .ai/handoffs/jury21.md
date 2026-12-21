@@ -1,0 +1,1 @@
+Read-only review by fresh Codex consultant, not Claude. Goal isolated zero-cost presentation. Files deploy/gateway.py and serve.py. DNS blocked; prior local results only. High confidence: bound uploads before parsing, throttle failures only, restrict HTTP to loopback. Prefer private Serve over public temporary URL. Remote Host forwarding and OS isolation unverified.

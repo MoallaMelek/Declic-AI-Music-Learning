@@ -48,6 +48,8 @@ class Gate:
             return [v for k,v in headers if k==name]
         if values(b'host')!=[self.host.encode()]:
             return await refuse(421)
+        if self.host.endswith('.trycloudflare.com') and values(b'x-forwarded-proto')!=[b'https']:
+            return await refuse(403)
         now=time.monotonic()
         for window in (self.failures,self.writes,self.frames):
             while window and now-window[0]>=60:

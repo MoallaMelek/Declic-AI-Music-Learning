@@ -54,3 +54,4 @@
 - Choix explicite de l’instrument dans le parcours audio. Installation locale vérifiée hors Git, modèle chargé dans le processus de la prise.
 - Temps du signal pour les notes, le MIDI et la comparaison. Grille indépendante pour le MusicXML et son aperçu. Le piano conserve son export sans mesure.
 - GraphNet facultatif sur référence fournie, mesures séparées et conservation explicite par profil. Aucun changement à MultimodalGRU.
+Keep compute local. No paid Space or public model distribution. Prefer private network for one presenter.
