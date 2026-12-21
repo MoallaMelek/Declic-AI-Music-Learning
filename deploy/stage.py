@@ -29,7 +29,7 @@ def stage(src,dst,native=False):
         if name.endswith(('.ipynb','.csv','.parquet','.log','.zip','.md','.wav','.mp4')) and not name.endswith('/metrics.csv'):
             continue
         copy(ROOT,name)
-    for name in ('deploy/accept.py','deploy/gateway.py','deploy/serve.py','scripts/check_release.py','scripts/install_notation.py','deploy/requirements.txt'):
+    for name in ('deploy/accept.py','deploy/bench.py','deploy/present.py','deploy/controls.py','deploy/gateway.py','deploy/serve.py','scripts/check_release.py','scripts/install_notation.py','deploy/requirements.txt'):
         copy(ROOT,name)
     for name,sha in {**KNOWN,**LANDMARKS}.items():
         copy(src,'runtime/atelier/'+name,sha)
@@ -66,3 +66,4 @@ if __name__=='__main__':
     parser.add_argument('--native',action='store_true')
     args=parser.parse_args()
     stage(args.source.resolve(),args.destination.resolve(),args.native)
+

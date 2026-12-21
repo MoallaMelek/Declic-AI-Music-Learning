@@ -17,6 +17,8 @@ class Gate:
         if not re.fullmatch(r'[a-z0-9.-]+(:[0-9]+)?',host) or len(password)<32:
             raise ValueError('Configure the external host and a random key of at least 32 characters')
         self.host,self.app=host,app
+        self.origin=('http://' if re.fullmatch(r'127\.0\.0\.1:[0-9]+',host) else 'https://')+host
+        self.demo_gzip=None
         self.auth=b'Basic '+base64.b64encode(('jury:'+password).encode())
         self.failures=collections.deque()
         self.writes=collections.deque()
@@ -54,11 +56,11 @@ class Gate:
         for window in (self.failures,self.writes,self.frames):
             while window and now-window[0]>=60:
                 window.popleft()
-        if len(self.failures)>=12:
-            return await refuse(429)
         auth=values(b'authorization')
         if len(auth)!=1 or not hmac.compare_digest(auth[0],self.auth):
             if auth:
+                if len(self.failures)>=12:
+                    return await refuse(429)
                 self.failures.append(now)
             return await refuse(401)
         if path.startswith(('/docs','/redoc','/openapi.json')) or path in ('/api/simulate',):
@@ -66,7 +68,7 @@ class Gate:
         if values(b'sec-fetch-site')==[b'cross-site'] and path!='/':
             return await refuse(403)
         if method not in ('GET','HEAD'):
-            if values(b'origin')!=[('https://'+self.host).encode()]:
+            if values(b'origin')!=[self.origin.encode()]:
                 return await refuse(403)
             frames=method=='PUT' and path.startswith('/api/atelier/') and path.endswith('/frame')
             window=self.frames if frames else self.writes
@@ -77,6 +79,27 @@ class Gate:
         inner=dict(scope,headers=clean+[(b'host',b'localhost')],scheme='https')
         async def run():
             await self.app(inner,receive,safe)
+        # Only the immutable bundled trio input. Never cache a prediction or profile.
+        if (method=='GET' and path=='/api/ensemble/demo' and not scope.get('query_string')
+                and not values(b'range') and len(values(b'accept-encoding'))==1
+                and b'gzip' in [x.strip() for x in values(b'accept-encoding')[0].split(b',')]):
+            if self.demo_gzip is not None:
+                from starlette.responses import Response
+                return await Response(self.demo_gzip,media_type='application/json',
+                    headers={'Content-Encoding':'gzip','Vary':'Accept-Encoding'})(scope,receive,safe)
+            eligible=False
+            async def capture(event):
+                nonlocal eligible
+                if event['type']=='http.response.start':
+                    h=dict(event['headers'])
+                    eligible=(event['status']==200 and h.get(b'content-encoding')==b'gzip'
+                              and b'set-cookie' not in h and h.get(b'content-type')==b'application/json')
+                elif event['type']=='http.response.body' and eligible:
+                    if not event.get('more_body') and len(event['body'])<=10_000_000:
+                        self.demo_gzip=event['body']
+                    eligible=False
+                await safe(event)
+            return await self.app(inner,receive,capture)
         if method in ('GET','HEAD'):
             return await run()
         limit=self.heavy if path.startswith(('/api/coordination','/api/ensemble')) else self.uploads
@@ -97,5 +120,9 @@ def create():
     import atexit,shutil
     atexit.register(shutil.rmtree,data,ignore_errors=True)
     from axis7.server import app
+    from axis7.atelier.api import status
+    inventory=status()
+    if any(inventory['missing'].values()) or inventory['optical_missing'] or not inventory['engraving']:
+        raise RuntimeError('Incomplete jury runtime: '+str(inventory))
     from starlette.middleware.gzip import GZipMiddleware
     return Gate(GZipMiddleware(app,minimum_size=4096,compresslevel=2),host,password)
