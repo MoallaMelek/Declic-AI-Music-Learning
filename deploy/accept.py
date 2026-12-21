@@ -56,6 +56,7 @@ if len(sys.argv)>1:
     path=base+'/jobs/'+token
     latencies=[]
     peak=cpu=0
+    affinity=set()
     while True:
         row=check(client.get(path)).json()
         if row['state']=='ready':break
@@ -65,10 +66,13 @@ if len(sys.argv)>1:
         latencies.append((time.monotonic()-now)*1000)
         try:
             children=process.children(recursive=True)
+            if hasattr(process,"cpu_affinity"):
+                for child in children:affinity.update(child.cpu_affinity())
             peak=max(peak,sum(p.memory_info().rss for p in [process,*children]))
             cpu=max(cpu,sum(sum(p.cpu_times()[:2]) for p in children))
         except psutil.Error:pass
         time.sleep(.5)
+    print('observed child CPUs',sorted(affinity),flush=True)
     result=row['result']
     print('seconds,peak RSS MB,child CPU seconds,median history ms,notes',time.monotonic()-start,peak/1e6,cpu,statistics.median(latencies),len(result['notes']))
     if violin:print('GraphNet',result['coordination']['summary']['notes'])

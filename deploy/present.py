@@ -9,7 +9,11 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--private-host')
     parser.add_argument('--smoke',action='store_true')
+    parser.add_argument('--smoke-wav',type=Path)
     args=parser.parse_args()
+    if args.smoke_wav:
+        args.smoke=True
+        args.smoke_wav=args.smoke_wav.resolve()
     if (root/'.git').exists() or not (root/'runtime/demo-ensemble/demo.json').is_file():
         raise SystemExit('Run from a separate staged directory.')
     if args.private_host and not re.fullmatch(r'[a-z0-9-]+\.[a-z0-9-]+\.ts\.net',args.private_host):
@@ -46,7 +50,11 @@ def main():
                     assert c.get('/api/learn/learners').json()['learners']==[]
                     c.get('/web/aujourdhui.html').raise_for_status()
                     if args.smoke:
-                        c.post('/api/learn/learners',json={'name':'Local test'}).raise_for_status()
+                        if args.smoke_wav:
+                            from deploy.verify import exercise
+                            exercise(c,args.smoke_wav)
+                        else:
+                            c.post('/api/learn/learners',json={'name':'Local test'}).raise_for_status()
                         print('Loopback HTTP smoke passed',flush=True)
                     else:
                         print('Origin ready. External reachability unverified.' if args.private_host else 'Local only.')

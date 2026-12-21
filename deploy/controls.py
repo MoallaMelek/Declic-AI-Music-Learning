@@ -30,6 +30,8 @@ def run():
         assert c.post('/api/atelier',content=b'12345678').status_code==200
         assert c.post('/api/atelier',content=b'123456789').status_code==413
         assert c.post('/api/atelier',content=iter([b'12345',b'6789'])).status_code==413
+        gate.upload_seconds=0
+        assert c.post('/api/atelier',content=b'123').status_code==408
         c.close()
     print('Gateway controls passed for HTTPS and loopback')
 if __name__=='__main__':run()

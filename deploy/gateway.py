@@ -25,6 +25,7 @@ class Gate:
         self.frames=collections.deque()
         self.heavy=asyncio.Semaphore(1)
         self.uploads=asyncio.Semaphore(3)
+        self.upload_seconds=120
 
     async def __call__(self,scope,receive,send):
         if scope['type']=='lifespan':
@@ -106,7 +107,26 @@ class Gate:
         if limit.locked():
             return await refuse(429)
         async with limit:
-            return await run()
+            # O08BodyLimit consumes these uploads before dispatching the route.
+            if not path.startswith(('/api/atelier','/api/coordination','/api/ensemble')):
+                return await run()
+            deadline=time.monotonic()+self.upload_seconds
+            expired=False
+            complete=False
+            async def bounded():
+                nonlocal expired,complete
+                if complete:
+                    return await receive()
+                try:
+                    msg=await asyncio.wait_for(receive(),max(0,deadline-time.monotonic()))
+                except asyncio.TimeoutError:
+                    expired=True
+                    return {'type':'http.disconnect'}
+                complete=not msg.get('more_body',False)
+                return msg
+            await self.app(inner,bounded,safe)
+            if expired:
+                return await refuse(408)
 
 
 def create():
