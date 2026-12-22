@@ -1,3 +1,11 @@
+# Active transfer · 22 December 2026
+
+Melek paused implementation for Claude. See ../CLAUDE_HANDOVER.md, the active RUNBOOK.md and EVIDENCE.md. Current source checkout is the independent 2026-12-21 new-chat/jury, branch evaluation/omr-recovery based on deployment/jury 2bae69a. Nine experimental source files remain uncommitted. Snapshot in ../transfer-20261222 relative to the repository root. Git history in the 2026-12-14 tree is separate. The original release and the working stage are preserved.
+
+Hugging Face is permanently excluded. Zero-cost self-hosting is primary. No remote URL or live service. No spending, training or uploading. The omr-stage staging process finished, but two untracked modules are absent and the worker differs. Do not deploy it. Resolve secure remote access, OMR tests and the academic peer review before the Dec 30 deadline. The prior record below is chronological evidence only. Its old recommendations, deployment paths and next steps are superseded.
+
+---
+
 # Jury deployment handover · 2026-12-21
 Active worktree C:\Users\moall\Documents\Codex\2026-12-21\new-chat\jury
 Branch deployment/jury. Current commit is HEAD (git log -1 --oneline). Independent local Git object copy, no push remote.

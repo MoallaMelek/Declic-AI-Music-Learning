@@ -1,46 +1,32 @@
-# DÉCLIC · CPU Basic and fallback
-Last verified locally 21 Dec 2026. Do not claim a public or remote deployment. Work directory for all PowerShell commands is C:\Users\moall\Documents\Codex\2026-12-21\new-chat.
+# DÉCLIC jury operations · 22 December 2026
 
-## Before spending or uploading
-The candidate is one **private** Hugging Face Docker Space. The $9/month PRO fee is separate from the $0/hour CPU Basic tier (2 vCPU, 16 GB, 50 GB temporary disk). No paid hardware, persistent volume, endpoint or external inference API. No purchase or upload was made. Check the final price including any taxes at checkout. Check current and requested hardware in Settings before upload and after rebuild. Metadata is a recommendation only. Do not upgrade hardware if a test fails.
+**Current decision from Melek. Zero-cost self-hosting only. Hugging Face is permanently excluded for this mission.** No subscription, paid compute, upload, tunnel or public share. The old cloud procedure remains in Git history for provenance only. Do not run first_upload.py, serve.py, space_check.py or provision a Space. No remote deployment has passed acceptance. Use CLAUDE_HANDOVER.md in the parent repository as the transfer record.
 
-The private Space requires an authorized Hugging Face account. A URL alone cannot grant jury access. Present from the owner’s signed-in browser unless the professor specifies another requirement. Never share a Hub account or token. If anonymous access is required, stop and reassess before changing visibility. Public and protected Space modes are outside this procedure.
+## Launch the tested local copy
 
-The candidate includes research replay data, musical examples, pretrained weights and source. Obtain permission for private third-party hosting of all of these, particularly prepared research histories, team checkpoints, the URMP recordings, control audio and licensed MIDI. A local integrity audit cannot establish permission or anonymization. No remote transfer until resolved.
+From PowerShell in C:\Users\moall\Documents\Codex\2026-12-21\new-chat run:
 
-## Rebuild from the recovered source
-Use the existing environment on this PC. It inherits the installed scientific stack plus mido 1.3.3 in a separate venv. It is not a portable Python distribution. Use a new destination every time. Keep the stage outside Git. Do not point the server at pupitre.
+    & .\jury\deploy\Jury-Local.cmd
+
+Enter the displayed credentials privately. This uses stage, independent of the unfinished evaluation branch. The personal launcher and the original Jury.cmd must never be exposed. No secrets in logs. To check the tested stage without a persistent service:
+
+    $py = (Resolve-Path '.\work\env\Scripts\python.exe').Path
+    & $py -I -B .\stage\scripts\check_release.py
+    & $py -I -B .\stage\deploy\controls.py
+    & $py -I -B .\stage\deploy\present.py --smoke
+
+## Rebuilding later
+
+stage.py reads the Git index for file names and copies current bytes. It omits untracked modules. The existing omr-stage is incomplete and contains an older worker. Never launch it as the verified jury. Do not touch stage. Only after the new modules have been reviewed and explicitly tracked on the experimental branch, use a fresh nonexistent destination:
 
     $src='C:\Users\moall\Documents\Codex\2026-12-14\new-chat\pupitre'
-    $py='.\work\env\Scripts\python.exe'
-    & $py -I -B jury\deploy\stage.py $src hf-rebuild
-    & $py -I -B jury\deploy\audit_stage.py hf-rebuild
-    & $py -I -B jury\deploy\stage.py $src native-rebuild --native
-    & $py -I -B native-rebuild\scripts\check_release.py
-    & $py -I -B native-rebuild\deploy\space_check.py
-    & $py -I -B native-rebuild\deploy\present.py --smoke
-    & $py -I -B native-rebuild\deploy\two_cpu.py native-rebuild\runtime\demo-ensemble\piste_1_violon.wav
+    & $py -I -B .\jury\deploy\stage.py $src .\native-review-01 --native
+    & $py -I -B .\native-review-01\scripts\check_release.py
 
-For this machine the existing directories are hf-release and stage. If rebuilding the venv, use Python 3.13 with --system-site-packages and install the checksum-verified wheel from work with pip --no-index --no-deps. For a fresh machine prefer the Docker build below. Requirements include version ranges, so an identical Linux dependency resolution is not yet guaranteed.
-
-## Linux verification before publishing
-Docker Desktop must be running in Linux mode. No Docker daemon or WSL access was available to this session. From a trusted terminal run the following only after validating the local build context. No private registry or remote builder.
-
-    docker context show
-    docker build --tag declic-jury:cpu hf-release
-    docker run --rm --network none --cpus 2 --memory 16g --pids-limit 256 declic-jury:cpu python -I -B deploy/accept.py runtime/demo-ensemble/piste_1_violon.wav
-
-Check the build log for the 36 integrity checks, full manifest and offline Space login test. Then check notes, latency, archive and exports. Failure is a release blocker. Run the container locally for additional UI tests on loopback only, with JURY_HOST=127.0.0.1:7860 and a fresh JURY_PASSWORD injected from the process environment. Bind 127.0.0.1:7860:7860, never all host interfaces. Keep one Uvicorn worker. Do not mount personal folders. A git revision warning is expected in a source-only stage.
-
-## Private Space when approved
-1. Confirm hosting rights and PRO eligibility. Create a new **private** Docker Space owned by the presenter. Select CPU Basic only. No optional storage. Use a random URL-safe 32-byte value generated by a password manager for the Space secret JURY_PASSWORD. Do not add HF tokens or personal files. Leave HF_SPACE_HOST to the platform.
-2. Re-run audit_stage.py on hf-release. From a signed-in terminal with huggingface_hub 1.4.1 run python -B jury/deploy/first_upload.py OWNER/SPACE hf-release for a read-only preflight. It requires a blank private Docker Space with only README.md and optional .gitattributes, confirmed cpu-basic hardware and no persistent storage. Missing hardware also stops the operation. Only after authorization and verification of the exact printed digest, repeat the same command with --publish-approved-manifest DIGEST. The script does not create a Space or request any hardware. It has been checked with local fixtures only. If the Space has starter code, leave it intact and review manually. Use binary-preserving upload, never a Git checkout with line-ending conversion. Do not upload the parent workspace, native stage, .git, work or original project. Build verifies jury.sha256 before serving.
-3. Open the direct https://<machine>.hf.space address from the Space page in a separate tab. The gateway denies framing. The signed-in authorized presenter should see the jury login. A separate signed-out browser must be denied by the platform. Check denied access, host, cookies, readiness, empty profile list and approved piano/violin jobs. If authentication fails, do not relax the gate.
-4. Use an approved new recording, verify history while running, three exports, archive and replay, then test camera and microphone permissions from the top-level HTTPS tab. Save redacted timing and counts, Space commit, actual hardware and date. No keys, account identifiers, screenshots of personal files or recordings in shared evidence. Browser access and inference must both pass before reporting a remote URL. Rehearse after a cold restart.
-5. Free compute can sleep. Keep no essential history in the Space. Session expires after 90 minutes, signing in again replaces the active cookie but does not erase the process database. Restart between presenters. Stop the Space after the event. Review PRO renewal independently.
+The machine uses Python 3.13.5 plus system and user site packages. The local venv adds mido 1.3.3. Do not reinstall globally. Keep runtime data private. Never run a training script. All hf-* folders are retired.
 
 ## Limits and recovery
-One trusted operator only. The in-process databases are temporary and shared across that operator’s profiles. Force-killing a native process can leave residual temp files. Application isolation does not sandbox the Windows account. No anonymous traffic. One Atelier worker, three active or queued tasks, 12 retained jobs. The gateway rejects overlapping heavy submissions with 429. History, frame delivery, completion and cancellation remain accessible. Three uploads at most, single heavy coordination or ensemble write, 24 Uvicorn concurrent connections. Clip 48 MB, reference and performance 0.5 MB each, Atelier body 49.1 MB, scan 8 MB, ensemble 66 MB, coordination 17 MB. Upload receive deadline 120 s, native worker 180 s, written score and Docker CPU Basic offline jobs 300 s, live 180 s. Platform limits can be tighter. Prefer short solo inputs.
+One trusted operator only. The in-process databases are temporary and shared across that operator’s profiles. Force-killing a native process can leave residual temp files. Application isolation does not sandbox the Windows account. No anonymous traffic. One Atelier worker, three active or queued tasks, 12 retained jobs. The gateway rejects overlapping heavy submissions with 429. History, frame delivery, completion and cancellation remain accessible. Three uploads at most, single heavy coordination or ensemble write, 24 Uvicorn concurrent connections. Clip 48 MB, reference and performance 0.5 MB each, Atelier body 49.1 MB, scan 8 MB, ensemble 66 MB, coordination 17 MB. Upload receive deadline 120 s, native worker 180 s, written score 300 s, live 180 s. Platform limits can be tighter. Prefer short solo inputs.
 
 For local fallback double-click jury\deploy\Jury-Local.cmd. It opens a console with a loopback URL and temporary credentials. Open the URL manually in a private browser window, use jury and the displayed code, keep the console private. Stop with Ctrl+C. The launcher retries one abnormal exit, creating a fresh database, URL and password. A Windows restart needs manual relaunch. Stay on AC, disable scheduled restarts during the demo, keep the lid open. The process requests prevention of idle sleep only during the session. No permanent power-policy edits.
 
@@ -49,7 +35,7 @@ Optional private self-hosting needs two enrolled devices and a restricted Tailsc
 ## Timed demonstration
 Warm up both environments 30 minutes before the slot. Carry an approved WAV, reference score and the team video. Start a fresh profile. Minutes 0–2 show workflow, 2–4 run piano and inspect notes, 4–7 start violin and show history or exports while it computes, 7–9 review GraphNet and human correction. Stop by 9 minutes. If remote access fails, switch promptly to the already-open local instance and label it local. Use the recorded demonstration only as an explicitly labelled backup. Keep presentation plus demo below 20 minutes.
 
-References: https://huggingface.co/pricing · https://huggingface.co/docs/hub/spaces-overview · https://huggingface.co/docs/hub/spaces-sdks-docker · https://tailscale.com/docs/reference/tailscale-cli/serve
 
-## Source and test locations
-Do not upload hf-cpu (superseded privacy review) or hf-private (superseded gateway). Use only hf-release after rights, manifest and Linux checks. The auxiliary deploy/extended.py runs local test recordings outside the package with a simulated Space login on two logical CPUs. Its first argument is the native stage, the second is the parent directory of the original pupitre. Optional remaining names select trio, guitar, hands, posture, scan or written. It does not train or copy test clips into the staging tree. The installed CLI has no authenticated account in this runner.
+## Remote acceptance gate
+
+No Tailscale network is configured. Use only an approved zero-cost private route. Ensure policy exposes only this app to the presenter and no other local services. Confirm the professor's access requirements. Check exact external Host, trusted TLS, rejection of anonymous requests, authenticated readiness, empty learners, real inference and exports from a second device on a different network, media permissions, revocation, restart and fallback before claiming a URL. No external service receives personal databases, proprietary files or credentials. A private remote demo requires the PC awake, connected and supervised. Review any use of third-party infrastructure with Melek first.
