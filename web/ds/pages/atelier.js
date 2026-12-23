@@ -100,14 +100,23 @@
   const STRING = {'low E': 'grosse corde de Mi', A: 'corde de La', D: 'corde de Ré', G: 'corde de Sol', B: 'corde de Si', 'high e': 'petite corde de Mi'};
   const ACCENTS = {tete: 'tête', Tete: 'Tête', reference: 'référence', epaule: 'épaule', Epaule: 'Épaule', epaules: 'épaules', Epaules: 'Épaules', cote: 'côté', repartis: 'répartis', arriere: 'arrière', releve: 'relève', Leve: 'Lève', leve: 'lève', legerement: 'légèrement', Ramene: 'Ramène', ramene: 'ramène', machoire: 'mâchoire', Relache: 'Relâche', relache: 'relâche', hauteur: 'hauteur', siege: 'siège', ecrase: 'écrase', baisse: 'baisse', cotes: 'côtes', a: 'a'};
   const accent = s => String(s).replace(/[A-Za-zÀ-ÿ]+/g, w => ACCENTS[w] || w).replace(/ a (la|l['’]|hauteur|ta) ?/g, (m, x) => ` à ${x}${x.endsWith("'") || x.endsWith('’') ? '' : ' '}`).replace("s'affaisses", 's’affaisses');
+  // Au piano, la mélodie seule d'abord quand la prise en est une ; tout ce qui a été détecté reste à un geste.
   function heardNotes(r, media) {
+    const one = DS.notes.single(r.notes), can = r.instrument !== 'violon' && one.notes.length < r.notes.length && one.notes.length > 2, slot = h('div'), count = h('p', {class: 'big-fact', 'aria-live': 'polite'}); let stop = () => {};
+    const choices = [['Une note à la fois', one.notes, 'Je garde la note la plus nette à chaque attaque.'], ['Toutes les notes', r.notes, 'Tout ce que j’ai détecté, accords et résonances compris.']], say = h('p', {class: 'fine'});
+    const bar = h('div', {class: 'chips', role: 'group', 'aria-label': 'Ce que tu as joué'}, choices.map(([t], i) => h('button', {type: 'button', class: 'chip', text: t, onclick: () => show(i)})));
+    function show(i) { stop(); keys.stop(); const [, list, why] = choices[i]; [...bar.children].forEach((b, k) => b.setAttribute('aria-pressed', String(k === i))); count.textContent = `J’ai entendu ${some(list.length, 'note', 'notes')}`; say.textContent = can ? why : ''; const v = lineOf({...r, notes: list}, media); stop = v.stop; slot.replaceChildren(v.node); }
+    show(can && one.likely ? 0 : 1);
+    return [count, can ? bar : null, can ? say : null, slot].filter(Boolean);
+  }
+  function lineOf(r, media) {
     // Le temps joué, sans inventer de mesure : une seconde vaut deux temps.
     const from = Math.min(...r.notes.map(n => n.start)), song = {title: r.title, meter: 4, notes: r.notes.map(n => [(n.start - from) * 2, Math.max(.25, Math.min(8, (n.end - n.start) * 2)), n.pitch])};
     const view = melody(song, {label: `${r.notes.length} notes entendues`, onPick: i => { if (media) { media.currentTime = Math.max(0, r.notes[i].start - .05); media.play(); } else keys.note(r.notes[i].pitch, .8); }});
     let on = false;
     const listen = button('Écouter les notes', () => { if (on) { keys.stop(); on = false; view.now(-1); listen.textContent = 'Écouter les notes'; return; } on = true; listen.textContent = 'Arrêter'; media?.pause();
       keys.play(song.notes, 120, {onNote: i => view.now(i), onEnd: () => { on = false; view.now(-1); listen.textContent = 'Écouter les notes'; }}); }, 'btn btn-primary');
-    return h('section', {class: 'stagebox on-stage stack'}, r.notes.length > 60 ? h('div', {class: 'line-scroll', style: 'max-height:420px', tabindex: '0', role: 'group', 'aria-label': 'Notes entendues'}, view.node) : view.node, cluster(listen, media ? button('Écouter ma prise', () => { keys.stop(); media.paused ? (media.currentTime = 0, media.play()) : media.pause(); }) : null));
+    return {stop: () => { on = false; }, node: h('section', {class: 'stagebox on-stage stack'}, r.notes.length > 60 ? h('div', {class: 'line-scroll', style: 'max-height:420px', tabindex: '0', role: 'group', 'aria-label': 'Notes entendues'}, view.node) : view.node, cluster(listen, media ? button('Écouter ma prise', () => { keys.stop(); media.paused ? (media.currentTime = 0, media.play()) : media.pause(); }) : null))};
   }
   function hands(r) {
     const seen = r.notes.filter(n => n.detector >= .5 && /^[LR][1-5]$/.test(n.finger || '')), odd = seen.filter(n => n.check || n.verdict === 'review_recommended');
@@ -163,8 +172,8 @@
     if (r.guitar) item.append(...guitar(r.guitar, media).filter(Boolean));
     if (r.posture) item.append(...posture(r.posture, media).filter(Boolean));
     if (r.notes) {
-      if (!r.piano) item.append(h('p', {class: 'big-fact', text: r.notes.length ? `J’ai entendu ${some(r.notes.length, 'note', 'notes')}` : 'Je n’ai entendu aucune note'}));
-      if (r.notes.length) item.append(heardNotes(r, media), text('Écoute et compare : je peux oublier une note ou en confondre deux.', 'fine'));
+      if (!r.piano && !r.notes.length) item.append(h('p', {class: 'big-fact', text: 'Je n’ai entendu aucune note'}));
+      if (r.notes.length) item.append(...(r.piano ? [lineOf(r, media).node] : heardNotes(r, media)), text('Écoute et compare : je peux oublier une note ou en confondre deux.', 'fine'));
       if (r.notation) item.append(h('h3', {text: 'Ta partition'}), window.violinSheet(url + '/export/musicxml'));
       else if (r.engraving?.preview) item.append(h('h3', {text: 'Ta partition'}), h('img', {class: 'at-scan', src: 'data:image/svg+xml;base64,' + r.engraving.preview, alt: 'Partition proposée, première page'}));
       const file = (ext, label) => h('a', {class: 'btn', download: 'declic.' + ext, href: url + '/export/' + ext, text: label});
@@ -185,11 +194,12 @@
     if (ctx.stale()) return null;
     if (!query.get('mode') && !query.get('prise') && !query.get('instrument')) {
       const rows = await request(base + '/history').catch(() => []);
-      return h('div', {class: 'page'}, h('header', {class: 'page-head'}, h('h1', {text: 'L’atelier'}), h('p', {text: 'Montre ou fais écouter ce que tu joues. DÉCLIC regarde, écoute, et te dit quoi améliorer.'})), DS.toolList(),
+      return h('div', {class: 'page'}, h('header', {class: 'page-head'}, h('h1', {text: 'L’atelier'}), h('p', {text: 'Montre ou fais écouter ce que tu joues. DÉCLIC regarde, écoute, et te dit quoi améliorer.'})),
+        h('a', {class: 'on-stage tool-lead', href: '/web/atelier.html?mode=scan'}, DS.plates.tool('camera'), h('span', {}, h('strong', {text: 'Scanner une partition'}), h('small', {text: 'Pose la page à plat et prends-la en photo. DÉCLIC lit les notes, te les fait écouter, et la page devient un morceau à apprendre.'}), h('span', {class: 'btn btn-primary btn-big', text: 'Scanner une page'}))), DS.toolList(9, 1),
         rows.length ? h('section', {class: 'block'}, h('h2', {text: 'Tes prises gardées'}), h('ul', {class: 'log'}, rows.slice(0, 10).map(r => h('li', {}, h('a', {href: '/web/atelier.html?prise=' + r.id}, h('h3', {text: r.title}), h('span', {class: 'fine', text: fmt.dateShort(r.created_at)})))))) : null);
     }
     let gen = 0, job = null, blob = null, stream = null, media = null, take = null, closeReader = null, instrumentName = query.get('instrument') === 'violon' ? 'violon' : 'piano';
-    const title = h('h1'), lead = h('p'), content = h('div', {class: 'at-main'}), out = h('div', {class: 'at-result', 'aria-live': 'polite', tabindex: -1}), msg = h('div', {class: 'at-message', role: 'status'});
+    const title = h('h1'), lead = h('p'), sketch = h('div'), content = h('div', {class: 'at-main'}), out = h('div', {class: 'at-result', 'aria-live': 'polite', tabindex: -1}), msg = h('div', {class: 'at-message', role: 'status'});
     const past = h('section', {class: 'block', hidden: true, 'aria-labelledby': 'past'});
     const say = (s, error = false) => { msg.setAttribute('role', error ? 'alert' : 'status'); msg.replaceChildren(s); };
     function stopCamera() { stream?.getTracks().forEach(x => x.stop()); stream = null; }
@@ -208,7 +218,7 @@
       past.hidden = !rows.length;
       past.replaceChildren(h('h2', {id: 'past', text: 'Tes prises gardées'}), h('ul', {class: 'log'}, rows.slice(0, 8).map(r => h('li', {}, h('a', {href: '/web/atelier.html?prise=' + r.id, onclick: e => { e.preventDefault(); open(r.id); }}, h('h3', {text: r.title}), h('span', {class: 'fine', text: fmt.dateShort(r.created_at)}))))));
     }
-    function face(mode) { title.textContent = modes[mode][0]; lead.textContent = modes[mode][1]; document.title = modes[mode][0] + ' · DÉCLIC'; }
+    function face(mode) { title.textContent = modes[mode][0]; lead.textContent = modes[mode][1]; sketch.replaceChildren(DS.plates.tool({scan: 'camera', audio: 'pen', piano: 'hand', guitar: 'guitar', posture: 'user'}[mode])); document.title = modes[mode][0] + ' · DÉCLIC'; }
     async function open(id) {
       reset(); const url = base + '/history/' + encodeURIComponent(id), current = gen;
       try {
@@ -410,7 +420,7 @@
       async function run() {
         if (!file || stream) return say(audio ? 'Enregistre-toi d’abord.' : 'Choisis d’abord une vidéo.', true);
         if (cal && cal.points.length !== 4) return say('Place les quatre repères sur l’image.', true);
-        const name = modes[mode][0] + ', ' + new Date().toLocaleDateString('fr-FR', {day: 'numeric', month: 'long'});
+        const name = ({audio: 'Ta mélodie du ', piano: 'Tes mains, le ', guitar: 'Ton accord, le ', posture: 'Ta posture, le '})[mode] + new Date().toLocaleDateString('fr-FR', {day: 'numeric', month: 'long'});
         const options = {title: name, mode, written: written.checked, instrument: audio ? instrumentName : pose ? who : gtr ? 'guitare' : 'piano', points: cal?.points || [], chord: gtr ? chord : null, repeat_id: previous?.id || null, reference_part: adv.part.value.trim() || null, bpm: adv.bpm.value ? +adv.bpm.value : null, first: +adv.first.value || 0,
           notation_bpm: adv.tempo.value ? +adv.tempo.value : null, meter: adv.meter.value, with_coordination: violin && adv.graph.checked, with_pose: adv.pose.checked};
         if (options.with_coordination && !previous && !adv.ref.files.length) return say('Pour mesurer les avances et les retards, ajoute la partition.', true);
@@ -429,6 +439,6 @@
     }
     const uid = query.get('prise'), wanted = query.get('mode');
     if (uid) await open(uid); else choose(modes[wanted] ? wanted : query.get('instrument') === 'violon' ? 'audio' : 'scan');
-    return h('div', {class: 'page'}, h('a', {class: 'back', href: '/web/atelier.html'}, icon('back'), 'L’atelier'), h('header', {class: 'page-head'}, title, lead), h('div', {class: 'at-main'}, content, msg, out), past);
+    return h('div', {class: 'page'}, h('a', {class: 'back', href: '/web/atelier.html'}, icon('back'), 'L’atelier'), h('header', {class: 'page-head tool-head'}, h('div', {class: 'stack'}, title, lead), sketch), h('div', {class: 'at-main'}, content, msg, out), past);
   }
 })(window.DS);

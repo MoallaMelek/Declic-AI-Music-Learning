@@ -73,10 +73,12 @@
   /* states[i] : '', 'played', 'unheard', 'other', 'unplayed'. Une mélodie trop grave ou trop aiguë est dessinée à l'octave la plus lisible. */
   function melody(song, {states = null, others = {}, label = null, onPick = null, quiet = false, names = true, slim = false} = {}) {
     const notes = song.notes, meter = song.meter || 4, raw = notes.map(n => stepOf(n[2])), middle = [...raw].sort((a, b) => a - b)[raw.length >> 1];
-    const far = stepOf(69) - middle, shift = Math.abs(far) > 8 ? 7 * Math.round(far / 7) : 0, steps = raw.map(s => s + shift);
+    const far = stepOf(69) - middle, shift = Math.abs(far) > 8 ? 7 * Math.round(far / 7) : 0, fold = [];
+    // Une note isolée très loin de la portée est ramenée à portée d'œil, avec le mot « grave » ou « aigu » à côté de son nom.
+    const steps = raw.map((s, i) => { let v = s + shift; while (v < BOTTOM - 7) { v += 7; fold[i] = 'grave'; } while (v > TOP + 7) { v -= 7; fold[i] = 'aigu'; } return v; });
     const low = Math.min(BOTTOM, ...steps), high = Math.max(TOP, ...steps), G = slim ? 5 : 6.5, end = Math.max(...notes.map(n => n[0] + n[1])), shortest = Math.min(...notes.map(n => n[1]));
     const marks = notes.map((n, i) => h(onPick ? 'button' : 'span', {class: 'nt', type: onPick ? 'button' : null, style: `${dye(n[2])};--y:${(steps[i] - low) * G}px`, onclick: onPick ? () => onPick(i) : null, 'aria-label': onPick ? `${nameOf(n[2])}, note ${i + 1}` : null},
-      h('i', {class: 'nt-tail', 'aria-hidden': 'true'}), h('i', {class: 'nt-head', 'aria-hidden': 'true'}), ...ledgers(steps[i]).map(s => h('i', {class: 'nt-ledger', 'aria-hidden': 'true', style: `bottom:${(s - low) * G}px`})), names ? h('b', {text: nameOf(n[2])}) : null));
+      h('i', {class: 'nt-tail', 'aria-hidden': 'true'}), h('i', {class: 'nt-head', 'aria-hidden': 'true'}), ...ledgers(steps[i]).map(s => h('i', {class: 'nt-ledger', 'aria-hidden': 'true', style: `bottom:${(s - low) * G}px`})), names ? h('b', {}, nameOf(n[2]), fold[i] ? h('small', {text: fold[i]}) : null) : null));
     function ledgers(s) { const out = []; for (let k = BOTTOM - 2; k >= s; k -= 2) out.push(k); for (let k = TOP + 2; k <= s; k += 2) out.push(k); return out; }
     const box = h('div', {class: `line${quiet ? ' is-quiet' : ''}${names ? '' : ' no-names'}${slim ? ' is-slim' : ''}`, style: `--g:${G}px`, role: onPick ? 'group' : 'img', 'aria-label': label || `${song.title || 'Mélodie'} : ${notes.slice(0, 60).map(n => nameOf(n[2])).join(', ')}${notes.length > 60 ? '…' : ''}`});
     let drawn = 0;
@@ -85,7 +87,8 @@
       const small = width < 600, unit = slim ? 22 : shortest >= 1 ? (small ? 36 : 56) : small ? 48 : 70, bars = Math.max(1, Math.floor((width - 16) / (unit * meter))), beats = bars * meter, rows = Math.ceil((end - 1e-6) / beats);
       box.replaceChildren(...Array.from({length: rows}, (_, r) => {
         const span = rows === 1 ? Math.min(beats, Math.max(meter, Math.ceil(end / meter) * meter)) : beats;
-        const row = h('div', {class: 'line-row', style: `--h:${(high - low) * G}px;--base:${(BOTTOM - low) * G}px`}, h('span', {class: 'line-staff', 'aria-hidden': 'true'}), Array.from({length: span / meter + 1}, (_, k) => h('span', {class: 'line-bar', 'aria-hidden': 'true', style: `left:${k * meter / span * 100}%`})));
+        const used = Math.min(span, Math.max(meter, Math.ceil((end - r * beats - 1e-6) / meter) * meter));
+        const row = h('div', {class: 'line-row', style: `--h:${(high - low) * G}px;--base:${(BOTTOM - low) * G}px`}, h('span', {class: 'line-staff', 'aria-hidden': 'true', style: `right:${(1 - used / span) * 100}%`}), Array.from({length: used / meter + 1}, (_, k) => h('span', {class: 'line-bar', 'aria-hidden': 'true', style: `left:${k * meter / span * 100}%`})));
         notes.forEach((n, i) => {
           if (n[0] < r * beats - 1e-6 || n[0] >= (r + 1) * beats - 1e-6) return;
           marks[i].style.left = `${(n[0] - r * beats) / span * 100}%`; marks[i].style.width = `${Math.min(n[1], (r + 1) * beats - n[0]) / span * 100}%`; row.append(marks[i]);
@@ -106,6 +109,20 @@
       if (inside) inside.scrollTo({top: b.parentElement.offsetTop - 14, behavior: calm() ? 'auto' : 'smooth'});
       else { const r = b.parentElement.getBoundingClientRect(); if (r.top < 90 || r.bottom > innerHeight - 20) b.scrollIntoView({block: 'center', behavior: calm() ? 'auto' : 'smooth'}); }
     }};
+  }
+  /* Une seule note à la fois. Un piano fait sonner d'autres cordes avec celle que l'on joue : l'octave du dessus, un choc grave.
+     Quand on joue une mélodie, on garde donc, à chaque attaque, la note la plus sûre. Rien n'est ajouté ; la liste complète reste disponible. */
+  function single(notes) {
+    const list = [...notes].sort((a, b) => a.start - b.start), pitches = list.map(n => n.pitch).sort((a, b) => a - b), mid = pitches[pitches.length >> 1], long = n => n.end - n.start, groups = [];
+    for (const n of list) { const g = groups[groups.length - 1]; g && n.start - g[0].start < .08 ? g.push(n) : groups.push([n]); }
+    const octave = (a, b) => [12, 19, 24].includes(a.pitch - b.pitch), out = [];
+    for (const g of groups) {
+      const real = g.filter(n => !(n.pitch < mid - 18 && long(n) < .12)), pool = (real.length ? real : []).filter(n => !real.some(m => octave(n, m)));
+      const best = pool.sort((a, b) => (b.onset ?? 1) - (a.onset ?? 1))[0], last = out[out.length - 1];
+      if (best && !(last && last.pitch === best.pitch && best.start - last.start < .16)) out.push(best);
+    }
+    const chords = groups.filter(g => g.some(a => g.some(b => a !== b && a.pitch !== b.pitch && !(octave(a, b) || octave(b, a)) && a.pitch >= mid - 18 && b.pitch >= mid - 18))).length, octaves = groups.filter(g => g.some(a => g.some(b => octave(a, b) && (a.onset ?? 1) > .9 && long(a) > .7 * long(b)))).length;
+    return {notes: out, likely: chords <= .1 * groups.length && octaves <= .4 * groups.length};
   }
   // L'incipit : les premières mesures d'un air, comme dans un catalogue d'œuvres.
   const incipit = (song, beats = 8) => melody({title: song.title, meter: song.meter, notes: song.notes.filter(n => n[0] < beats)}, {names: false, slim: true, label: `Début de ${song.title}`}).node;
@@ -176,5 +193,5 @@
     return {close() { if (closed) return; closed = true; clearInterval(tick); stream.getTracks().forEach(t => t.stop()); ctx.close().catch(() => {}); }};
   }
 
-  DS.notes = {NAMES, nameOf, stepOf, cls, dye, colors, piano, melody, incipit, keys, ear, classes, calm};
+  DS.notes = {NAMES, nameOf, stepOf, cls, dye, colors, piano, melody, incipit, keys, ear, classes, calm, single};
 })(window.DS);

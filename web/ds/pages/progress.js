@@ -1,11 +1,11 @@
 'use strict';
-/* Mes progrès : trois nombres, l'escalier, ce que je sais faire, avant et maintenant, mes morceaux, mes séances. */
+/* Mes progrès, en quatre vues : le chemin parcouru et ses étapes clés, ce que je sais faire, mes morceaux, l'historique. */
 (function (DS) {
   const {h, api, call, fmt, titleOf} = DS, {viz} = DS;
   const SESSION = '/web/seance.html';
   const n = (v, one, many) => `${v} ${v > 1 ? many : one}`;
 
-  DS.boot({page: 'progress', title: 'Progrès', needsProfile: true, load, afterRender: () => { const el = location.hash && document.getElementById(location.hash.slice(1)); if (el) el.scrollIntoView(); }});
+  DS.boot({page: 'progress', title: 'Progrès', needsProfile: true, load});
 
   async function load(ctx) {
     const base = encodeURIComponent(ctx.id);
@@ -15,11 +15,39 @@
     const head = h('header', {class: 'page-head'}, h('h1', {text: 'Tes progrès'}), h('p', {text: 'Ce que tu sais faire aujourd’hui et que tu ne savais pas faire hier.'}));
     if (!t.attempts.length && !shelf.recent.length) return h('div', {class: 'page'}, head, h('div', {class: 'empty'}, h('h2', {text: 'Tout commence ici'}), h('p', {text: 'Joue un morceau ou fais une première séance : tes progrès apparaîtront sur cette page.'}),
       h('a', {class: 'btn btn-primary', href: '/web/aujourdhui.html', text: 'Commencer'})), recordings(takes, solo, group));
-    const steps = viz.milestones(p.mastery).length, days = viz.practiceDays(t.attempts).length, right = t.attempts.filter(a => a.correct).length, week = viz.week(t.attempts, shelf.recent);
-    return h('div', {class: 'page'}, head,
-      h('div', {class: 'facts'}, h('div', {}, h('b', {text: n(week.count, 'jour', 'jours')}), h('span', {text: `cette semaine. ${week.say}`}), week.node), gain(n(steps, 'étape', 'étapes'), 'franchies aux exercices'), gain(n(days, 'jour', 'jours'), 'de pratique en tout'), gain(fmt.num(right, 0), 'bonnes réponses')),
-      t.attempts.length ? h('section', {class: 'block', 'aria-labelledby': 'climb'}, h('h2', {id: 'climb', text: 'Le chemin parcouru'}), h('p', {text: 'Chaque note est un jour de pratique. Plus elle est haute, plus tu as franchi d’étapes. Dorée : une nouvelle étape ce jour-là.'}), viz.climb(t.attempts, p.mastery, {last: 30})) : null,
-      t.attempts.length ? skills(cat, p, t) : null, reach(p), compare(t), mistakes(p), songs(shelf), sessions(p, t), recordings(takes, solo, group));
+    const base2 = viz.landmarks(t.attempts, p.mastery, shelf.recent), week = viz.week(t.attempts, shelf.recent), {dates} = base2;
+    const tabs = [['chemin', 'Vue d’ensemble', () => [
+      h('div', {class: 'facts'}, h('div', {}, h('b', {text: n(week.count, 'jour', 'jours')}), h('span', {text: `cette semaine. ${week.say}`}), week.node), gain(n(dates.steps.length, 'étape', 'étapes'), 'franchies aux exercices'), gain(n(dates.days.length, 'jour', 'jours'), 'de pratique en tout'), gain(fmt.num(dates.right.length, 0), 'bonnes réponses')),
+      t.attempts.length ? h('section', {class: 'on-stage stagebox', 'aria-labelledby': 'climb'}, h('h2', {id: 'climb', text: 'Le chemin parcouru'}), h('p', {class: 'muted', text: 'Une note par jour de pratique. Plus elle est haute, plus tu as franchi d’étapes. En doré, les jours où tu en as franchi une. Touche-les, ou écoute le tout.'}), viz.climb(t.attempts, p.mastery, {last: 30})) : null,
+      marks(base2), h('section', {class: 'block two', 'aria-labelledby': 'cal'}, h('div', {class: 'stack'}, h('h2', {id: 'cal', text: 'Douze semaines de musique'}), h('p', {class: 'muted', text: 'Chaque note est un jour. Pleine : tu as joué. Dorée : une grosse journée, trente réponses ou plus.'}), h('p', {text: `Ton objectif : trois jours par semaine. ${week.say}`})), viz.calendar(t.attempts, shelf.recent))]],
+      ['savoir', 'Ce que tu sais faire', () => t.attempts.length ? [skills(cat, p, t), reach(p), curve(t, p), compare(t), mistakes(p)] : [h('div', {class: 'empty'}, h('p', {text: 'Fais une première leçon : tes points forts apparaîtront ici.'}), h('a', {class: 'btn btn-primary', href: '/web/pratiquer.html', text: 'Voir les exercices'}))]],
+      ['morceaux', 'Tes morceaux', () => [songs(shelf)]], ['seances', 'Historique', () => [sessions(p, t), recordings(takes, solo, group) || (p.sessions.length ? null : h('p', {class: 'muted', text: 'Rien à relire pour l’instant.'}))]]];
+    return h('div', {class: 'page'}, head, tabbed(tabs));
+  }
+  // Une vue à la fois ; l'adresse garde celle qui est ouverte (les anciens liens #comparer, #savoir… continuent de marcher).
+  function tabbed(tabs) {
+    const ALIAS = {comparer: 'savoir', 'rec': 'seances'}, bar = h('div', {class: 'tabs', role: 'tablist', 'aria-label': 'Mes progrès'}), panels = tabs.map(([id, , build]) => h('div', {role: 'tabpanel', id: `vue-${id}`, 'aria-labelledby': `onglet-${id}`, hidden: true}, h('div', {'data-build': id})));
+    const built = new Set();
+    function open(id, focus) {
+      const k = Math.max(0, tabs.findIndex(t => t[0] === id)); if (!built.has(k)) { built.add(k); panels[k].replaceChildren(...tabs[k][2]().filter(Boolean)); }
+      panels.forEach((q, i) => { q.hidden = i !== k; }); [...bar.children].forEach((b, i) => { b.setAttribute('aria-selected', String(i === k)); b.tabIndex = i === k ? 0 : -1; }); if (focus) bar.children[k].focus();
+    }
+    tabs.forEach(([id, label], i) => bar.append(h('button', {type: 'button', role: 'tab', id: `onglet-${id}`, 'aria-controls': `vue-${id}`, text: label, onclick: () => { open(id); history.replaceState(null, '', `#${id}`); }, onkeydown: e => { const d = {ArrowRight: 1, ArrowLeft: -1}[e.key]; if (d) { e.preventDefault(); const to = tabs[(i + d + tabs.length) % tabs.length][0]; open(to, true); history.replaceState(null, '', `#${to}`); } }})));
+    const follow = () => { const want = location.hash.slice(1), id = want.startsWith('s-') ? 'savoir' : ALIAS[want] || want; open(id); if (want && want !== id) setTimeout(() => document.getElementById(want)?.scrollIntoView(), 0); };
+    addEventListener('hashchange', follow); follow();
+    return h('div', {}, bar, panels);
+  }
+  function marks({got, next}) {
+    if (!got.length) return null;
+    const last = got.slice(-6);
+    return h('section', {class: 'block', 'aria-labelledby': 'marks'}, h('h2', {id: 'marks', text: 'Tes étapes clés'}),
+      h('ol', {class: 'marks'}, last.map(m => h('li', {}, h('i', {'aria-hidden': 'true'}), h('strong', {text: m.text}), h('small', {text: fmt.dateShort(m.at)})))),
+      next.length ? h('div', {class: 'nexts'}, next.slice(0, 3).map(m => h('div', {}, h('strong', {text: m.text}), h('span', {class: 'gauge', 'aria-hidden': 'true'}, h('i', {class: 'is-su', style: `width:${m.have / m.want * 100}%`})), h('small', {text: `${m.have} sur ${m.want} pour l’instant`})))) : null,
+      got.length > 6 ? h('details', {}, h('summary', {text: `Voir les ${got.length - 6} premières`}), h('ul', {class: 'log'}, got.slice(0, -6).reverse().map(m => h('li', {}, h('div', {}, h('h3', {text: m.text}), h('span', {class: 'fine', text: fmt.dateShort(m.at)})))))) : null);
+  }
+  function curve(t, p) {
+    const node = viz.accuracy(t.attempts, p.mastery); if (!node) return null;
+    return h('section', {class: 'block', 'aria-labelledby': 'acc'}, h('h2', {id: 'acc', text: 'Ta justesse, jour après jour'}), h('p', {text: 'Quand tu passes à une étape plus difficile, la courbe peut redescendre : c’est normal.'}), node);
   }
   const gain = (v, text) => h('div', {}, h('b', {text: v}), h('span', {text}));
 
@@ -28,13 +56,11 @@
     const rows = p.skills.map(s => { const last = t.attempts.filter(a => DS.SKILL_OF[a.exercise] === s.id && a.exercise !== 'hauteur-seuil').slice(-10).map(a => a.correct); return {s, last, g: viz.skillWord(last)}; }).sort((a, b) => order[a.g] - order[b.g]);
     const good = rows.filter(r => r.g === 'solide').length;
     const intro = `${good ? `Déjà ${n(good, 'point solide', 'points solides')}. ` : ''}D’après tes dix dernières réponses : « Solide » à partir de huit bonnes sur dix.`;
-    return h('section', {class: 'block', id: 'savoir', 'aria-labelledby': 'sk'}, h('h2', {id: 'sk', text: 'Ce que tu sais faire'}), h('p', {text: intro || 'Encore quelques réponses et tes points forts apparaîtront.'}),
-      h('ul', {class: 'skills'}, rows.map(({s, last, g}) => {
-        const ok = last.filter(Boolean).length;
-        const exs = cat.exercises.filter(e => e.skill === s.id && e.mastery_window != null), target = exs.map(e => [e.id, p.frontier[e.id]]).find(x => x[1] && x[1].level != null) || [exs[0].id, {level: 1}];
-        return h('li', {class: 'skill', id: `s-${s.id}`}, h('div', {}, h('h3', {text: DS.SKILL[s.id] || s.label}), h('p', {text: last.length ? `${ok} bonne${ok > 1 ? 's' : ''} réponse${ok > 1 ? 's' : ''} sur ${last.length}` : 'Pas encore essayé'})),
-          last.length ? viz.answerDots(last) : h('span'), h('span', {class: `level-word is-${g}`, text: viz.WORD[g]}), h('a', {class: 'btn', href: `${SESSION}?exercise=${encodeURIComponent(target[0])}&level=${target[1].level}`, 'aria-label': `S’entraîner : ${DS.SKILL[s.id]}`, text: 'S’entraîner'}));
-      })));
+    const target = r => { const exs = cat.exercises.filter(e => e.skill === r.s.id && e.mastery_window != null), x = exs.map(e => [e.id, p.frontier[e.id]]).find(q => q[1] && q[1].level != null) || [exs[0].id, {level: 1}]; return `${SESSION}?exercise=${encodeURIComponent(x[0])}&level=${x[1].level}`; };
+    return h('section', {'aria-labelledby': 'sk'}, h('h2', {id: 'sk', text: 'Ton clavier'}), h('p', {class: 'muted sect-say', text: `Une touche par savoir-faire. ${intro} Touche-les pour voir le détail.`}), viz.skillKeys(rows, target),
+      h('details', {}, h('summary', {text: 'Voir la liste'}), h('ul', {class: 'skills'}, rows.map(r => { const ok = r.last.filter(Boolean).length;
+        return h('li', {class: 'skill', id: `s-${r.s.id}`}, h('div', {}, h('h3', {text: DS.SKILL[r.s.id] || r.s.label}), h('p', {text: r.last.length ? `${ok} bonne${ok > 1 ? 's' : ''} réponse${ok > 1 ? 's' : ''} sur ${r.last.length}` : 'Pas encore essayé'})),
+          r.last.length ? viz.answerDots(r.last) : h('span'), h('span', {class: `level-word is-${r.g}`, text: viz.WORD[r.g]}), h('a', {class: 'btn', href: target(r), 'aria-label': `S’entraîner : ${DS.SKILL[r.s.id]}`, text: 'S’entraîner'})); }))));
   }
 
   /* Ce que DÉCLIC prévoit pour la prochaine question de chaque exercice (estimations du serveur, faites avant chaque réponse).
@@ -42,9 +68,9 @@
   function reach(p) {
     const list = ((p.o08 && p.o08.upcoming) || []).filter(u => u.available && u.status === 'ok' && u.p != null).sort((a, b) => b.p - a.p);
     if (list.length < 2) return null;
-    const word = v => v >= .7 ? 'tu devrais y arriver' : v >= .45 ? 'un bon défi' : 'encore ambitieux';
+    const word = v => v >= .7 ? 'Tu devrais y arriver' : v >= .45 ? 'Un bon défi' : 'Encore ambitieux';
     return h('section', {class: 'block', 'aria-labelledby': 'reach'}, h('h2', {id: 'reach', text: 'À ta portée maintenant'}), h('p', {text: 'D’après tout ce que tu as déjà répondu, voici ce que DÉCLIC attend de ta prochaine tentative.'}),
-      h('ul', {class: 'log'}, list.slice(0, 5).map(u => h('li', {}, h('a', {href: `${SESSION}?exercise=${encodeURIComponent(u.exercise)}&level=${u.level}`}, h('h3', {text: titleOf(u.exercise)}), h('span', {class: 'muted', text: word(u.p)}))))),
+      h('ul', {class: 'log'}, list.slice(0, 5).map(u => h('li', {}, h('div', {}, h('div', {}, h('h3', {text: titleOf(u.exercise)}), h('p', {class: 'muted', text: word(u.p)})), h('a', {class: 'btn', href: `${SESSION}?exercise=${encodeURIComponent(u.exercise)}&level=${u.level}`, 'aria-label': `Essayer : ${titleOf(u.exercise)}`, text: 'Essayer'}))))),
       h('details', {}, h('summary', {text: 'Voir les chiffres'}), h('p', {class: 'fine', text: `Chances de bonne réponse estimées : ${list.slice(0, 5).map(u => `${titleOf(u.exercise)} ${fmt.pct(u.p)}`).join(' ; ')}. C’est une estimation, pas une note, et elle ne change pas tes leçons.`})));
   }
 

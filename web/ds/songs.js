@@ -1,7 +1,7 @@
 'use strict';
 /* Un morceau dans une liste, comme au programme d'un concert : titre, auteur, début de la mélodie, où tu en es. */
 (function (DS) {
-  const {h, icon} = DS;
+  const {h} = DS;
   const LEVEL = {1: 'pour débuter', 2: 'un peu plus long', 3: 'pour aller plus loin'}, KNOWN = .9;
   // Su : joué en entier avec au moins neuf notes justes sur dix. En travail : déjà essayé.
   const stateOf = s => { const j = s.best?.joue, a = s.best?.apprend, best = [j, a].filter(Boolean).sort((x, y) => y.heard / y.total - x.heard / x.total)[0] || null;
@@ -26,7 +26,7 @@
   DS.TOOLS = [['camera', 'Scanner une partition', 'Une photo, et la page devient un morceau à apprendre.', '/web/atelier.html?mode=scan'], ['pen', 'Transcrire ce que tu joues', 'Enregistre-toi : DÉCLIC écrit les notes.', '/web/atelier.html?mode=audio'],
     ['user', 'Vérifier ta posture', 'Devant la caméra, des conseils pour jouer sans tension.', '/web/atelier.html?mode=posture'], ['hand', 'Regarder tes mains au piano', 'Quel doigt joue quelle note, et lequel changer.', '/web/atelier.html?mode=piano'],
     ['guitar', 'Vérifier un accord de guitare', 'Tes doigts sont-ils sur les bonnes cordes ?', '/web/atelier.html?mode=guitar'], ['rhythm', 'Jouer dans le temps', 'Trop tôt, trop tard ou juste, note par note.', '/web/coordination.html'], ['group', 'Jouer à plusieurs', 'Du duo au quatuor : êtes-vous vraiment ensemble ?', '/web/ensemble.html']];
-  DS.toolList = (n = 9) => h('div', {class: 'tools'}, DS.TOOLS.slice(0, n).map(([ic, t, d, href]) => h('a', {href}, icon(ic), h('span', {}, h('strong', {text: t}), h('small', {text: d})))));
+  DS.toolList = (n = 9, from = 0) => h('div', {class: 'tools'}, DS.TOOLS.slice(from, n).map(([ic, t, d, href]) => h('a', {href}, DS.plates.tool(ic), h('span', {}, h('strong', {text: t}), h('small', {text: d})))));
   // Une partition relue, un MusicXML ou un MIDI devient un morceau du profil.
   DS.addSong = async (learner, file, title, bpm) => {
     const r = await fetch(`/api/morceaux/${encodeURIComponent(learner)}?titre=${encodeURIComponent((title || 'Mon morceau').slice(0, 80))}${bpm ? `&tempo=${bpm}` : ''}`, {method: 'POST', body: file}), d = await r.json().catch(() => ({}));

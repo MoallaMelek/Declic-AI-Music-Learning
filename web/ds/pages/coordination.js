@@ -26,7 +26,7 @@
     history();
     const wanted = new URLSearchParams(location.search).get('analyse'); if (wanted && takes.some(t => t.id === wanted)) setTimeout(() => open(wanted), 0);
     return h('div', {class: 'page'}, h('a', {class: 'back', href: '/web/atelier.html'}, icon('back'), 'L’atelier'),
-      h('header', {class: 'page-head'}, h('h1', {text: 'Jouer dans le temps'}), h('p', {text: 'Pour les instruments à cordes frottées et à vent. DÉCLIC te dit quelles notes arrivent trop tôt ou trop tard.'})),
+      h('header', {class: 'page-head tool-head'}, h('div', {class: 'stack'}, h('h1', {text: 'Jouer dans le temps'}), h('p', {text: 'Pour les instruments à cordes frottées et à vent. DÉCLIC te dit quelles notes arrivent trop tôt ou trop tard.'})), DS.plates.tool('rhythm')),
       st.available ? form(ctx, st, a => { takes = [a, ...takes]; history(); show(a); }) : h('div', {class: 'empty'}, h('h2', {text: 'Pas disponible sur cet ordinateur'}), h('p', {text: 'Il manque une ressource. Les autres activités fonctionnent normalement.'})), result, list);
   }
 

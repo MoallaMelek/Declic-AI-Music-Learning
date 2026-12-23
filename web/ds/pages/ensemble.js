@@ -25,7 +25,7 @@
     history();
     const wanted = new URLSearchParams(location.search).get('analyse'); if (wanted && items.some(a => a.id === wanted)) setTimeout(() => open(wanted), 0);
     return h('div', {class: 'page'}, h('a', {class: 'back', href: '/web/atelier.html'}, icon('back'), 'L’atelier'),
-      h('header', {class: 'page-head'}, h('h1', {text: 'Jouer à plusieurs'}), h('p', {text: 'Deux à quatre musiciens, un enregistrement chacun : tombez-vous bien ensemble ?'})),
+      h('header', {class: 'page-head tool-head'}, h('div', {class: 'stack'}, h('h1', {text: 'Jouer à plusieurs'}), h('p', {text: 'Deux à quatre musiciens, un enregistrement chacun : tombez-vous bien ensemble ?'})), DS.plates.tool('group')),
       st.coordination?.available ? form(ctx, st, a => { items = [a, ...items]; history(); show(a); }) : h('div', {class: 'empty'}, h('h2', {text: 'Pas disponible sur cet ordinateur'}), h('p', {text: 'Il manque une ressource. Les autres activités fonctionnent normalement.'})), result, list);
   }
 
