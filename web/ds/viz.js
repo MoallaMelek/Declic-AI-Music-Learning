@@ -67,14 +67,14 @@
   }
 
   /* Avant et maintenant, au même exercice et à la même étape : les premières réponses contre les dernières, à nombre égal. */
-  const MIN = 8, MAX = 12, CLEAR = .3;
+  const COMPARE_MIN = 8, MAX = 12, CLEAR = .3;
   function sameLevel(attempts) {
     const groups = new Map();
     for (const a of attempts) { if (a.exercise === 'hauteur-seuil') continue; const k = `${a.exercise}|${a.level}`; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(a); }
     const compared = [], short = [];
     for (const list of groups.values()) {
       const {exercise, level} = list[0], n = Math.min(MAX, Math.floor(list.length / 2));
-      if (n < MIN) { short.push({exercise, level, count: list.length}); continue; }
+      if (n < COMPARE_MIN) { short.push({exercise, level, count: list.length}); continue; }
       const pack = part => ({r: part.filter(a => a.correct).length, n, list: part.map(a => a.correct)});
       const first = pack(list.slice(0, n)), last = pack(list.slice(-n)), gap = (last.r - first.r) / n;
       compared.push({exercise, level, first, last, last_at: list[list.length - 1].at, trend: gap >= CLEAR ? 'up' : gap <= -CLEAR ? 'down' : 'flat'});

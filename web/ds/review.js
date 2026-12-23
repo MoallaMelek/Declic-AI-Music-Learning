@@ -72,7 +72,7 @@
     const expected = on.map(o => o - on[0]), sorted = [...taps].sort((x, y) => x - y), length = expected[expected.length - 1], span = sorted[sorted.length - 1] - sorted[0];
     if (sorted.length !== expected.length || d.within == null) return beads([{title: 'Le rythme', times: expected}, {title: 'Toi', times: sorted.map(t => t - sorted[0])}], Math.max(length, span), `${expected.length} sons demandés, ${sorted.length} frappes.`);
     if (!(span > 0)) return null;
-    const mine = sorted.map(t => (t - sorted[0]) / span * length), pad = d.tolerance_beats * 60 / 90, off = new Set(mine.map((t, i) => Math.abs(t - expected[i]) > pad + 1e-3 ? i : -1).filter(i => i >= 0));
+    const mine = sorted.map(t => (t - sorted[0]) / span * length), pad = d.tolerance_beats * BEAT, off = new Set(mine.map((t, i) => Math.abs(t - expected[i]) > pad + 1e-3 ? i : -1).filter(i => i >= 0));
     if (mine.length - off.size !== d.within) return null;
     return beads([{title: 'Le rythme', times: expected}, {title: 'Toi', times: mine, off}], length, `${d.within} frappes bien placées sur ${d.expected}.`);
   }
@@ -96,6 +96,7 @@
     const where = step < -1 ? 'sous les cinq lignes, sur un petit trait' : step === -1 ? 'juste sous la première ligne' : step === 9 ? 'juste au-dessus de la cinquième ligne' : step > 9 ? 'au-dessus des cinq lignes, sur un petit trait' : step % 2 === 0 ? `posée sur la ${NTH[line]} ligne en partant du bas` : `entre la ${NTH[line]} et la ${NTH[line + 1]} ligne en partant du bas`;
     return `Elle est ${where} : c’est ${name}.`;
   }
+  const BEAT = 60 / 90;   // tempo fixe de cet exercice : le serveur exprime sa tolérance en battements
   const BY = {'hauteur-comparaison': pitch, intervalles: interval, accords: chord, melodies, rythmes: rhythms, degres: degree, cadences: cadence};
   DS.review = function review(item, res, response) {
     try {

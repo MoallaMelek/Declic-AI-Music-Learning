@@ -25,11 +25,11 @@
     degres: [`${[0, 1, 2, 3, 4, 5, 6].map(i => `<path class="pl" d="M${36 + i * 37} ${146 - i * 17}h30"/>` + n(51 + i * 37, 134 - i * 17, i, i === 4 ? 'g' : '')).join('')}`, [[0, .5, 60], [.5, .5, 62], [1, .5, 64], [1.5, .5, 65], [2, 1.2, 67], [3.2, .5, 69], [3.7, 1.2, 71]], 116, 'la gamme, marche par marche'],
     cadences: [`${staff(30, 252, 58)}${[[62, 100], [108, 88], [154, 76], [200, 88]].map(([x, y], i) => n(x, y, i, '', 1.1)).join('')}<path class="pl" d="M270 52V112"/><path class="ps" d="M280 52V112"/>${word(275, 150, '?', 'big')}`, [[0, .9, 64], [1, .9, 67], [2, .9, 71], [3, 2, 67], [3, 2, 59, 3], [3, 2, 55, 3]], 100, 'une phrase qui reste en suspens']};
 
-  const svg = body => `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true" focusable="false">${body.replace('@clef@', window.MusicGlyphs ? `<path class="pc" d="${window.MusicGlyphs.clef_G}" transform="translate(52 96) scale(.056 -.056)"/>` : '')}</svg>`;
+  const svg = body => document.importNode(new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" aria-hidden="true" focusable="false">${body.replace('@clef@', window.MusicGlyphs ? `<path class="pc" d="${window.MusicGlyphs.clef_G}" transform="translate(52 96) scale(.056 -.056)"/>` : '')}</svg>`, 'image/svg+xml').documentElement, true);
   let stopLast = null;
   function example(id) {
     const [body, notes, bpm, say] = EXAMPLES[id] || []; if (!body) return null;
-    const box = h('button', {type: 'button', class: 'plate', 'aria-label': `Écouter un exemple : ${say}`}); box.innerHTML = svg(body); const hint = h('span', {class: 'plate-play'}, icon('play'), 'Écouter un exemple'); box.append(hint);
+    const box = h('button', {type: 'button', class: 'plate', 'aria-label': `Écouter un exemple : ${say}`}); box.append(svg(body), h('span', {class: 'plate-play'}, icon('play'), 'Écouter un exemple'));
     const light = i => box.querySelectorAll('[data-i]').forEach(e => e.classList.toggle('is-lit', Number(e.dataset.i) === i));
     const end = () => { light(-1); box.classList.remove('is-playing'); if (stopLast === end) stopLast = null; };
     box.addEventListener('click', () => {
@@ -49,6 +49,6 @@
     guitar: `${[0, 1, 2, 3, 4, 5].map(i => `<path class="ps" style="stroke-width:${3 - i * .4}" d="M40 ${40 + i * 21}H292"/>`).join('')}<path class="pz" d="M40 36V149"/>${[100, 164, 228].map(x => line(x, 40, x, 145, 'pl2')).join('')}${[[70, 61, 1], [134, 103, 2], [134, 124, 3]].map(([x, y, f]) => `<circle class="pdot" cx="${x}" cy="${y}" r="13"/><text class="pfn" x="${x}" y="${y + 5}" text-anchor="middle">${f}</text>`).join('')}`,
     rhythm: `<path class="band" d="M20 72H300V108H20Z"/>${[40, 82, 124, 166, 208, 250, 288].map((x, i) => n(x, [90, 86, 92, 136, 89, 93, 90][i], null, i === 3 ? 'g o' : '')).join('')}${word(166, 168, 'trop tard', 'g')}`,
     group: `${[46, 92, 138].map((y, k) => line(24, y, 296, y) + [48, 104, 160, 216, 272].map((x, i) => n(k === 1 && i === 3 ? x + 17 : x, y, null, k === 1 && i === 3 ? 'g o' : '')).join('')).join('')}${[48, 104, 160, 216, 272].map(x => line(x, 26, x, 158, 'pd')).join('')}`};
-  function tool(id) { const s = h('span', {class: 'plate is-still', 'aria-hidden': 'true'}); s.innerHTML = svg(TOOL[id] || ''); return s; }
+  function tool(id) { return h('span', {class: 'plate is-still', 'aria-hidden': 'true'}, svg(TOOL[id] || '')); }
   DS.plates = {example, tool};
 })(window.DS);

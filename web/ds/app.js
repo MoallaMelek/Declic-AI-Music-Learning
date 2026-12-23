@@ -356,7 +356,7 @@
       }},
         h('h2', {id: 'np-title', text: 'Créer un profil'}),
         h('div', {class: 'field'}, h('label', {for: 'np-name', text: 'Ton prénom ou un pseudonyme'}), input,
-          h('p', {class: 'hint', text: 'Un prénom suffit. Tes progrès restent sur cet ordinateur.'})),
+          h('p', {class: 'hint', text: 'Un prénom suffit. Ce n’est pas un compte : il n’y a pas de mot de passe.'})),
         error,
         h('div', {class: 'actions'}, h('button', {type: 'button', class: 'btn btn-quiet', text: 'Annuler', onclick: () => { dlg.close(); dlg.remove(); }}), h('button', {type: 'submit', class: 'btn btn-primary', text: 'Créer et commencer'}))));
     document.body.append(dlg); dlg.showModal(); input.focus();

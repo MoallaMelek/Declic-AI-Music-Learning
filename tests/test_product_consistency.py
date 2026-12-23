@@ -41,8 +41,13 @@ def test_pages_count_practised_days_with_the_same_function():
     for name, source in pages.items():
         # the server `days` field groups by UTC date: not the learner's calendar day
         assert not re.search(r'bp.daysb', source), name
-    for name in ('today.js', 'progress.js', 'profile.js'):
-        assert 'practiceDays(' in pages[name], name
+    viz = (WEB / 'viz.js').read_text(encoding='utf-8')
+    for name, call in {'today.js': 'viz.week(', 'progress.js': 'viz.landmarks(', 'profile.js': 'viz.landmarks('}.items():
+        assert call in pages[name], name
+    # the week, the calendar and the landmarks all read the learner's own calendar day
+    for name in ('week', 'landmarks', 'calendar', 'practiceDays'):
+        body = re.search(rf'\n  function {name}\((.*?)\n  }}\n', viz, re.S).group(1)
+        assert 'dayKey(' in body, name
 
 
 def test_comparison_needs_two_disjoint_packs_of_eight():
@@ -52,11 +57,12 @@ def test_comparison_needs_two_disjoint_packs_of_eight():
 
 def test_assessment_shows_no_added_teaching_aid():
     source = (WEB / 'pages' / 'session.js').read_text(encoding='utf-8')
-    css = (WEB / 'declic-ds.css').read_text(encoding='utf-8')
+    css = (WEB / 'app.css').read_text(encoding='utf-8')
     assert "ex === 'hauteur-seuil' || Boolean(session && session.kind === 'evaluation')" in source
     assert 'assessment ? null : frame(ex)' in source and source.count('frame(ex)') == 1
-    # every enlarged tap-pad rule excludes the assessment
-    assert css.count('.stage[data-type="tap"]') == css.count('.stage[data-type="tap"]:not([data-assessment])') > 0
+    # one tap pad for everybody: no larger target during practice than during the assessment
+    assert '[data-type' not in css and css.count('.tap-pad{') == 1
+    assert '!assessment && HINT[ex]' in source
 
 
 def test_cadences_can_be_read_back_from_the_notes_played():
