@@ -91,7 +91,7 @@
       if (guard.signal.reason === 'stale') { const s = new ApiError('stale', 0, 'stale'); throw s; }
       throw new ApiError(guard.signal.aborted
         ? 'DÉCLIC met trop de temps à répondre. Vérifie qu’il est toujours ouvert, puis réessaie.'
-        : 'DÉCLIC ne répond pas. Relance « Lancer VERSION FINALE » (dans le dossier de DÉCLIC), puis réessaie : tes résultats déjà enregistrés sont conservés.', 0, 'network');
+        : 'DÉCLIC ne répond pas. Relance DÉCLIC sur l’ordinateur, puis réessaie : tes résultats déjà enregistrés sont conservés.', 0, 'network');
     } finally { clearTimeout(timer); inflight.delete(guard); }
     const data = await response.json().catch(() => null);
     if (!response.ok) {
@@ -147,35 +147,31 @@
   const date = iso => iso ? new Date(iso).toLocaleDateString('fr-FR', {day: 'numeric', month: 'long', year: 'numeric'}) : '—';
   const dateShort = iso => iso ? new Date(iso).toLocaleDateString('fr-FR', {day: 'numeric', month: 'short'}) : '—';
   const dateTime = iso => iso ? new Date(iso).toLocaleString('fr-FR', {weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : '—';
-  const KIND = {evaluation: 'Évaluation initiale', seance: 'Séance', ciblee: 'Séance ciblée'};
+  const KIND = {evaluation: 'Premier bilan', seance: 'Séance du jour', ciblee: 'Exercice choisi'};
   const STATUS = {active: 'en cours', terminee: 'terminée', interrompue: 'interrompue'};
   const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
-  const SKILL = {hauteur: 'Hauteur', intervalles: 'Intervalles', accords: 'Accords', memoire: 'Mémoire mélodique', reproduction: 'Reproduction au clavier',
-    pulsation: 'Pulsation', rythme: 'Rythme', lecture: 'Lecture de notes', tonalite: 'Fonctions tonales'};
+  const SKILL = {hauteur: 'Entendre l’aigu et le grave', intervalles: 'Mesurer l’écart entre deux notes', accords: 'Reconnaître un accord', memoire: 'Retenir une mélodie', reproduction: 'Rejouer ce que tu entends',
+    pulsation: 'Garder le tempo', rythme: 'Reconnaître un rythme', lecture: 'Lire les notes', tonalite: 'Sentir la fin d’une phrase'};
   // Pictogramme par type d'interaction réelle de l'exercice.
   const GLYPH = {'hauteur-comparaison': 'ear', 'hauteur-seuil': 'ear', intervalles: 'ear', accords: 'ear', melodies: 'ear', echo: 'keys', pulsation: 'tap',
     rythmes: 'rhythm', 'rythme-echo': 'tap', lecture: 'staff', degres: 'ear', cadences: 'ear'};
   // Phrases d'accroche pour la bibliothèque (le catalogue serveur donne l'objectif détaillé).
-  const TITLES = {'hauteur-comparaison': 'Plus aigu ou plus grave ?', 'hauteur-seuil': 'Mesure du seuil de hauteur', intervalles: 'Reconnaître un intervalle', accords: 'Couleur des accords',
-    melodies: 'Mélodies pareilles ou différentes ?', echo: 'Écho au clavier', pulsation: 'Garder la pulsation', rythmes: 'Rythmes pareils ou différents ?',
-    'rythme-echo': 'Reproduire un rythme', lecture: 'Lire une note', degres: 'Degré dans la tonalité', cadences: 'Fins de phrase (cadences)'};
+  const TITLES = {'hauteur-comparaison': 'Plus aigu ou plus grave ?', 'hauteur-seuil': 'Teste ton oreille fine', intervalles: 'Quelle distance entre deux notes ?', accords: 'Quelle couleur a cet accord ?',
+    melodies: 'Même mélodie, ou pas ?', echo: 'Rejoue ce que tu entends', pulsation: 'Garde le tempo', rythmes: 'Même rythme, ou pas ?',
+    'rythme-echo': 'Tape le rythme', lecture: 'Quelle est cette note ?', degres: 'Quelle place dans la gamme ?', cadences: 'La phrase est-elle finie ?'};
   const titleOf = id => TITLES[id] || id;
-  const MASTERY_LABEL = {maitrise: 'acquis', a_consolider: 'à consolider', en_cours: 'en cours', non_commence: 'à venir', mesure: 'mesure'};
+  const MASTERY_LABEL = {maitrise: 'réussie', a_consolider: 'à revoir', en_cours: 'en cours', non_commence: 'à venir', mesure: 'test'};
 
-  // Raison d'un bloc de séance, reformulée pour l'apprenant (les règles du serveur ne changent pas).
+  // Pourquoi cet exercice maintenant : la règle du serveur, dite en une phrase simple.
   function reasonFr(block) {
     const r = block.reason || '';
     let m;
-    if ((m = r.match(/^Niveau (\d+) en cours : (\d+)\/(\d+) réussis récemment/))) return `Tu travailles le niveau ${m[1]} : ${m[2]} réussite${+m[2] > 1 ? 's' : ''} sur ${+m[3] > 1 ? `tes ${m[3]} dernières réponses` : 'ta dernière réponse'}.`;
-    if ((m = r.match(/^Prochaine étape du parcours : niveau (\d+)/))) return `C’est ta prochaine étape (niveau ${m[1]}).` + (/Nouvel exercice/.test(r) ? ' Nouvel exercice débloqué.' : '');
-    if ((m = r.match(/^Consolidation .* retour au niveau (\d+)/))) return `Retour au niveau ${m[1]} pour consolider avant de remonter.`;
-    if ((m = r.match(/pas retravaillé depuis (\d+) jour/))) return `Révision espacée : niveau acquis, pas revu depuis ${m[1]} jour${+m[1] > 1 ? 's' : ''}.`;
-    if (/^Mesure choisie/.test(r) || /^Exercice choisi/.test(r)) return 'Exercice choisi par toi dans la bibliothèque.';
-    if (/^Point de départ/.test(r)) return 'Point de départ.';
-    if (block.exercise === 'hauteur-seuil') return 'Mesure de ta sensibilité à la hauteur.';
-    const START = {melodies: 'Mémoire mélodique, niveau de départ.', intervalles: 'Intervalles, niveau de départ.', rythmes: 'Perception du rythme, niveau de départ.',
-      pulsation: 'Régularité du tempo.', lecture: 'Lecture de notes, niveau de départ.', echo: 'Reproduction au clavier.'};
-    return START[block.exercise] || r.replace(/vous/g, 'tu').replace(/votre/g, 'ton');
+    if ((m = r.match(/^Niveau \d+ en cours : (\d+)\/(\d+) réussis récemment/))) return +m[1] === 0 ? 'Pas encore trouvé : on réessaie tranquillement.' : +m[1] === +m[2] ? 'Tu y es presque : tout était juste la dernière fois.' : `Continue : ${m[1]} bonne${+m[1] > 1 ? 's' : ''} réponse${+m[1] > 1 ? 's' : ''} sur ${m[2]} pour l’instant.`;
+    if (/^Prochaine étape du parcours/.test(r)) return /Nouvel exercice/.test(r) ? 'Nouveau ! Tu viens de débloquer cet exercice.' : 'Tu as réussi l’étape d’avant, voici la suivante.';
+    if (/^Consolidation/.test(r)) return 'On revient un peu en arrière pour repartir plus solide.';
+    if ((m = r.match(/pas retravaillé depuis (\d+) jour/))) return `Petite révision : tu ne l’as pas joué depuis ${m[1]} jour${+m[1] > 1 ? 's' : ''}.`;
+    if (/^Mesure choisie|^Exercice choisi/.test(r)) return 'C’est toi qui l’as choisi.';
+    return 'Pour savoir d’où tu pars.';
   }
   // Tutoiement des rares textes produits par le serveur (consignes, retours, erreurs). L'affichage seul change : les clés
   // stockées (par ex. « tempo trop rapide (vous pressez) ») ne sont jamais modifiées.
@@ -183,6 +179,17 @@
     [/vous percevez/g, 'tu perçois'], [/votre réponse/g, 'ta réponse'], [/Votre réponse/g, 'Ta réponse'], [/vos réponses/g, 'tes réponses'], [/vos frappes/g, 'tes frappes'], [/Vos frappes/g, 'Tes frappes'],
     [/votre seuil/g, 'ton seuil'], [/Votre seuil/g, 'Ton seuil'], [/votre niveau/g, 'ton niveau'], [/vous/g, 'tu'], [/Vous/g, 'Tu'], [/votre/g, 'ton'], [/vos/g, 'tes'], [/Votre/g, 'Ton']];
   const tu = str => TU.reduce((a, [re, to]) => a.replace(re, to), str == null ? '' : String(str));
+  // Les erreurs notées par le serveur, dites simplement.
+  const ERRORS = {'nombre de notes': 'Il y a trop ou pas assez de notes', 'bonne forme, mauvaise octave': 'Les bonnes notes, mais trop hautes ou trop basses', 'nombre de frappes': 'Trop ou pas assez de frappes', 'frappes mal placées': 'Des frappes un peu trop tôt ou trop tard',
+    'frappes irrégulières': 'Tes frappes ne sont pas encore régulières', 'arrêt prématuré': 'Tu t’arrêtes avant la fin', 'tempo trop rapide (vous pressez)': 'Tu accélères', 'tempo trop lent (vous ralentissez)': 'Tu ralentis'};
+  function simple(key) {
+    let m;
+    if (ERRORS[key]) return ERRORS[key];
+    if ((m = String(key).match(/^(.+) pris pour (.+)$/))) return `Tu réponds « ${m[2].toLowerCase()} » alors que c’était « ${m[1].toLowerCase()} »`;
+    if ((m = String(key).match(/^(.+) lu comme (.+)$/))) return `Tu lis « ${m[2]} » alors que c’est « ${m[1]} »`;
+    if ((m = String(key).match(/^erreur à la note (\d+)$/))) return `La note ${m[1]} t’échappe`;
+    return tu(key);
+  }
   // Explications produites par le serveur pour les analyses de coordination, reformulées pour l'apprenant
   // (affichage seul : le serveur, ses rapports stockés et le Laboratoire gardent leurs termes techniques).
   const PLAIN = [[/Le réseau n’a jamais entendu cet instrument/g, 'Cet instrument n’est pas pris en charge'],
@@ -264,22 +271,27 @@
   if (root.DSTheme) root.DSTheme.subscribe(syncThemeControls);
 
   // ---------------------------------------------------------------- Coque : barre, navigation, profil
-  const NAV = [['today', 'Aujourd’hui', '/web/aujourdhui.html', 'today'], ['practice', 'Pratiquer', '/web/pratiquer.html', 'practice'], ['skills', 'Compétences', '/web/competences.html', 'skills'],
-    ['progress', 'Progression', '/web/progression.html', 'progress'], ['score', 'Partition', '/web/partition.html', 'staff'], ['history', 'Historique', '/web/historique.html', 'history']];
+  // Quatre portes, une note chacune.
+  const NAV = [['home', 'Accueil', '/web/aujourdhui.html', 'today', 'do'], ['practice', 'S’entraîner', '/web/pratiquer.html', 'practice', 'mi'],
+    ['play', 'Jouer', '/web/jouer.html', 'keys', 'sol'], ['progress', 'Mes progrès', '/web/progression.html', 'progress', 'si']];
+  const link = page => ([key, label, href, ic, note]) => h('a', {href, style: `--tone:var(--n-${note});--tone-ink:var(--t-${note})`, 'aria-current': key === page ? 'page' : null}, icon(ic), h('span', {text: label}));
   let main = null, cfg = null, menuOpen = null;
 
+  // Le signe : trois lames de xylophone, Do Mi Sol.
+  const logo = () => svg('svg', {viewBox: '0 0 36 36', class: 'logo', 'aria-hidden': 'true'}, [[1, 3, 'do'], [13.2, 10, 'mi'], [25.4, 17, 'sol']].map(([x, y, n]) =>
+    svg('rect', {x, y, width: 9.6, height: 33 - y, rx: 2.8, style: `fill:var(--n-${n})`})));
   function buildBar(page, immersive) {
     const nav = h('nav', {class: 'main-nav', 'aria-label': 'Navigation principale'},
-      NAV.map(([key, label, href, ic]) => h('a', {href, 'aria-current': key === page ? 'page' : null}, icon(ic), label)));
+      NAV.map(link(page)));
     const profileBtn = h('button', {type: 'button', class: 'profile-btn', id: 'profile-btn', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-label': 'Profil et paramètres', onclick: toggleMenu},
       h('span', {class: 'avatar', id: 'avatar', text: '?'}), h('span', {class: 'pname', id: 'pname', text: 'Profil'}), icon('down'));
-    const bar = h('header', {class: 'app-bar'}, h('div', {class: 'app-bar-in', style: 'position:relative'},
-      h('a', {class: 'wordmark', href: '/web/aujourdhui.html', 'aria-label': 'DÉCLIC, aujourd’hui'}, DS.wordmark ? DS.wordmark() : 'DÉCLIC'),
+    const bar = h('header', {class: 'app-bar'}, h('div', {class: 'app-bar-in'},
+      h('a', {class: 'wordmark', href: '/web/aujourdhui.html', 'aria-label': 'DÉCLIC, accueil'}, logo(), 'DÉCLIC'),
       immersive ? null : nav,
-      h('div', {class: 'bar-end', style: 'position:relative'}, immersive ? null : h('a', {class: 'lab-link', href: '/web/labo.html'}, icon('lab'), 'Laboratoire'),
+      h('div', {class: 'bar-end'},
         root.DSTheme ? h('button', {type: 'button', class: 'icon-btn', id: 'theme-btn', onclick: () => root.DSTheme.set(root.DSTheme.current() === 'dark' ? 'light' : 'dark')}) : null, profileBtn)));
     const bottom = h('nav', {class: 'bottom-nav', 'aria-label': 'Navigation principale (mobile)'},
-      NAV.map(([key, label, href, ic]) => h('a', {href, 'aria-current': key === page ? 'page' : null}, icon(ic), label)));
+      NAV.map(link(page)));
     return {bar, bottom};
   }
   function updateProfileButton() {
@@ -313,7 +325,6 @@
       h('div', {class: 'menu-sep'}),
       h('button', {type: 'button', class: 'menu-item', onclick: () => { closeMenu(false); newProfileDialog(); }}, icon('plus'), 'Créer un profil'),
       h('a', {class: 'menu-item', href: '/web/profil.html'}, icon('user'), h('span', {}, 'Paramètres et données', h('small', {text: 'Exporter, supprimer ce profil'}))),
-      h('a', {class: 'menu-item', href: '/web/labo.html'}, icon('lab'), h('span', {}, 'Laboratoire scientifique', h('small', {text: 'Modèles, expériences, résultats'}))),
       root.DSTheme ? h('div', {}, h('h3', {text: 'Apparence'}), themeChoice()) : null);
     const back = h('div', {class: 'backdrop', onclick: () => closeMenu()});
     const onKey = e => {
@@ -343,7 +354,7 @@
       }},
         h('h2', {id: 'np-title', text: 'Créer un profil'}),
         h('div', {class: 'field'}, h('label', {for: 'np-name', text: 'Ton prénom ou un pseudonyme'}), input,
-          h('p', {class: 'hint', text: 'Pas de compte ni de mot de passe : le profil reste sur cet ordinateur. Il sépare tes résultats de ceux des autres personnes qui l’utilisent ; ce n’est pas une protection par authentification.'})),
+          h('p', {class: 'hint', text: 'Un prénom suffit. Tes progrès restent sur cet ordinateur.'})),
         error,
         h('div', {class: 'actions'}, h('button', {type: 'button', class: 'btn btn-quiet', text: 'Annuler', onclick: () => { dlg.close(); dlg.remove(); }}), h('button', {type: 'submit', class: 'btn btn-primary', text: 'Créer et commencer'}))));
     document.body.append(dlg); dlg.showModal(); input.focus();
@@ -369,7 +380,7 @@
     const real = list.filter(l => !isTest(l)), tests = list.filter(isTest);
     return h('div', {class: 'page page-narrow'}, h('section', {class: 'stack'},
       h('h1', {text: list.length ? 'Choisis ton profil' : 'Crée ton profil'}),
-      h('p', {text: 'Ton profil garde tes réponses, tes niveaux et tes séances pour suivre ta progression d’un jour à l’autre.'}),
+      h('p', {text: 'Ton profil garde tes progrès d’un jour à l’autre.'}),
       real.length ? h('div', {class: 'panel divide'}, real.map(l => h('div', {class: 'row'}, h('div', {class: 'row-main'}, h('h3', {text: l.name}), h('p', {text: activity(l)})),
         h('button', {type: 'button', class: 'btn btn-primary', text: 'Ouvrir', onclick: () => activate(l.id, false)})))) : null,
       h('div', {}, h('button', {type: 'button', class: 'btn btn-secondary', onclick: newProfileDialog}, icon('plus'), 'Créer un profil')),
@@ -408,8 +419,8 @@
     document.body.prepend(h('a', {class: 'skip', href: '#main', text: 'Aller au contenu'}), bar);
     document.body.append(main);
     if (cfg.footer !== false) document.body.append(h('footer', {class: 'foot'}, h('div', {class: 'foot-in'},
-      h('p', {text: 'DÉCLIC · apprendre la musique, avec ou sans instrument.'}),
-      h('nav', {class: 'cluster', 'aria-label': 'Liens utiles'}, h('a', {href: '/web/guide.html', text: 'Guide'}), h('a', {href: '/web/labo.html', text: 'Laboratoire scientifique'})))));
+      h('p', {text: 'DÉCLIC, apprendre la musique avec ou sans instrument.'}),
+      h('nav', {class: 'cluster', 'aria-label': 'Liens utiles'}, h('a', {href: '/web/guide.html', text: 'Comment ça marche'}), h('a', {href: '/web/profil.html', text: 'Mon profil'})))));
     document.body.append(bottom);
     if (root.DSTheme) syncThemeControls();
     // Autre onglet : le profil actif a changé → on recharge sous la bonne identité (jamais de mélange).
@@ -422,23 +433,7 @@
     run();
   }
 
-  // Modalités réellement transmises à MultimodalGRU pour une estimation (rapport du serveur, jamais déduit ici).
-  function modalityChips(m) {
-    if (!m) return null;
-    const item = (label, ok, title) => h('li', {class: `mm-chip${ok ? ' is-on' : ''}`, title: title || ''}, h('span', {'aria-hidden': 'true', text: ok ? '●' : '○'}), ` ${label}`,
-      h('span', {class: 'sr-only', text: ok ? ' : utilisé' : ' : indisponible'}));
-    const c = m.coordination || {}, s = m.score || {};
-    // Infobulles en langage courant : les raisons techniques du serveur sont reformulées, pas inventées.
-    const coordWhy = r => /aucune analyse/i.test(r || '') ? 'Pas encore d’analyse de ta coordination'
-      : /plage/i.test(r || '') ? 'Ta dernière analyse de coordination sort du cadre habituel : elle n’est pas prise en compte' : 'Indisponible';
-    const days = Math.round(Number(c.age_days) || 0);
-    return h('ul', {class: 'mm-chips', 'aria-label': 'Ce que l’estimation prend en compte'},
-      item('Historique', true, `Tes ${m.history} réponses précédentes`), item('Temps', !!m.time, 'Le temps écoulé entre tes réponses'),
-      item('Stimulus', !!s.available, s.available ? 'Le son de cette question' : 'Indisponible : question pas encore tirée'),
-      item('Coordination', !!c.available, c.available ? `Ta dernière analyse de coordination (${days < 1 ? 'aujourd’hui' : `il y a ${days} j`})` : coordWhy(c.reason)));
-  }
-  DS.modalityChips = modalityChips;
-  Object.assign(DS, {plain, h, svg, svgText, icon, api, call, ApiError, fmt: {num, pct, ago, date, dateShort, dateTime, KIND, STATUS, plural}, SKILL, GLYPH, TITLES, titleOf, MASTERY_LABEL,
-    reasonFr, tu, minutes, store, isTest, boot, reload: () => run(), activate, toast, confirmDialog, problem, skeleton, newProfileDialog,
+  Object.assign(DS, {plain, h, svg, svgText, icon, api, call, ApiError, fmt: {num, pct, ago, date, dateShort, dateTime, KIND, STATUS, plural}, SKILL, GLYPH, logo, TITLES, titleOf, MASTERY_LABEL,
+    reasonFr, tu, simple, minutes, store, isTest, boot, reload: () => run(), activate, toast, confirmDialog, problem, skeleton, newProfileDialog,
     state, noProfileView, resolveProfile, updateProfileButton, themeChoice});
 })(window);

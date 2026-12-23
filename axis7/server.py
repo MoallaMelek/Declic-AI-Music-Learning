@@ -294,6 +294,8 @@ from .morceaux.api import router as _songs_router
 app.include_router(_songs_router)
 app.add_middleware(O08BodyLimit,max_bytes=8_200_000,prefixes=('/api/morceaux',),label='Morceaux')
 app.mount('/web',StaticFiles(directory=ROOT/'web'),name='web')
+from .surface import Surface
+app.add_middleware(Surface)
 # Outermost layer: loopback Host only, and no write from another site's page (axis7/local_guard.py).
 from .local_guard import LocalOnly
 app.add_middleware(LocalOnly)

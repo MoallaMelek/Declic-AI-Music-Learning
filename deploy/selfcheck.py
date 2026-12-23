@@ -56,6 +56,8 @@ def examine(run, root, probe=None):
         steps['acces'] = dict(anonymes_refuses=len(anonymous), code_faux=401, sans_origine=403, connexion=303)
         assert c.get('/api/readiness').raise_for_status().json()['ready']
         home = c.get('/web/aujourdhui.html').raise_for_status()
+        # The research laboratory is a separate program: nothing of it answers here.
+        assert {c.get(p).status_code for p in ('/web/labo.html', '/web/modeles.html', '/api/twin/x', '/api/science/overview')} == {404}
         assert "script-src 'self'" in home.headers['content-security-policy']
         times = []
         for _ in range(8):
@@ -76,6 +78,9 @@ def examine(run, root, probe=None):
                       ateliers=not any(workshop['missing'].values()), partition=not workshop['optical_missing'], gravure=workshop['engraving'])
         assert all(offers.values()), offers
         steps['analyses_disponibles'] = offers
+        song = c.get('/api/morceaux/'+next(l['id'] for l in c.get('/api/learn/learners').json()['learners'] if l['name'] == 'Test de contrôle')).json()['songs']
+        assert len(song) >= 9
+        steps['morceaux'] = len(song)
         learner = next(l['id'] for l in c.get('/api/learn/learners').json()['learners'] if l['name'] == 'Test de contrôle')
         base = '/api/atelier/'+learner
         try:

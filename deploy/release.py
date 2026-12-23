@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT))
 FOLDERS = ('axis7', 'schemas', 'web', 'configs', 'artifacts', 'vendor', 'data', 'deploy', 'scripts')
 SKIP = ('.ipynb', '.csv', '.parquet', '.log', '.zip', '.md', '.wav', '.mp4', '.sqlite', '.db', '.env', '.pem', '.key')
 KEEP = ('data/DATA_LICENSE.md', 'data/music-phase4/README.md', 'data/music-phase4/Rach3/README.md')
-DEPLOY = ('__init__.py', 'gateway.py', 'jury_session.py', 'login.html', 'online.py', 'app_host.py', 'selfcheck.py')
+DEPLOY = ('__init__.py', 'gateway.py', 'jury_session.py', 'login.html', 'online.py', 'app_host.py', 'selfcheck.py', 'local.py')
 SCRIPTS = ('check_release.py', 'install_notation.py')
 RESULTS = ('artifacts/multimodal/', 'artifacts/multimodal-gru/')  # derived tables and conclusions shown by the laboratory
 SEALED = {'artifacts/multimodal/coordination-control-evidence.json': 'cd6232df3db0e607700c86f953194f21f16868122bd623c29f321e1a73aa2947'}

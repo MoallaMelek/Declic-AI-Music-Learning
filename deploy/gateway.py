@@ -170,7 +170,7 @@ def create():
     data.mkdir(parents=True,exist_ok=True)
     os.environ.update(DECLIC_LEARNING_DB=str(data/'learning.sqlite'),DECLIC_EVENTS_DB=str(data/'events.sqlite'),
                       DECLIC_OMR_ROOT=str(Path(__file__).resolve().parents[1]/'runtime/producers/omr-original'),
-                      DO_NOT_TRACK='1',HF_HUB_OFFLINE='1',OMP_NUM_THREADS='2',MKL_NUM_THREADS='2',OPENBLAS_NUM_THREADS='1')
+                      DECLIC_SURFACE='app',DO_NOT_TRACK='1',HF_HUB_OFFLINE='1',OMP_NUM_THREADS='2',MKL_NUM_THREADS='2',OPENBLAS_NUM_THREADS='1')
     import atexit,shutil
     if not keep:
         atexit.register(shutil.rmtree,data,ignore_errors=True)

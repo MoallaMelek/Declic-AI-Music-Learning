@@ -1,14 +1,15 @@
 @echo off
 chcp 65001 >nul
-title DECLIC - jury local
+title DECLIC
 setlocal
 cd /d "%~dp0..\.."
 set "PY=work\env\Scripts\python.exe"
-if not exist "%PY%" goto old
-if not exist "release\release.json" goto old
-"%PY%" -I -B -X utf8 "release\deploy\online.py" --local --folder en-local --runtime-source stage\runtime
-if "%errorlevel%"=="0" exit /b 0
-echo La version amelioree ne demarre pas. Retour a la version stable.
-:old
-"work\env\Scripts\python.exe" -I -B "stage\deploy\present.py"
+if not exist "%PY%" goto missing
+if not exist "release\deploy\local.py" goto missing
+"%PY%" -I -B -X utf8 "release\deploy\local.py" --online en-ligne --runtime-source stage\runtime
 if errorlevel 1 pause
+exit /b 0
+:missing
+echo Version preparee introuvable. Voir jury\deploy\RUNBOOK.md.
+pause
+exit /b 1

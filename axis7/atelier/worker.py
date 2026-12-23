@@ -98,7 +98,7 @@ def transcribe(video):
     from axis7.atelier import oaf
     wav,offset = audio(video)
     if wav.numel()<1600 or not torch.isfinite(wav).all() or wav.abs().max()<1e-4:
-        raise Refusal('Son absent, trop court ou silencieux. Choisis une prise de piano seul.')
+        raise Refusal('Je n’entends pas assez de son. Rapproche-toi du micro et recommence.')
     weights = torch.load(ASSETS/'audio/oaf_key_release_best.pt',map_location='cpu',weights_only=True)
     if weights['step'] != 59000:
         raise Refusal('Version du modèle audio non reconnue.')
@@ -112,8 +112,13 @@ def transcribe(video):
     notes = [dict(start=round(a,4),end=round(min(b,duration),5),pitch=int(p),velocity=int(v),
                   onset=round(float(probs['onset'][round(a*oaf.FRAME_RATE),int(p)-21]),4))
              for a,b,p,v in events if a<duration]
+    # A phone or a noisy room lights single 32 ms frames all over the keyboard. No finger is that quick: those are not notes.
+    heard = [n for n in notes if n['end']-n['start']>=.048]
+    if len(notes)>=20 and len(heard)<.12*len(notes):
+        raise Refusal('Il y a trop de bruit autour de ta musique. Rapproche le micro de l’instrument et recommence.')
+    notes = heard
     if not notes:
-        raise Refusal('Aucune note détectée. Essaie un passage plus clair.')
+        raise Refusal('Je n’ai reconnu aucune note. Joue un peu plus fort, sans bruit autour.')
     return notes,offset,round(duration,3)
 
 

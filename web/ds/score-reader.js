@@ -5,10 +5,10 @@ window.ScoreReader = (function () {
   const {h, svg} = window.DS;
   const LETTERS = 'CDEFGAB', SEMI = {C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11}, FR = {C: 'do', D: 'ré', E: 'mi', F: 'fa', G: 'sol', A: 'la', B: 'si'};
   const ALTER = {'##': 2, '#': 1, '': 0, b: -1, bb: -2}, ACC = {2: 'acc_dsharp', 1: 'acc_sharp', 0: 'acc_natural', '-1': 'acc_flat', '-2': 'acc_dflat'};
-  const STATUS = {complete: ['Mesure juste', 'La durée des notes lues remplit exactement la mesure.'],
-    deduced: ['Rythme déduit', 'Une durée incertaine a été choisie pour que la mesure tombe juste. Vérifie-la.'],
-    partial: ['Mesure courte', 'Normal pour une levée, une reprise ou une fin.'],
-    to_review: ['À vérifier', 'Le total ne tombe pas juste : une note ou une durée manque.'],
+  const STATUS = {complete: ['Bien lue', 'Tout tombe juste.'],
+    deduced: ['À regarder', 'Une durée était floue, je l’ai devinée.'],
+    partial: ['Courte', 'C’est normal au début ou à la fin.'],
+    to_review: ['À corriger', 'Il manque une note, ou une durée est fausse.'],
     edited: ['Corrigée', 'Modifiée à la main.']};
   const word = /^(R|(?:[A-G](?:##|#|bb|b)?[0-8])(?:\+[A-G](?:##|#|bb|b)?[0-8]){0,7})\/(1|2|4|8|16|32)(\.?)$/;
 
@@ -223,7 +223,7 @@ window.ScoreReader = (function () {
     function totals() {
       const states = Array.from({length: count}, (_, i) => parts.map(p => judge(p.bars[i]).state));
       const left = states.filter(s => s.includes('to_review')).length, guess = states.filter(s => s.includes('deduced')).length;
-      summary.textContent = count + ' mesures lues. ' + (left ? left + ' à vérifier en priorité' + (guess ? ', ' + guess + ' au rythme déduit.' : '.') : guess ? guess + ' au rythme déduit, à relire.' : 'Toutes tombent juste. Compare quand même les hauteurs avec la page.');
+      summary.textContent = left ? `${count - left} mesures bien lues sur ${count}. Les autres sont en rouge : aide-moi à les corriger.` : `Les ${count} mesures sont lues. Écoute : est-ce bien ta musique ?`;
     }
     function go(i, k = part) { at = i; part = k; note = 0; draw(); strip.children[i]?.scrollIntoView({block: 'nearest', inline: 'center'}); }
     function changed() { confirm.checked = false; feedback.textContent = ''; draw(); }
@@ -246,8 +246,8 @@ window.ScoreReader = (function () {
           act(svg('svg', {viewBox: '0 0 20 26', width: 18, height: 23, 'aria-hidden': 'true'}, svg('circle', {cx: 10, cy: 13, r: 3, fill: 'currentColor'})), 'Pointer ou retirer le point', () => { now.dot = !now.dot; }, !now), act(valueIcon('rest_quarter', 18, 7, 7, 13), 'Changer en silence', () => { now.notes = []; }, !now?.notes.length),
           act(arrow('M10 4v12M4 10h12'), 'Ajouter une note après', () => { events.splice(note + 1, 0, {den: 4, dot: false, dur: 1, voice: now?.voice || 1, notes: now?.notes.length ? now.notes.map(n => ({...n})) : [{step: 'CDEFGAB'[(bottom(p.clef) + 4) % 7], octave: Math.floor((bottom(p.clef) + 4) / 7), alter: 0}]}); note = Math.min(note + 1, events.length - 1); }), act(arrow('M5 5l10 10M15 5 5 15'), 'Supprimer', () => { events.splice(note, 1); note = Math.max(0, note - 1); }, !now));
         const [label, help] = STATUS[seen.state];
-        return h('section', {class: 'sr-staff is-' + seen.state}, h('p', {class: 'sr-state'}, h('strong', {text: (parts.length > 1 ? 'Portée ' + (k + 1) + ' · ' : '') + label}), ' ' + (seen.message || help) + (seen.voices > 1 ? ' Deux voix : hampes en haut, hampes en bas.' : '')), view, tools,
-          h('details', {}, h('summary', {text: 'Écrire la mesure au clavier'}), input, h('p', {class: 'at-caption', text: 'C4 est le do central. C4/4 noire, F#4/8 croche, Bb4/2 blanche, R/4 soupir, C4+E4/2. accord pointé. Deux voix : G4/2 // E4/4 D4/4.'})),
+        return h('section', {class: 'sr-staff is-' + seen.state}, h('p', {class: 'sr-state'}, h('strong', {text: (parts.length > 1 ? 'Ligne ' + (k + 1) + ' : ' : '') + label}), ' ' + (seen.message || help)), view, tools,
+          h('details', {}, h('summary', {text: 'Écrire la mesure en lettres'}), input, h('p', {class: 'at-caption', text: 'C4 est le do central. C4/4 noire, F#4/8 croche, Bb4/2 blanche, R/4 soupir, C4+E4/2. accord pointé. Deux voix : G4/2 // E4/4 D4/4.'})),
           bar.text !== bar.was ? h('button', {type: 'button', class: 'link-button', text: 'Revenir à la lecture automatique', onclick: () => { bar.text = bar.was; changed(); }}) : null);
       }));
       editor.prepend(h('div', {class: 'sr-nav'}, h('button', {type: 'button', class: 'btn', text: 'Précédente', disabled: at === 0 || null, onclick: () => go(at - 1)}), h('h3', {text: 'Mesure ' + (at + 1) + ' sur ' + count}),
@@ -266,13 +266,13 @@ window.ScoreReader = (function () {
     beats.onchange = unit.onchange = () => { meter[0] = Math.min(16, Math.max(1, Math.round(Number(beats.value) || 4))); meter[1] = Number(unit.value); beats.value = meter[0]; changed(); };
 
     async function make() {
-      if (!confirm.checked) { feedback.textContent = 'Compare la lecture avec ta page, puis coche la case de relecture.'; confirm.focus(); return null; }
+      if (!confirm.checked) { feedback.textContent = 'Écoute ou compare avec ta page, puis coche la case.'; confirm.focus(); return null; }
       const wrong = first(b => { const r = parse(b.text); return r.error || r.uneven || r.total > full() + 1e-6; });
-      if (wrong >= 0) { go(wrong); feedback.textContent = 'La mesure ' + (wrong + 1) + ' doit être corrigée avant l’export.'; return null; }
+      if (wrong >= 0) { go(wrong); feedback.textContent = 'Corrige d’abord la mesure ' + (wrong + 1) + '.'; return null; }
       feedback.textContent = 'Préparation…';
       try {
         const made = await send({title: name.value.trim() || 'Ma partition', beats: meter[0], unit: meter[1], bpm: Math.min(320, Math.max(20, Number(speed.value) || 90)), confirmed: true, parts: parts.map(p => ({clef: p.clef, fifths: p.fifths, measures: p.bars.map(b => b.text)}))});
-        feedback.textContent = made.notes + ' notes, ' + made.bars + ' mesures. Fichier contrôlé par une relecture complète.';
+        feedback.textContent = '';
         return made;
       } catch (e) { feedback.textContent = e.message; return null; }
     }
@@ -283,14 +283,15 @@ window.ScoreReader = (function () {
       h('header', {class: 'sr-top'}, h('h2', {text: 'Ta partition'}), summary),
       reading.small ? h('p', {class: 'at-message', role: 'alert', text: 'L’image est petite : ' + reading.spacing + ' pixels entre deux lignes, il en faut au moins 8. Reprends la photo de plus près pour une lecture fiable.'}) : null,
       image,
-      h('div', {class: 'sr-play'}, playAll, h('label', {class: 'at-field'}, 'Tempo', speed), h('label', {class: 'at-field'}, missing ? 'Mesure à préciser' : 'Mesure', h('span', {class: 'sr-meter'}, beats, '/', unit))),
+      h('div', {class: 'sr-play'}, playAll, h('label', {class: 'at-field'}, 'Vitesse', speed), h('label', {class: 'at-field'}, missing ? 'Temps par mesure (à vérifier)' : 'Temps par mesure', h('span', {class: 'sr-meter'}, beats, '/', unit))),
       strip, editor,
-      h('section', {class: 'sr-export stack'}, h('h3', {text: 'Garder et jouer'}), h('label', {class: 'at-field'}, 'Titre', name),
-        h('label', {class: 'sr-check'}, confirm, ' J’ai comparé les notes et le rythme avec ma page.'),
-        h('div', {class: 'cluster'}, out('M’entraîner sur cette partition', m => { sound.stop(); usePractice(new File([m.xml], file() + '.musicxml', {type: 'application/xml'}), Number(speed.value) || 90); }, 'btn btn-primary'),
-          out('MusicXML', m => save(new Blob([m.xml], {type: 'application/xml'}), '.musicxml')), out('MIDI', m => save(new Blob([Uint8Array.from(atob(m.midi), c => c.charCodeAt(0))], {type: 'audio/midi'}), '.mid'))), feedback),
-      h('details', {}, h('summary', {text: 'Comment cette page a été lue'}), h('p', {class: 'at-caption', text: 'Chaque portée est redressée, puis les symboles sont comparés à des formes de gravure connues. « Mesure juste » veut dire que les durées remplissent exactement la mesure, pas que chaque hauteur est certaine. Deux voix sur une portée sont séparées par le sens des hampes. Les triolets, les notes d’ornement et les liaisons ne sont pas encore lus. Aucune image n’est conservée et rien ne modifie ta progression. Formes de gravure : Leipzig, Bravura, Gootville et Leland, licence libre OFL.'}),
-        h('div', {class: 'cluster'}, h('button', {type: 'button', class: 'btn', text: 'Voir l’analyse du réseau U-Net', onclick: detail}), h('button', {type: 'button', class: 'btn', text: 'Lire une autre page', onclick: again}))));
+      h('section', {class: 'sr-export stack'}, h('h3', {text: 'C’est bien ta musique ?'}), h('label', {class: 'at-field'}, 'Titre', name),
+        h('label', {class: 'sr-check'}, confirm, ' Oui, j’ai comparé avec ma page.'),
+        h('div', {class: 'cluster'}, out('Apprendre ce morceau', m => { sound.stop(); feedback.textContent = 'Un instant…'; Promise.resolve(usePractice(new File([m.xml], (name.value.trim() || 'Ma partition') + '.musicxml', {type: 'application/xml'}), Number(speed.value) || 90)).catch(e => { feedback.textContent = e.message; }); }, 'btn btn-primary btn-big')),
+        feedback, h('details', {}, h('summary', {text: 'Télécharger pour un logiciel de musique'}), h('div', {class: 'cluster'},
+          out('Partition MusicXML', m => save(new Blob([m.xml], {type: 'application/xml'}), '.musicxml')), out('Fichier MIDI', m => save(new Blob([Uint8Array.from(atob(m.midi), c => c.charCodeAt(0))], {type: 'audio/midi'}), '.mid'))))),
+      h('details', {}, h('summary', {text: 'Pour les curieux : comment DÉCLIC lit une page'}), h('p', {class: 'at-caption', text: 'Il redresse chaque ligne, compare chaque signe à des formes connues, puis vérifie que les durées remplissent la mesure. Il ne lit pas encore les triolets ni les petites notes. Ton image n’est pas gardée. Dessins des signes : Leipzig, Bravura, Gootville et Leland, licence libre OFL.'}),
+        h('button', {type: 'button', class: 'btn', text: 'Voir ce que repère le réseau de neurones', onclick: detail})), h('button', {type: 'button', class: 'btn', style: 'justify-self:start', text: 'Scanner une autre page', onclick: again}));
     draw();
     return {view, dispose: () => sound.close()};
   }

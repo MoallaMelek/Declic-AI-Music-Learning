@@ -4,10 +4,9 @@
    learn/audio.js, learn/widgets.js (seules ses formulations tutoient désormais) et du serveur : rien n'est modifié
    ici, seulement la présentation. Validité des mesures : aucun visuel ne dépend du stimulus d'une question, rien ne
    s'anime pendant l'audio, et la barre d'avancement ne dit jamais si une réponse précédente était juste.
-   Les prévisions O08 restent enregistrées par le serveur avant chaque réponse ; ici elles ne sont plus
-   annoncées dans le retour pédagogique : un détail facultatif, fermé par défaut, les rappelle. */
+   Les prévisions du serveur restent enregistrées avant chaque réponse ; elles ne sont jamais montrées ici. */
 (function (DS) {
-  const {h, api, fmt, icon, titleOf, reasonFr, SKILL} = DS;
+  const {h, api, fmt, icon, titleOf, reasonFr} = DS;
   const L = window.Learn;                       // learn/audio.js + learn/widgets.js
   const params = new URLSearchParams(location.search);
   const HOME = '/web/aujourdhui.html';
@@ -15,9 +14,9 @@
 
   DS.boot({page: 'session', title: 'Séance', needsProfile: true, footer: false, load, onForeignProfile: () => {
     cleanupAll();
-    show(h('div', {class: 'stage'}, h('div', {class: 'problem', role: 'alert'}, h('h2', {text: 'Le profil actif a changé dans un autre onglet'}),
-      h('p', {text: 'Pour ne jamais mélanger les résultats de deux personnes, cette séance est arrêtée ici. Elle reste enregistrée et se reprend depuis Aujourd’hui.'}),
-      h('a', {class: 'btn btn-primary', href: HOME, text: 'Retour à Aujourd’hui'}))), false);
+    show(h('div', {class: 'stage'}, h('div', {class: 'problem', role: 'alert'}, h('h2', {text: 'Quelqu’un d’autre joue maintenant'}),
+      h('p', {text: 'Le profil a changé dans un autre onglet. Cette séance est gardée : tu la reprendras depuis l’accueil.'}),
+      h('a', {class: 'btn btn-primary', href: HOME, text: 'Retour à l’accueil'}))), false);
   }});
 
   // ------------------------------------------------------------------ utilitaires d'écran
@@ -62,48 +61,28 @@
         h('a', {class: 'btn btn-primary', href: '/web/pratiquer.html', text: 'Voir tous les exercices'})));
     }
     if (exercise && level) {
-      title = `${titleOf(exercise)}, niveau ${level}`;
-      lead = 'Un exercice choisi pour toi. Il compte dans ta progression comme les autres séances.';
-      label = 'Commencer cet exercice'; body = {kind: 'ciblee', exercise, level};
+      title = titleOf(exercise); lead = 'Dix petites questions, deux ou trois minutes.'; label = 'Jouer'; body = {kind: 'ciblee', exercise, level};
     } else if (active && !forceNew) {
-      title = 'Ta séance t’attend';
-      lead = `${active.progress.answered} question${active.progress.answered > 1 ? 's' : ''} sur ${active.progress.total} déjà faite${active.progress.answered > 1 ? 's' : ''}. Tu reprends à la question où tu t’étais arrêté ; tes réponses sont conservées.`;
-      label = `Reprendre la séance (${active.progress.answered} / ${active.progress.total})`; body = {kind: 'auto'};
+      title = 'On reprend où tu en étais'; lead = `${active.progress.answered} question${active.progress.answered > 1 ? 's' : ''} sur ${active.progress.total}, tes réponses sont gardées.`; label = 'Reprendre'; body = {kind: 'auto'};
     } else if (first) {
-      title = 'Ton premier bilan';
-      lead = 'Environ 10 minutes, 30 questions courtes pour situer ton oreille, ton rythme et ta lecture. Il n’y a rien à réussir : il sert à choisir tes premiers exercices.';
-      label = 'Commencer le bilan'; body = {kind: forceNew && active ? 'evaluation' : 'auto'};
+      title = 'Ton premier bilan'; lead = 'Trente petites questions, environ dix minutes, pour trouver par où commencer. Il n’y a rien à réussir.'; label = 'Commencer'; body = {kind: forceNew && active ? 'evaluation' : 'auto'};
     } else {
-      title = 'Prêt pour une séance ?';
-      lead = 'Environ 10 minutes, composées d’après tes derniers résultats : ce qui te résiste, ce qui est nouveau, et une révision.';
-      label = 'Commencer la séance'; body = {kind: forceNew ? 'seance' : 'auto'};
+      title = 'Prêt pour ta séance ?'; lead = 'Environ dix minutes, choisies pour toi.'; label = 'Commencer'; body = {kind: forceNew ? 'seance' : 'auto'};
     }
     const interrupts = active && body.kind !== 'auto';
     const go = async () => {
       if (interrupts) {
         const ok = await DS.confirmDialog({title: 'Interrompre ta séance en cours ?',
-          body: [`Ta séance (${active.progress.answered} sur ${active.progress.total}) ne pourra plus être reprise. Les réponses déjà données restent enregistrées et comptent dans ta progression ; les questions non faites ne comptent pas comme des erreurs.`],
-          confirm: 'Interrompre et commencer', cancel: 'Garder ma séance', danger: true});
+          body: ['Tes réponses déjà données sont gardées. Les questions pas encore faites ne comptent pas.'],
+          confirm: 'Commencer l’autre', cancel: 'Garder ma séance'});
         if (!ok) return;
       }
       begin(body);
     };
-    // Visuel : l'emblème de l'exercice choisi, ou les quatre familles quand la séance les mélange.
-    const art = exercise && level ? h('div', {class: 'fam-field', 'data-family': DS.family(exercise)}, DS.motif(exercise))
-      : h('div', {class: 'welcome-pads is-art', 'aria-hidden': 'true'}, ['hauteur', 'rythme', 'lecture', 'tonalite'].map(k => h('div', {class: 'fam-field', 'data-family': DS.family(k)}, DS.motif(k))));
-    return h('div', {class: 'page page-start'},
-      h('div', {class: 'start'}, h('div', {class: 'start-body'},
-        h('h1', {text: title}), h('p', {class: 'lead', text: lead}),
-        interrupts ? h('p', {class: 'notice', role: 'status'}, h('strong', {text: 'À savoir : '}), `tu as une séance en cours (${active.progress.answered} / ${active.progress.total}). La commencer remplace l’ancienne.`) : null,
-        h('div', {class: 'cluster'}, h('button', {type: 'button', class: 'btn btn-primary btn-big', 'data-autofocus': true, onclick: go}, icon('play'), label),
-          interrupts ? h('button', {type: 'button', class: 'btn btn-secondary', onclick: () => begin({kind: 'auto'})}, 'Reprendre ma séance plutôt') : null,
-          h('a', {class: 'btn btn-quiet', href: HOME, text: 'Plus tard'}))), art),
-      h('ul', {class: 'tips fine'},
-        h('li', {}, h('strong', {text: 'Du son : '}), 'haut-parleurs ou casque, volume moyen. Tu peux réécouter quand l’exercice le permet.'),
-        h('li', {}, h('strong', {text: 'Aucun instrument : '}), 'tu réponds en touchant l’écran, avec la souris ou au clavier.'),
-        h('li', {}, h('strong', {text: 'Pas de micro : '}), 'seules tes réponses sont enregistrées.'),
-        h('li', {}, h('strong', {text: 'Quitter à tout moment : '}), 'le bouton « Quitter » met la séance en pause, tu la reprends depuis Aujourd’hui.')),
-      L.audio.available() ? null : h('div', {class: 'problem'}, h('h2', {text: 'Son indisponible'}), h('p', {text: 'Ce navigateur ne peut pas produire de son. Utilise Edge, Chrome ou Firefox récents.'})));
+    return h('div', {class: 'page-narrow'}, h('div', {class: 'start on-stage stagebox'}, h('h1', {text: title}), h('p', {class: 'lead', text: lead}),
+        h('div', {class: 'cluster'}, h('button', {type: 'button', class: 'btn btn-primary btn-big', 'data-autofocus': true, onclick: go}, icon('play'), label), h('a', {class: 'btn btn-quiet', href: HOME, text: 'Plus tard'}))),
+      h('ul', {class: 'start-list section'}, [['ear', 'Mets un casque ou monte un peu le son.'], ['keys', 'Tu réponds en touchant l’écran, sans instrument.'], ['check', 'Tu peux quitter quand tu veux : tout est gardé.']].map(([ic, t]) => h('li', {}, icon(ic), h('span', {text: t})))),
+      L.audio.available() ? null : h('div', {class: 'problem'}, h('h2', {text: 'Pas de son ici'}), h('p', {text: 'Ce navigateur ne peut pas jouer de son. Ouvre DÉCLIC avec Edge, Chrome ou Firefox.'})));
   }
 
   async function begin(body) {
@@ -129,59 +108,26 @@
   function bar(progress, corrected, item) {
     const answered = progress.answered;
     const states = Array.from({length: progress.total}, (_, i) => i < answered ? 'done' : (!corrected && i === answered) ? 'now' : '');
-    const tag = item && item.exercise === 'hauteur-seuil' ? 'Mesure' : session && session.kind === 'evaluation' ? 'Premier bilan' : null;
     return h('div', {class: 'session-bar', 'data-family': item ? DS.family(item.exercise) : null}, h('div', {class: 'session-bar-in'},
       h('button', {type: 'button', class: 'btn btn-quiet', onclick: leave, 'aria-label': 'Quitter : la séance est mise en pause'}, icon('close'), h('span', {text: 'Quitter'})),
       h('div', {class: 'session-progress'},
         DS.beats(states, {label: 'Avancement de la séance', attrs: {role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': progress.total, 'aria-valuenow': answered}}),
-        item ? h('p', {class: 'session-meta'}, h('i', {'aria-hidden': 'true'}), h('span', {class: 'meta-text', text: `${SKILL[item.skill] || item.skill} · ${item.title} · niveau ${item.level}`}),
-          tag ? h('span', {class: 'tag tag-measure', text: tag}) : null) : null),
+        item ? h('p', {class: 'session-meta', text: `${titleOf(item.exercise)}${session && session.kind === 'evaluation' ? '' : `, étape ${item.level}`}`}) : null),
       h('span', {class: 'session-count', text: `${Math.min(corrected ? answered : answered + 1, progress.total)} / ${progress.total}`})));
   }
   function leave() { location.assign(HOME); }
   async function finishNow() {
-    const ok = await DS.confirmDialog({title: 'Terminer la séance maintenant ?', body: ['Les questions auxquelles tu n’as pas répondu ne comptent pas comme des erreurs. Tu verras le bilan de ce que tu as fait.'], confirm: 'Terminer et voir le bilan', cancel: 'Continuer'});
+    const ok = await DS.confirmDialog({title: 'Terminer la séance maintenant ?', body: ['Les questions pas encore faites ne comptent pas comme des erreurs.'], confirm: 'Terminer et voir le bilan', cancel: 'Continuer'});
     if (!ok) return;
     try { await api.finish(session.id); summaryScreen(session.id); } catch (e) { fail(e, finishNow); }
   }
-  const helpBlock = (item, s) => h('details', {class: 'more stage-help'}, h('summary', {text: 'Aide'}), h('div', {class: 'more-body'},
-    h('p', {}, h('strong', {text: 'Pourquoi cet exercice ? '}), DS.tu(reasonFromServed(item, s))),
-    h('div', {class: 'cluster'}, h('button', {type: 'button', class: 'btn btn-quiet', onclick: finishNow, text: 'Terminer la séance maintenant'}))));
-  const reasonFromServed = (item, s) => reasonFr({exercise: item.exercise, level: item.level, reason: s.block_reason || ''});
-
-  // ------------------------------------------------------------------ estimation avant la réponse (EnhancedGRU)
-  /* La chance affichée est celle que le réseau a calculée et enregistrée côté serveur à la création de la question,
-     à partir des seules réponses antérieures ; elle est relue telle quelle (même chiffre après un rechargement).
-     Jamais pendant le premier bilan ni pendant une mesure : aucun ajout qui puisse influencer ces mesures.
-     Le serveur enregistre si elle était visible au moment de répondre (observations exposées / non exposées). */
-  const EST_KEY = 'declic.estimates';
-  const estimatesOn = () => { try { return localStorage.getItem(EST_KEY) !== 'off'; } catch (e) { return true; } };
-  const setEstimates = on => { try { localStorage.setItem(EST_KEY, on ? 'on' : 'off'); } catch (e) { /* préférence non conservée */ } };
-  function estimateBox(primary) {
-    const b = primary && primary.before;
-    if (!b) return {node: null, shown: () => false};
-    let on = estimatesOn();
-    // Libellés pour l'apprenant : le chiffre et l'état viennent du serveur tels quels ; seuls les noms de modèles et
-    // les explications techniques sont reformulés ici (le détail scientifique reste au Laboratoire).
-    const title = b.title ? 'Probabilité de réussite' : null;
-    const fallback = /repli/i.test(b.title || '');
-    const detail = fallback ? 'Estimation simplifiée : l’estimation habituelle n’est pas disponible pour cette question.'
-      : /Aucun modèle/i.test(b.detail || '') ? 'Encore quelques réponses avant une première estimation.' : b.detail;
-    const box = h('div', {class: 'estimate', 'data-state': b.state, 'aria-live': 'polite'});
-    const draw = () => {
-      const toggle = h('button', {type: 'button', class: 'estimate-toggle', text: on ? 'Masquer' : 'Afficher l’estimation',
-        onclick: () => { on = !on; setEstimates(on); draw(); }});
-      box.replaceChildren(...(on ? [
-        title ? h('span', {class: 'estimate-title', text: title}) : null,
-        h('span', {class: 'estimate-main'}, b.state === 'ok' ? h('strong', {text: b.text}) : h('span', {text: b.text}),
-          detail ? h('span', {class: 'estimate-detail', text: ` ${detail}`}) : null),
-        primary.source === 'multimodal' ? DS.modalityChips(primary.modalities) : null,
-        toggle]
-        : [h('span', {class: 'estimate-main fine', text: 'Estimation masquée.'}), toggle]));
-    };
-    draw();
-    return {node: box, shown: () => on && b.state === 'ok'};
-  }
+  const helpBlock = (item, s) => h('details', {class: 'more stage-help'}, h('summary', {text: 'Pourquoi cet exercice ?'}), h('div', {class: 'more-body'},
+    h('p', {text: reasonFr({exercise: item.exercise, level: item.level, reason: s.block_reason || ''})}), h('div', {class: 'cluster'}, h('button', {type: 'button', class: 'btn', onclick: finishNow, text: 'Terminer la séance maintenant'}))));
+  // Un mot simple sous chaque nom savant : le même à chaque question, il ne donne donc jamais la réponse.
+  const HINT = {intervalles: {1: 'tout petit pas', 2: 'de Do à Ré', 3: 'de Do à Mi♭', 4: 'de Do à Mi', 5: 'de Do à Fa', 6: 'de Do à Fa♯', 7: 'de Do à Sol', 8: 'de Do à La♭', 9: 'de Do à La', 10: 'de Do à Si♭', 11: 'de Do à Si', 12: 'de Do au Do suivant'},
+    accords: {maj: 'joyeux', min: 'plutôt triste', dim: 'inquiet', aug: 'étrange, en suspens', maj7: 'doux, rêveur', dom7: 'il veut avancer', min7: 'doux et mélancolique', hdim7: 'sombre', dim7: 'très tendu'},
+    degres: {1: 'le point de repos', 2: 'juste au-dessus du repos', 3: 'claire et stable', 4: 'elle veut redescendre', 5: 'solide, pleine d’élan', 6: 'douce, un peu triste', 7: 'elle veut monter au repos'},
+    cadences: {parfaite: 'la phrase est finie', plagale: 'une fin très douce', demi: 'comme une question', rompue: 'une surprise'}};
 
   // ------------------------------------------------------------------ une question
   /* Le déroulé de chaque tâche d'écoute : ce que l'on va entendre, dans l'ordre. Il est fixe pour un exercice donné
@@ -198,9 +144,8 @@
     const prompt = h('h1', {class: 'prompt', id: 'q', text: DS.tu(s.prompt)});
     // Évaluation initiale et mesure de seuil : aucun ajout pédagogique (ni schéma de la tâche, ni zone de frappe agrandie).
     const assessment = ex === 'hauteur-seuil' || Boolean(session && session.kind === 'evaluation');
-    const est = assessment ? {node: null, shown: () => false} : estimateBox(item.primary);
     const stage = h('article', {class: `stage${item.response_type === 'keyboard' ? ' is-wide' : ''}`, 'aria-labelledby': 'q', 'data-family': DS.family(ex), 'data-type': item.response_type},
-      est.node, prompt, body, message, helpBlock(item, s));
+      prompt, body, message, helpBlock(item, s));
     if (assessment) stage.setAttribute('data-assessment', '');
     show([bar(progress, false, item), stage], true);
 
@@ -242,7 +187,7 @@
       if (busy) return; busy = true; message.textContent = '';
       const response_ms = Math.round(performance.now() - (stimulusEnd || started));
       try {
-        const r = await api.answer(item.id, {response, response_ms, replays, estimate_shown: est.shown()});
+        const r = await api.answer(item.id, {response, response_ms, replays, estimate_shown: false});
         feedbackScreen(item, r, response);
       } catch (e) {
         busy = false;
@@ -257,7 +202,7 @@
       // Scène d'écoute : le déroulé de la tâche et le bouton d'écoute, identiques d'un essai à l'autre (aucun indice).
       body.append(...(s.audio.length ? [h('div', {class: 'scene'}, assessment ? null : frame(ex), player())] : []), h('div', {class: `options${s.options.length > 4 ? ' is-many' : ''}`, role: 'group', 'aria-label': 'Réponses possibles'},
         s.options.map((o, i) => h('button', {type: 'button', class: 'opt', 'data-value': o.value, onclick: ev => { ev.currentTarget.classList.add('is-picked'); submit({choice: o.value}); }},
-          i < 9 ? h('kbd', {text: String(i + 1)}) : null, h('span', {text: DS.tu(o.label)})))));
+          i < 9 ? h('kbd', {text: String(i + 1)}) : null, h('span', {text: DS.tu(o.label)}), !assessment && HINT[ex]?.[o.value] ? h('small', {text: HINT[ex][o.value]}) : null))));
       bindKeys(e => { const n = Number(e.key); if (n >= 1 && n <= Math.min(9, s.options.length) && !e.repeat) submit({choice: s.options[n - 1].value}); });
       listen(true);
     } else if (item.response_type === 'staff') {
@@ -275,14 +220,14 @@
       const kb = L.widgets.keyboard(box, {low: s.keyboard.low, high: s.keyboard.high, start: s.keyboard.start, max: 16, onChange: notes => { validate.disabled = !notes.length; }});
       cleanup.push(kb.destroy);
       validate.addEventListener('click', () => submit({notes: kb.notes()}));
-      body.append(h('div', {class: 'listen-row'}, player(true), h('p', {class: 'fine', text: `${s.keyboard.length} notes · la première est marquée en orange sur le clavier`})), box, h('div', {}, validate));
+      body.append(h('div', {class: 'listen-row'}, player(true), h('p', {class: 'fine', text: `${s.keyboard.length} notes · la première est en jaune sur le clavier`})), box, h('div', {}, validate));
       requestAnimationFrame(() => { const st = box.querySelector('.is-start'); if (st) st.scrollIntoView({inline: 'center', block: 'nearest'}); });
       listen(true);
     } else if (item.response_type === 'tap' && ex === 'pulsation') {
       const pad = h('div', {class: 'tap-box'});
       const tp = L.widgets.tapper(pad, {label: 'Touche ici, ou barre d’espace'}); cleanup.push(tp.destroy);
       const go = h('button', {type: 'button', class: 'btn btn-primary btn-big', text: 'Démarrer', 'data-autofocus': true});
-      const state = h('p', {class: 'tap-state', 'aria-live': 'polite', text: `${s.tap.sync} clics : tape avec eux, puis continue seul ${s.tap.cont} fois jusqu’au son aigu de fin.`});
+      const state = h('p', {class: 'tap-state', 'aria-live': 'polite', text: `Tape avec les ${s.tap.sync} clics. Quand ils s’arrêtent, continue tout seul jusqu’au son de fin.`});
       const phase = phases('Avec les clics', 'Seul');
       async function run() {
         go.disabled = true; message.textContent = '';
@@ -303,9 +248,9 @@
       const tp = L.widgets.tapper(pad, {label: 'Touche ici, ou barre d’espace'}); cleanup.push(tp.destroy);
       const mine = h('button', {type: 'button', class: 'btn btn-primary', text: 'À moi de taper', disabled: true});
       const validate = h('button', {type: 'button', class: 'btn btn-primary btn-big', text: 'Valider mon rythme', disabled: true});
-      const state = h('p', {class: 'tap-state', 'aria-live': 'polite', text: `Écoute le décompte (4 clics) puis le rythme (${s.tap.expected} sons).`});
+      const state = h('p', {class: 'tap-state', 'aria-live': 'polite', text: 'Quatre clics, puis le rythme. Écoute bien.'});
       const phase = phases('Écoute', 'À toi'); phase.at(0);
-      mine.addEventListener('click', () => { tp.start(performance.now()); mine.disabled = true; validate.disabled = false; state.textContent = 'Tape le rythme, puis valide (Entrée).'; phase.at(1); });
+      mine.addEventListener('click', () => { tp.start(performance.now()); mine.disabled = true; validate.disabled = false; state.textContent = 'Tape le rythme, puis valide.'; phase.at(1); });
       validate.addEventListener('click', () => { tp.stop(); submit({taps: tp.taps()}); });
       bindKeys(e => { if (e.key === 'Enter' && !validate.disabled) { e.preventDefault(); validate.click(); } });
       onInvalid = () => { tp.stop(); mine.disabled = false; validate.disabled = true; state.textContent = 'Réécoute si besoin, puis recommence.'; phase.at(0); };
@@ -327,45 +272,22 @@
     const extra = [];
     const hear = (label, events) => h('button', {type: 'button', class: 'btn btn-secondary', onclick: () => L.audio.play(events)}, icon('replay'), label);
     if (item.response_type === 'keyboard') {
-      extra.push(hear('Écouter la bonne mélodie', res.details.expected.map((m, i) => ({t: i * 0.55, d: 0.5, midi: m}))), hear('Écouter ma réponse', res.details.given.map((m, i) => ({t: i * 0.55, d: 0.5, midi: m}))));
+      extra.push(hear('La bonne mélodie', res.details.expected.map((m, i) => ({t: i * 0.55, d: 0.5, midi: m}))), hear('Ma réponse', res.details.given.map((m, i) => ({t: i * 0.55, d: 0.5, midi: m}))));
     } else if (item.response_type === 'staff') {
       L.audio.note(res.details.reveal_midi, 0.7);
       extra.push(h('button', {type: 'button', class: 'btn btn-secondary', onclick: () => L.audio.note(res.details.reveal_midi, 0.7)}, icon('replay'), 'Réentendre la note'));
-    } else if (item.served.audio.length) extra.push(hear('Réentendre l’exercice', item.served.audio));
+    } else if (item.served.audio.length) extra.push(hear('Réécouter', item.served.audio));
     const done = r.progress.answered >= r.progress.total;
     const next = h('button', {type: 'button', class: 'btn btn-primary btn-big', 'data-autofocus': true, onclick: guarded(() => done ? summaryScreen(session.id) : nextItem())},
       done ? 'Voir le bilan' : 'Question suivante', icon('next'));
-    const metrics = [];
-    if (res.details.cents != null) metrics.push(`écart joué : ${fmt.num(res.details.cents)} cents`);
-    if (res.details.max_error_beats != null) metrics.push(`écart maximal ${res.details.max_error_beats} temps (tolérance ${res.details.tolerance_beats})`);
-    // Message personnel (moteur local axis7/coaching.py) : il rappelle l'estimation réellement faite avant la réponse,
-    // seulement si elle était affichée. Les chiffres et comparaisons scientifiques restent dans Progression.
-    const coach = res.coach;
-    const coachBlock = coach ? h('div', {class: 'coach'}, h('p', {class: 'coach-text', text: coach.text}),
-      coach.context ? h('p', {class: 'coach-context', text: coach.context}) : null) : null;
-    const detail = h('p', {class: 'fine'}, h('a', {href: '/web/progression.html#estimations', text: 'Comment ces estimations sont faites et vérifiées'}));
-    // Après la réponse seulement : la comparaison note à note (même règle positionnelle que la correction du serveur)
-    // ou la portée revue avec son nom. Les illustrations (ds/review.js) sont réservées à l'entraînement : l'évaluation
-    // initiale garde le même retour qu'auparavant.
     const illustrated = session && session.kind !== 'evaluation' && DS.review ? DS.review(item, res, response) : null;
-    let review = null;
-    if (item.response_type === 'keyboard' && res.details.expected) {
-      const row = (label, notes, ref) => h('div', {}, h('span', {text: label}), h('ol', {}, notes.map((m, i) => {
-        const diff = ref && ref[i] !== m;
-        return h('li', {class: diff ? 'is-diff' : null}, L.widgets.noteName(m), diff ? h('span', {class: 'sr-only', text: ' (différente)'}) : null);
-      })));
-      review = h('div', {class: 'compare'}, row('Attendu', res.details.expected), row('Ta réponse', res.details.given, res.details.expected));
-    } else if (item.response_type === 'staff' && item.served.staff) {
-      review = h('div', {class: 'staff'}); L.widgets.staff(review, item.served.staff);
-    }
+    let staff = null;
+    if (item.response_type === 'staff' && item.served.staff) { staff = h('div', {class: 'staff'}); L.widgets.staff(staff, item.served.staff); }
+    const told = DS.tell(item, res), again = res.coach && res.coach.context;
     show([bar(r.progress, true, item), h('article', {class: `stage feedback enter ${ok ? 'is-ok' : 'is-ko'}${item.response_type === 'keyboard' ? ' is-wide' : ''}`, 'data-family': DS.family(item.exercise)},
-      h('div', {class: 'verdict'}, h('span', {class: 'verdict-mark'}, icon(ok ? 'check' : 'close')), h('h1', {role: 'status', text: ok ? 'Juste !' : 'Pas encore'})),
-      coachBlock,
-      h('p', {class: 'feedback-text', text: DS.tu(res.feedback)}),
-      metrics.length ? h('p', {class: 'fine', style: 'margin-top:8px', text: metrics.join(' · ')}) : null,
-      review, illustrated,
-      extra.length ? h('div', {class: 'listen-row', style: 'margin-top:20px'}, extra) : null,
-      h('div', {class: 'next'}, next), detail ? h('div', {style: 'margin-top:24px'}, detail) : null)], true);
+      h('div', {class: 'verdict'}, h('span', {class: 'verdict-mark'}, icon(ok ? 'check' : 'close')), h('h1', {role: 'status', text: ok ? 'Juste !' : 'Presque'})),
+      told ? h('p', {class: 'feedback-text', text: told}) : illustrated ? null : h('p', {class: 'feedback-text', text: DS.tu(res.feedback)}), staff, illustrated,
+      again ? h('p', {class: 'muted', text: again}) : null, extra.length ? h('div', {class: 'listen-row'}, extra) : null, h('div', {class: 'next'}, next))], true);
     const onKey = e => { if (e.key === 'Enter' && !e.repeat && document.activeElement?.tagName !== 'BUTTON' && document.activeElement?.tagName !== 'SUMMARY') next.click(); };
     document.addEventListener('keydown', onKey); cleanup.push(() => document.removeEventListener('keydown', onKey));
   }
@@ -375,83 +297,34 @@
     const done = r.progress.answered >= r.progress.total;
     const next = h('button', {type: 'button', class: 'btn btn-primary btn-big', 'data-autofocus': true, onclick: guarded(() => done ? summaryScreen(session.id) : nextItem())}, done ? 'Voir le bilan' : 'Question suivante', icon('next'));
     show([bar(r.progress, true, item), h('article', {class: 'stage enter', 'data-family': DS.family(item.exercise)},
-      h('span', {class: 'measure-mark', 'aria-hidden': 'true'}, icon('check')), h('h1', {role: 'status', class: 'prompt', text: 'Réponse enregistrée'}),
-      h('p', {class: 'feedback-text', style: 'margin-top:16px', text: 'C’est une mesure : pas de correction pendant qu’elle se déroule, pour ne pas l’influencer. L’écart s’adapte à tes réponses et ton seuil apparaît dans le bilan.'}), h('div', {class: 'next'}, next))], true);
+      h('span', {class: 'measure-mark', 'aria-hidden': 'true'}, icon('check')), h('h1', {role: 'status', class: 'prompt', text: 'C’est noté'}),
+      h('p', {class: 'feedback-text', style: 'margin-top:16px', text: 'Ce test ne montre pas les réponses pendant qu’il se déroule. Le résultat arrive à la fin.'}), h('div', {class: 'next'}, next))], true);
   }
 
-  // ------------------------------------------------------------------ bilan
+  // ------------------------------------------------------------------ bilan : bravo, ce qui avance, ce qui vient
   async function summaryScreen(sid, ctx) {
     let s;
     try { s = await api.summary(sid); } catch (e) { return fail(e, () => summaryScreen(sid, ctx)); }
     if (ctx && ctx.stale()) return;
     learner = await api.learner(learner.id).catch(() => learner);
-    // Réponses une par une (lecture seule) : pour montrer le déroulé et comparer à exercice et niveau égaux.
     const history = await api.timeline(learner.id).then(t => t.attempts).catch(() => []);
     if (ctx && ctx.stale()) return;
-    const mine = history.filter(a => a.session === s.session.id);
-    const earlier = b => {
-      if (!mine.length) return null;
-      const before = history.filter(a => a.exercise === b.exercise && a.level === b.level && a.session !== s.session.id && a.at < mine[0].at).slice(-10);
-      return before.length >= 4 ? `Avant cette séance, au même niveau : ${before.filter(a => a.correct).length} sur tes ${before.length} dernières réponses.` : 'Pas assez de réponses antérieures à ce niveau pour comparer.';
-    };
-    const gained = s.newly_mastered;   // le serveur ne lit que les réponses données jusqu’à la fin de la séance
-    // La proposition de suite est toujours calculée maintenant : on le dit quand la séance n’est plus la dernière.
-    const old = mine.length > 0 && history.some(a => a.session !== s.session.id && a.at > mine[mine.length - 1].at);
-    const ofBlock = b => mine.filter(a => a.exercise === b.exercise && a.level === b.level).map(a => a.correct);
-    const ended = s.session.status === 'terminee';
-    const scored = s.predictions.filter(p => p.status === 'ok');
-    const abstained = s.predictions.filter(p => p.status === 'abstained').length;
-    const t = s.pitch_threshold;
-    const plan = s.next_plan || [];
-    const blocks = s.blocks.filter(b => b.answered);
-    // Le titre compte les mêmes réponses que les pastilles : les réponses de la mesure de seuil n'ont ni juste ni faux.
-    const scoredBlocks = blocks.filter(b => b.exercise !== 'hauteur-seuil');
-    const nCorrect = scoredBlocks.reduce((a, b) => a + b.correct, 0), nScored = scoredBlocks.reduce((a, b) => a + b.answered, 0);
-    const headline = !s.answered ? 'Aucune réponse dans cette séance' : !nScored ? `${fmt.plural(s.answered, 'réponse', 'réponses')} de mesure`
-      : `${nCorrect} réponse${nCorrect > 1 ? 's' : ''} juste${nCorrect > 1 ? 's' : ''} sur ${nScored}`;
-    const sub = !s.answered ? 'Rien n’a été enregistré : aucune question n’a reçu de réponse.' : s.unanswered_served ? `${fmt.plural(s.unanswered_served, 'question affichée est restée', 'questions affichées sont restées')} sans réponse, sans compter comme ${s.unanswered_served > 1 ? 'des erreurs' : 'une erreur'}.` :
-      ended ? 'Toutes tes réponses sont enregistrées dans ta progression.' : 'Cette séance n’est pas terminée.';
-    const kindLine = `${fmt.KIND[s.session.kind]} ${fmt.STATUS[s.session.status] || ''} · ${fmt.dateTime(s.session.created_at)}`;
-    show([h('div', {class: 'page-narrow summary'},
-      h('div', {class: 'summary-score'}, h('p', {class: 'fine', text: kindLine}), h('h1', {text: headline}),
-        mine.some(a => a.exercise !== 'hauteur-seuil') ? h('div', {class: 'summary-strip'}, DS.viz.answerDots(mine.filter(a => a.exercise !== 'hauteur-seuil').map(a => a.correct)), DS.viz.dotsKey(false),
-          mine.some(a => a.exercise === 'hauteur-seuil') ? h('p', {class: 'fine', text: 'Sans les réponses de la mesure de seuil.'}) : null) : null, h('p', {text: sub})),
-      // 1-2 : activité terminée et résultat observé, par exercice
-      blocks.length ? h('section', {class: 'section', 'aria-labelledby': 'b-work'}, h('h2', {id: 'b-work', text: 'Ce que tu as travaillé'}),
-        h('ul', {style: 'margin-top:12px'}, blocks.map(b => {
-          const measure = b.exercise === 'hauteur-seuil', answers = ofBlock(b);
-          return h('li', {class: 'summary-block is-plain', 'data-family': DS.family(b.exercise)}, h('i', {'aria-hidden': 'true'}),
-            h('div', {class: 'row-main'}, h('h3', {text: `${b.title} · niveau ${b.level}`}),
-              h('p', {text: measure ? `${fmt.plural(b.answered, 'réponse', 'réponses')} de mesure : le résultat est le seuil, plus bas.` : `${b.correct} juste${b.correct > 1 ? 's' : ''} sur ${b.answered}${b.answered < b.planned ? ` (${b.planned} prévues)` : ''}`}),
-              !measure && answers.length ? DS.viz.answerDots(answers, {planned: Math.max(b.planned, answers.length)}) : null,
-              !measure && s.session.kind !== 'evaluation' && earlier(b) ? h('p', {class: 'fine', text: earlier(b)}) : null));
-        }))) : null,
-      // 4 : corrections / difficultés importantes
-      s.errors.length ? h('section', {class: 'section', 'aria-labelledby': 'b-err'}, h('h2', {id: 'b-err', text: 'À surveiller'}),
-        h('ul', {class: 'errbars', style: 'margin-top:12px'}, s.errors.slice(0, 4).map(e => h('li', {'data-family': DS.family(e.exercise)},
-          h('span', {class: 'errbar-text'}, h('strong', {text: e.title}), ` : ${DS.tu(e.error)}`),
-          h('span', {class: 'errbar', 'aria-hidden': 'true'}, h('i', {style: `width:${e.count / s.errors[0].count * 100}%`})),
-          h('span', {class: 'errbar-n', text: `${e.count} fois`}))))) : null,
-      // 5 : progression constatée (documentée uniquement)
-      gained.length || t ? h('section', {class: 'section', 'aria-labelledby': 'b-prog'}, h('h2', {id: 'b-prog', text: 'Ce qui avance'}),
-        gained.length ? h('ul', {class: 'stack', style: 'margin-top:12px'}, gained.map(m => h('li', {}, h('span', {class: 'tag tag-strong', text: 'niveau acquis'}), ` ${m.title}, niveau ${m.level}`))) : null,
-        t ? h('p', {style: 'margin-top:12px', text: t.threshold_cents ? `Ton seuil de hauteur est estimé à environ ${fmt.num(t.threshold_cents)} cents (100 cents = un demi-ton)${t.reliability.startsWith('indicatif') ? ', de façon indicative : moins de 4 changements de sens' : ''}.` : `Pas d’estimation fiable de ton seuil cette fois : ${DS.tu(t.reliability)}.`}) : null) : null,
-      // 6 : prochaine activité recommandée
-      plan.length ? h('section', {class: 'section', 'aria-labelledby': 'b-next'}, h('h2', {id: 'b-next', text: old ? 'À faire aujourd’hui' : 'La suite que je te propose'}),
-        old ? h('p', {class: 'fine', text: 'Proposition calculée maintenant, avec tout ton historique. Elle ne fait pas partie de ce bilan.'}) : null,
-        h('ul', {style: 'margin-top:12px'}, plan.slice(0, 3).map(b => h('li', {class: 'summary-block is-plain', 'data-family': DS.family(b.exercise)}, h('i', {'aria-hidden': 'true'}),
-          h('div', {class: 'row-main'}, h('h3', {text: `${titleOf(b.exercise)}, niveau ${b.level}`}), h('p', {text: reasonFr(b)})))))) : null,
-      // 7 : retour au dashboard
-      h('div', {class: 'cluster section'}, h('a', {class: 'btn btn-primary btn-big', href: HOME, 'data-autofocus': true}, 'Retour à Aujourd’hui'),
-        h('button', {type: 'button', class: 'btn btn-secondary', onclick: () => { params.delete('bilan'); begin({kind: 'seance'}); }}, 'Faire une autre séance'),
-        h('a', {class: 'btn btn-quiet', href: '/web/historique.html', text: 'Historique'})),
-      // estimations de la séance, à la demande (chiffres du modèle de référence, tels qu'enregistrés par le serveur)
-      scored.length || abstained ? h('details', {class: 'more'}, h('summary', {text: 'Tes chances estimées pendant la séance'}), h('div', {class: 'more-body'},
-        h('p', {class: 'fine', text: scored.length
-          ? `${fmt.plural(scored.length, 'estimation enregistrée', 'estimations enregistrées')} avant tes réponses : ${fmt.pct(scored.reduce((a, p) => a + p.p, 0) / scored.length)} de réussite estimée en moyenne, ${fmt.pct(scored.filter(p => p.outcome).length / scored.length)} de réponses justes.`
-          : 'Aucune estimation pour cette séance.'}),
-        abstained ? h('p', {class: 'fine', text: `${fmt.plural(abstained, 'question sans estimation', 'questions sans estimation')} : DÉCLIC attend d’avoir au moins 5 de tes réponses sur une compétence avant d’estimer tes chances, plutôt que d’inventer un chiffre.`}) : null,
-        h('p', {class: 'fine'}, 'Ces estimations ne changent rien au déroulement de tes séances. ',
-          h('a', {href: '/web/progression.html#estimations', text: 'Voir leur évolution dans Progression'}), '.'))) : null)], false);
+    const mine = history.filter(a => a.session === s.session.id), scored = mine.filter(a => a.exercise !== 'hauteur-seuil'), right = scored.filter(a => a.correct).length, share = scored.length ? right / scored.length : 0;
+    const title = !s.answered ? 'Pas de réponse cette fois' : !scored.length ? 'Test terminé' : share === 1 ? 'Sans faute !' : share >= .8 ? 'Bravo !' : share >= .5 ? 'Bien joué !' : 'Bien essayé !';
+    const lead = !scored.length ? 'Rien à corriger ici.' : `${right} bonne${right > 1 ? 's' : ''} réponse${right > 1 ? 's' : ''} sur ${scored.length}.`;
+    const gained = s.newly_mastered, blocks = s.blocks.filter(b => b.answered), t = s.pitch_threshold, plan = s.next_plan || [];
+    const ear = t && t.threshold_cents ? t.threshold_cents <= 12 ? 'Ton oreille entend des différences minuscules. Impressionnant !' : t.threshold_cents <= 35 ? 'Ton oreille est déjà fine : tu entends de toutes petites différences.' : 'Ton oreille s’affine. Refais ce test dans quelques semaines pour comparer.' : t ? 'Il faudra refaire le test de l’oreille fine : cette fois, il ne permet pas de conclure.' : null;
+    const big = h('section', {class: 'stagebox on-stage stack', style: 'gap:24px'}, h('div', {class: 'verdict-big'}, h('p', {text: `${fmt.KIND[s.session.kind]}, ${fmt.dateShort(s.session.created_at)}`}), h('h1', {text: title}), h('p', {text: lead})),
+      scored.length ? h('div', {class: 'bigdots', role: 'img', 'aria-label': lead}, scored.map(a => h('i', {class: a.correct ? 'ok' : 'ko'}, icon(a.correct ? 'check' : 'close')))) : null,
+      gained.length ? h('ul', {class: 'advice'}, gained.map(m => h('li', {}, icon('flag'), h('p', {}, h('strong', {text: 'Nouvelle étape réussie : '}), titleOf(m.exercise))))) : null,
+      h('div', {class: 'cluster'}, h('button', {type: 'button', class: 'btn btn-primary btn-big', 'data-autofocus': true, onclick: () => { params.delete('bilan'); begin({kind: 'seance'}); }}, icon('play'), 'Encore une séance'), h('a', {class: 'btn btn-big', href: HOME, text: 'Accueil'}), h('a', {class: 'btn btn-quiet', href: '/web/progression.html', text: 'Mes progrès'})));
+    show([h('div', {class: 'page-narrow summary'}, big,
+      blocks.length > 1 || ear ? h('section', {class: 'section', 'aria-labelledby': 'b-work'}, h('h2', {id: 'b-work', text: 'Exercice par exercice'}), h('ul', {class: 'log'}, blocks.map(b => {
+        const list = mine.filter(a => a.exercise === b.exercise && a.level === b.level).map(a => a.correct), test = b.exercise === 'hauteur-seuil';
+        return h('li', {}, h('div', {}, h('div', {}, h('h3', {text: titleOf(b.exercise)}), h('p', {class: 'muted', text: test ? ear || 'Test fait.' : `${b.correct} sur ${b.answered}`})), test ? null : DS.viz.answerDots(list)));
+      }))) : null,
+      s.errors.length ? h('section', {class: 'section', 'aria-labelledby': 'b-err'}, h('h2', {id: 'b-err', text: 'À écouter la prochaine fois'}), h('ul', {class: 'advice'}, s.errors.slice(0, 3).map(e => h('li', {}, icon('ear'), h('p', {}, h('strong', {text: titleOf(e.exercise)}), ` ${DS.simple(e.error)}.`))))) : null,
+      plan.length ? h('section', {class: 'section', 'aria-labelledby': 'b-next'}, h('h2', {id: 'b-next', text: 'Et ensuite'}), h('ol', {class: 'plan'}, plan.slice(0, 3).map(b => h('li', {}, h('div', {}, h('h3', {text: titleOf(b.exercise)}), h('p', {text: reasonFr(b)})), h('a', {class: 'btn', href: `/web/seance.html?exercise=${encodeURIComponent(b.exercise)}&level=${b.level}`, text: 'Jouer'}))))) : null)], false);
+    if (share >= .8 || gained.length) DS.notes.party(big);
   }
 })(window.DS);
