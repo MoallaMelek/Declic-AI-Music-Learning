@@ -1,15 +1,14 @@
 @echo off
+chcp 65001 >nul
+title DECLIC - jury local
 setlocal
 cd /d "%~dp0..\.."
-if not exist "work\env\Scripts\python.exe" goto missing
-if not exist "stage\deploy\present.py" goto missing
+set "PY=work\env\Scripts\python.exe"
+if not exist "%PY%" goto old
+if not exist "release\release.json" goto old
+"%PY%" -I -B -X utf8 "release\deploy\online.py" --local --folder en-local --runtime-source stage\runtime
+if "%errorlevel%"=="0" exit /b 0
+echo La version amelioree ne demarre pas. Retour a la version stable.
+:old
 "work\env\Scripts\python.exe" -I -B "stage\deploy\present.py"
-if not errorlevel 1 exit /b 0
-echo Startup or runtime failure. Retrying once with a fresh isolated session.
-timeout /t 4 /nobreak >nul
-"work\env\Scripts\python.exe" -I -B "stage\deploy\present.py"
-if not errorlevel 1 exit /b 0
-:missing
-echo Check the environment and stage using deploy\RUNBOOK.md.
-pause
-exit /b 1
+if errorlevel 1 pause

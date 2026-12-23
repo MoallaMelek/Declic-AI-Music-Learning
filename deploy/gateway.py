@@ -16,8 +16,8 @@ class Gate:
     def __init__(self, app, host, password):
         if not re.fullmatch(r'[a-z0-9.-]+(:[0-9]+)?',host) or len(password)<32:
             raise ValueError('Configure the external host and a random key of at least 32 characters')
-        self.host,self.app=host,app
-        self.origin=('http://' if re.fullmatch(r'127\.0\.0\.1:[0-9]+',host) else 'https://')+host
+        self.app=app
+        self.move(host)
         self.demo_gzip=None
         self.auth=b'Basic '+base64.b64encode(('jury:'+password).encode())
         self.failures=collections.deque()
@@ -27,6 +27,13 @@ class Gate:
         self.uploads=asyncio.Semaphore(3)
         self.upload_seconds=120
         self.busy=None
+
+    def move(self,host):
+        """Follow a new public name after the tunnel reconnects. The credential does not change."""
+        if not re.fullmatch(r'[a-z0-9.-]+(:[0-9]+)?',host):
+            raise ValueError('Unexpected host')
+        self.host=host
+        self.origin=('http://' if re.fullmatch(r'127\.0\.0\.1:[0-9]+',host) else 'https://')+host
 
     async def __call__(self,scope,receive,send):
         if scope['type']=='lifespan':
@@ -140,12 +147,15 @@ def create():
     host=space or os.environ['JURY_HOST']
     password=os.environ.pop('JURY_PASSWORD')
     # Never import the personal server before its two databases have been replaced.
-    data=Path(tempfile.mkdtemp(prefix='jury-db-'))
+    keep=os.environ.get('JURY_DATA')
+    data=Path(keep) if keep else Path(tempfile.mkdtemp(prefix='jury-db-'))
+    data.mkdir(parents=True,exist_ok=True)
     os.environ.update(DECLIC_LEARNING_DB=str(data/'learning.sqlite'),DECLIC_EVENTS_DB=str(data/'events.sqlite'),
                       DECLIC_OMR_ROOT=str(Path(__file__).resolve().parents[1]/'runtime/producers/omr-original'),
                       DO_NOT_TRACK='1',HF_HUB_OFFLINE='1',OMP_NUM_THREADS='2',MKL_NUM_THREADS='2',OPENBLAS_NUM_THREADS='1')
     import atexit,shutil
-    atexit.register(shutil.rmtree,data,ignore_errors=True)
+    if not keep:
+        atexit.register(shutil.rmtree,data,ignore_errors=True)
     from axis7.server import app
     from axis7.atelier.api import status
     inventory=status()
@@ -161,4 +171,8 @@ def create():
     if space:
         from deploy.space_session import SpaceSession
         return SpaceSession(gate,password)
+    code=os.environ.pop('JURY_CODE',None)
+    if code:
+        from deploy.jury_session import JurySession,content_policy
+        return JurySession(gate,code,content_policy(Path(__file__).resolve().parents[1]/'web'))
     return gate

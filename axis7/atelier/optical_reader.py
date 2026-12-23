@@ -329,7 +329,10 @@ def ledger_rows(step):
 
 def own_ink(strip, kind, x, step):
     """Ink where only the head can print: a bare ledger line is not a hollow head."""
-    image, (_, oy) = glyphs()['head_'+kind][0]
+    return max(_own_ink(strip, image, oy, x, step) for image, (_, oy) in glyphs()['head_'+kind])
+
+
+def _own_ink(strip, image, oy, x, step):
     y0, x0 = int(round(row(step)))+oy, int(round(x-image.shape[1]/2))
     shape = image > .7
     for y in [TOP+i*S for i in range(5)]+ledger_rows(step):
@@ -555,11 +558,11 @@ def find_bars(strip, notes, x0):
         if any(is_stem(strip, n, x) for n in notes):
             continue
         connected = above[g].mean() > .8 or below[g].mean() > .8
-        bars.append(dict(x=x, width=len(g), connected=bool(connected)))
+        bars.append(dict(x=x, width=len(g), connected=bool(connected), heavy=len(g) > .32*S))
     merged = []
     for b in bars:
         if merged and b['x']-merged[-1]['x'] < 1.1*S:
-            merged[-1]['end'] = b['x']
+            merged[-1].update(end=b['x'], heavy=True)
         else:
             merged.append(dict(b, end=b['x']))
     return merged
@@ -719,13 +722,16 @@ def read_measures(read, meter, opening=True, closing=True):
     out = []
     spans = [(a, b, [i for i in items if a < i['x'] < b]) for a, b in zip(edges, edges[1:])]
     spans = [s for s in spans if s[2]]
+    raw = [sum((dotted(i['base'], i['dots']) for i in inside), Fraction()) for _, _, inside in spans]
+    heavy = {q['x'] for q in read['bars'] if q.get('heavy')}
     for number, (a, b, inside) in enumerate(spans):
         # Two stems pointing apart at the same place: two voices. Not read here, sent to review.
         voices = any(q['x']-p['x'] < .9*S and not p['rest'] and not q['rest'] and p['stem'] != q['stem'] for p, q in zip(inside, inside[1:]))
         if len(inside) == 1 and inside[0]['rest'] and inside[0]['kind'] == 'whole':
             durations, changed, status = [target], [], 'complete'
         else:
-            edge = number == 0 and opening or number == len(spans)-1 and closing
+            shared = any(0 <= k < len(spans)-1 and raw[k]+raw[k+1] == target for k in (number-1, number))
+            edge = number == 0 and opening or number == len(spans)-1 and closing or b in heavy or a in heavy or shared
             durations, changed, status = balance(inside, target, edge)
         if voices:
             status = 'to_review'
