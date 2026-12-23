@@ -43,6 +43,8 @@ def examine(run, root, probe=None):
         assert set(anonymous.values()) == {401}, anonymous
         page = c.get('/')
         assert page.status_code == 200 and 'name="code"' in page.text and 'app.js' not in page.text
+        # Browsers hide the origin of a form sent from a no-referrer page, and the login would then always fail.
+        assert page.headers['referrer-policy'] == 'same-origin'
         assert c.post('/connexion', data={'code': 'FAUX'}, headers=origin).status_code == 401
         assert c.post('/connexion', data={'code': run.code}).status_code == 403
         entry = c.post('/connexion', data={'code': run.code}, headers=origin)

@@ -70,7 +70,8 @@ def content_policy(web):
 
 PAGE = (Path(__file__).with_name('login.html')).read_text(encoding='utf8')
 STYLE = base64.b64encode(hashlib.sha256(re.search(r'<style>(.*?)</style>', PAGE, re.S)[1].encode()).digest()).decode()
-LOGIN_HEADERS = {'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY',
+# `same-origin`, not `no-referrer`: with the latter, browsers send `Origin: null` with the login form.
+LOGIN_HEADERS = {'Cache-Control': 'no-store', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'DENY',
                  'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex, nofollow',
                  'Content-Security-Policy': f"default-src 'none'; style-src 'sha256-{STYLE}'; form-action 'self'; "
                                             "frame-ancestors 'none'; base-uri 'none'"}

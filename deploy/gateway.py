@@ -44,7 +44,7 @@ class Gate:
             if event['type']=='http.response.start':
                 event['headers']=[(k,v) for k,v in event.get('headers',[]) if k.lower()!=b'cache-control']+[
                     (b'cache-control',b'private, no-store'),(b'x-content-type-options',b'nosniff'),
-                    (b'referrer-policy',b'no-referrer'),(b'x-frame-options',b'DENY'),
+                    (b'referrer-policy',b'same-origin'),(b'x-frame-options',b'DENY'),
                     (b'permissions-policy',b'camera=(self), microphone=(self)'),
                     (b'content-security-policy',b"frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'")]
             await send(event)
