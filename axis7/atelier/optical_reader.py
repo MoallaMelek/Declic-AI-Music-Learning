@@ -38,6 +38,7 @@ class Strip:
     binary: np.ndarray
     thickness: int
     to_image: callable
+    strokes: np.ndarray = None        # binary plus thin, faint vertical strokes (stems on a photograph)
     rows: list = field(default_factory=list)
 
 
@@ -79,88 +80,225 @@ def clean(gray):
     return np.clip(gray.astype(np.float32)*255/np.maximum(ground, 24), 0, 255).astype(np.uint8)
 
 
-def short_staves(gray, staves):
-    """A last line of music can be too short for the page-wide detector. Same spacing, five regular rows."""
-    if not staves:
-        return staves
-    sp = float(np.median([s.spacing for s in staves]))
-    _, ink = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV | cv2.THRESH_OTSU)
-    lines = cv2.morphologyEx(ink, cv2.MORPH_OPEN, np.ones((1, max(8, int(3*sp))), np.uint8)) > 0
-    support = lines.sum(1).astype(float)
-    free = np.ones(len(support), bool)
-    for s in staves:
-        free[max(0, int(s.lines_y[0]-2*sp)):int(s.lines_y[-1]+2*sp)+1] = False
-    thick = np.maximum(support, np.maximum(np.roll(support, 1), np.roll(support, -1)))
-    found = []
-    for y in range(int(len(support)-4*sp-2)):
-        rows = [int(round(y+i*sp)) for i in range(5)]
-        if not free[rows[0]] or not free[rows[-1]] or support[rows[0]] < 6*sp:
-            continue
-        found.append((min(thick[r] for r in rows), y))
-    for value, y in sorted(found, reverse=True):
-        if value < 6*sp or any(abs(y-s.lines_y[0]) < 6*sp for s in staves):
-            continue
-        rows = [y+i*sp for i in range(5)]
-        columns = np.flatnonzero(sum(lines[max(0, int(round(r))-1):int(round(r))+2].any(0).astype(int) for r in rows) >= 4)
-        if len(columns) >= 6*sp:
-            staves = staves+[type(staves[0])(tuple(float(r) for r in rows), sp, int(columns[0]), int(columns[-1])+1)]
-    return sorted(staves, key=lambda s: s.lines_y[0])
+@dataclass
+class Stave:
+    """One traced staff: the row of its top line along the page, and its line spacing."""
+    xs: np.ndarray
+    tops: np.ndarray
+    spacing: float
+
+    @property
+    def x_start(self):
+        return float(self.xs[0])
+
+    @property
+    def x_end(self):
+        return float(self.xs[-1])
+
+    @property
+    def lines_y(self):
+        y = float(np.median(self.tops))
+        return tuple(y+i*self.spacing for i in range(5))
+
+    def top_at(self, x):
+        return np.interp(x, self.xs, self.tops)
+
+
+def line_spacing(page):
+    """Distance between staff lines: the most frequent dark run plus white run down the columns."""
+    ink = cv2.adaptiveThreshold(page, 1, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY_INV, 31, 12)
+    votes = np.zeros(200)
+    for x in range(0, page.shape[1], max(1, page.shape[1]//400)):
+        edges = np.flatnonzero(np.diff(ink[:, x].astype(np.int8)))
+        gaps = np.diff(edges)
+        pairs = gaps[:-1]+gaps[1:]
+        dark = np.minimum(gaps[:-1], gaps[1:])
+        good = (pairs < 200) & (dark <= np.maximum(2, pairs*.35))
+        np.add.at(votes, pairs[good], 1)
+    votes[:5] = 0
+    smooth = np.convolve(votes, [.5, 1, .5], 'same')
+    return int(smooth.argmax()), smooth
+
+
+def ridges(page, spacing):
+    dark = 255.-page.astype(np.float32)
+    along = cv2.blur(dark, (max(3, int(spacing*1.8)) | 1, 1))
+    k = max(2, int(round(spacing*.3)))
+    height = page.shape[0]
+    up, down = np.zeros_like(along), np.zeros_like(along)
+    up[k:], down[:height-k] = along[:height-k], along[k:]
+    ridge = np.maximum(0, along-np.maximum(up, down))
+    return cv2.GaussianBlur(ridge, (1, 3), 0)
+
+
+def trace_staves(page, spacing):
+    """Follow five regular dark rows from left to right. Lines may bend and the page may lean."""
+    ridge = ridges(page, spacing)
+    chunk = max(4, int(spacing*.8))
+    columns = ridge[:, chunk//2::chunk]
+    strong = np.percentile(columns, 99)*.55+1e-3
+    level = np.clip(columns/strong, 0, 1)
+    h, n = level.shape
+    best_score, best_gap = None, None
+    for gap in (spacing*.96, spacing, spacing*1.04):
+        def at(k):
+            shift = int(round(k*gap))
+            out = np.zeros_like(level)
+            if shift >= 0:
+                out[:h-shift] = level[shift:]
+            else:
+                out[-shift:] = level[:h+shift]
+            return out
+        lines = np.stack([at(k) for k in range(5)])
+        score = lines.sum(0)-.45*(at(-1)+at(5))-.3*(at(.5)+at(1.5)+at(2.5)+at(3.5))
+        score = np.where((lines > .25).sum(0) >= 3, score, 0)
+        if best_score is None:
+            best_score, best_gap = score, np.full(score.shape, gap, np.float32)
+        else:
+            better = score > best_score
+            best_score, best_gap = np.where(better, score, best_score), np.where(better, gap, best_gap)
+    gain = best_score-2.3
+    staves = []
+    reach = 3
+    for _ in range(40):
+        total, back, track = np.zeros((n, h), np.float32), np.zeros((n, h), np.int8), np.zeros(h, np.float32)
+        for i in range(n):
+            wide = np.full((2*reach+1, h), -1e9, np.float32)
+            for j in range(-reach, reach+1):
+                if j >= 0:
+                    wide[j+reach, j:] = track[:h-j]
+                else:
+                    wide[j+reach, :h+j] = track[-j:]
+                wide[j+reach] -= .12*abs(j)
+            choice = wide.argmax(0)
+            carried = wide.max(0)
+            back[i] = np.where(carried > 0, choice-reach, 100)
+            track = np.maximum(carried, 0)+gain[:, i]
+            total[i] = track
+        end, y = np.unravel_index(int(total.argmax()), total.shape)
+        if total[end, y] < 9*1.2:
+            break
+        path = [(end, y)]
+        i = end
+        while i > 0 and back[i, y] != 100:
+            y = int(y)-int(back[i, y])
+            i -= 1
+            path.append((i, y))
+        path = np.array(path[::-1])
+        ys = path[:, 1].astype(float)
+        value = best_score[path[:, 1], path[:, 0]]
+        gap = float(np.median(best_gap[path[:, 1], path[:, 0]]))
+        length = len(path)*chunk
+        if length >= 7*spacing and value.mean() > 3:
+            k = min(len(ys) | 1, 7)
+            k -= 1-k % 2
+            ys = np.convolve(np.pad(ys, k//2, mode='edge'), np.ones(k)/k, 'valid')
+            staves.append(Stave(path[:, 0]*chunk+chunk/2., ys, gap))
+        for i, y in path:
+            gain[max(0, int(y-4.6*spacing)):int(y+5*spacing), max(0, i-2):i+3] = -5
+    return sorted(staves, key=lambda s: float(np.mean(s.tops)))
+
+
+def extend(page, stave):
+    """The traced centre columns stop short of the ends: follow the lines to their last pixel."""
+    ridge = ridges(page, stave.spacing*.6)
+    limit = np.percentile(ridge, 97)*.5
+
+    def lines_at(x):
+        top = stave.top_at(x)
+        rows = [int(round(top+i*stave.spacing)) for i in range(5)]
+        return sum(ridge[max(0, r-1):r+2, int(x)].max(initial=0) > limit for r in rows if 0 <= r < page.shape[0])
+    a, b = stave.x_start, stave.x_end
+    for _ in range(int(3*stave.spacing)):
+        if a < 2 or lines_at(a-1) < 4:
+            break
+        a -= 1
+    for _ in range(int(3*stave.spacing)):
+        if b > page.shape[1]-3 or lines_at(b+1) < 4:
+            break
+        b += 1
+    xs = np.concatenate([[a], stave.xs, [b]])
+    return Stave(xs, np.concatenate([[stave.tops[0]], stave.tops, [stave.tops[-1]]]), stave.spacing)
+
+
+def prepare(gray):
+    """Even light, usable size, and every staff traced. Returns the page to read and its scale."""
+    page = clean(gray)
+    spacing, _ = line_spacing(page)
+    scale = 1.
+    if spacing < 11 and spacing > 4:
+        scale = min(3., 16/spacing)
+        page = cv2.resize(page, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
+    elif spacing > 34:
+        scale = 24/spacing
+        page = cv2.resize(page, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+    if scale != 1:
+        spacing = max(5, int(round(spacing*scale)))
+    return page, [extend(page, s) for s in trace_staves(page, spacing)], scale
 
 
 def track(gray, staff):
-    """Follow the five lines along the page: offset and spacing for each half-space column."""
+    """Refine the traced line rows to a fraction of a pixel, and the spacing at both ends."""
     s = staff.spacing
-    dark = 255.-gray
-    step = max(2, int(round(s*.75)))
-    width = max(3, int(round(s*2.2))) | 1
-    smooth = cv2.blur(dark, (width, 1))
-    # A line is darker than what lies just above and below it.
-    ridge = np.maximum(0, smooth-(np.roll(smooth, max(2, int(s*.3)), 0)+np.roll(smooth, -max(2, int(s*.3)), 0))/2)
-    ridge = cv2.GaussianBlur(ridge, (1, 3), 0)
-    xs = np.arange(staff.x_start, staff.x_end, step)
-    offsets = np.arange(-s*.8, s*.81, max(.25, s/40))
-    centre = staff.lines_y[0]
-    scales = [staff.spacing*f for f in (.97, 1., 1.03)]
-    h = gray.shape[0]
+    ridge = ridges(gray, s)
+    xs = np.arange(staff.x_start, staff.x_end+1, max(2, s*.75))
+    base = staff.top_at(xs)
+    offsets = np.arange(-.35*s, .35*s+.01, .25)
+    scales = np.array([.94, .96, .98, 1, 1.02, 1.04, 1.06])*s
+    columns = np.clip(np.round(xs).astype(int), 0, gray.shape[1]-1)
     cost = np.zeros((len(xs), len(offsets), len(scales)), np.float32)
-    for k, sp in enumerate(scales):
+    for k, gap in enumerate(scales):
         for line in range(5):
-            ys = np.clip(centre+offsets+line*sp, 0, h-1)
-            cost[:, :, k] += ridge[np.round(ys).astype(int)][:, np.minimum(xs, gray.shape[1]-1)].T
-    best_k = cost.max(1).sum(0).argmax()
-    c = cost[:, :, best_k]
-    c = c/(c.max()+1e-6)
-    # Viterbi with a smoothness penalty: a page bends, it does not jump.
-    jump = 3
+            rows = base[:, None]+offsets[None]+line*gap
+            low = np.clip(np.floor(rows).astype(int), 0, gray.shape[0]-2)
+            part = rows-low
+            cost[:, :, k] += ridge[low, columns[:, None]]*(1-part)+ridge[low+1, columns[:, None]]*part
+    # Spacing may change along a tilted page: one value for each third, then a straight line through them.
+    thirds = np.array_split(np.arange(len(xs)), 3) if len(xs) >= 9 else [np.arange(len(xs))]
+    marks = [(xs[t].mean(), scales[cost[t].max(1).sum(0).argmax()]) for t in thirds]
+    slope = np.polyfit([m[0] for m in marks], [m[1] for m in marks], 1) if len(marks) == 3 else (0, marks[0][1])
+    gaps = np.polyval(slope, xs)
+    index = np.abs(gaps[:, None]-scales[None]).argmin(1)
+    c = cost[np.arange(len(xs)), :, index]
+    c = c/(np.percentile(c, 98)+1e-6)
     total, back = c[0].copy(), []
+    jump = 3
+    size = len(offsets)
     for i in range(1, len(xs)):
-        options = np.stack([np.pad(total, (max(j, 0), max(-j, 0)), constant_values=-1e9)[max(-j, 0):][:len(total)]
-                            - .06*abs(j) for j in range(-jump, jump+1)])
+        options = np.full((2*jump+1, size), -1e9)
+        for j in range(-jump, jump+1):
+            if j >= 0:
+                options[j+jump, j:] = total[:size-j]
+            else:
+                options[j+jump, :size+j] = total[-j:]
+            options[j+jump] -= .05*abs(j)
         choice = options.argmax(0)
         back.append(choice-jump)
         total = options.max(0)+c[i]
     path = [int(total.argmax())]
     for b in reversed(back):
-        path.append(int(np.clip(path[-1]-b[path[-1]], 0, len(offsets)-1)))
+        path.append(int(np.clip(path[-1]-b[path[-1]], 0, size-1)))
     off = offsets[np.array(path[::-1])]
-    k = 7
-    off = np.convolve(np.pad(off, k//2, mode='edge'), np.ones(k)/k, 'valid')
-    return xs, centre+off, scales[best_k]
+    k = min(5, len(off) | 1)
+    off = np.convolve(np.pad(off, k//2, mode='edge'), np.ones(k)/k, 'valid')[:len(xs)]
+    return xs, base+off, gaps
 
 
 def rectify(gray, staff, above, below):
-    xs, tops, sp = track(gray, staff)
+    xs, tops, gaps = track(gray, staff)
+    sp = float(np.mean(gaps))
     ratio = sp/S
     start = staff.x_start-1.2*sp
     width = int((staff.x_end+1.2*sp-start)/ratio)
     columns = start+np.arange(width)*ratio
     top = np.interp(columns, xs, tops)
-    ys = top[None]+(np.arange(H, dtype=np.float32)[:, None]-TOP)*ratio
+    local = np.interp(columns, xs, gaps)/S
+    ys = top[None]+(np.arange(H, dtype=np.float32)[:, None]-TOP)*local[None]
     mapx = np.repeat(columns[None], H, 0).astype(np.float32)
     source = cv2.GaussianBlur(gray, (0, 0), ratio*.35) if ratio > 1.4 else gray
     out = cv2.remap(source, mapx, ys.astype(np.float32), cv2.INTER_CUBIC if ratio < 1 else cv2.INTER_LINEAR, borderValue=255)
     ink = 1-out.astype(np.float32)/255
-    ink[(ys < above) | (ys > below)] = 0
+    ink[(ys < above(columns)[None]) | (ys > below(columns)[None])] = 0
     dark = np.percentile(ink[TOP-2:TOP+4*S+3], 99.3)
     ink = np.clip((ink-.06)/max(.25, dark-.06), 0, 1)
     binary = ink > .45
@@ -176,8 +314,12 @@ def rectify(gray, staff, above, below):
 
     def to_image(x, y):
         x = float(np.clip(x, 0, width-1))
-        return float(np.interp(x, np.arange(width), columns)), float(np.interp(x, np.arange(width), top)+(y-TOP)*ratio)
-    return Strip(ink, binary, thickness, to_image)
+        return float(np.interp(x, np.arange(width), columns)), float(np.interp(x, np.arange(width), top)+(y-TOP)*np.interp(x, np.arange(width), local))
+    # Averaged along its length, a pale stem still stands out from what lies beside it.
+    tall = cv2.blur(ink, (1, 9))
+    side = np.maximum(np.roll(tall, 3, 1), np.roll(tall, -3, 1))
+    strokes = binary | ((tall > .17) & (tall-side > .1))
+    return Strip(ink, binary, thickness, to_image, strokes)
 
 
 # ---------------------------------------------------------------- glyph correlation
@@ -386,7 +528,7 @@ def runs_up_down(binary):
 
 
 def attach_stems(strip, notes):
-    up, down = runs_up_down(strip.binary)
+    up, down = runs_up_down(strip.strokes)
     width = strip.binary.shape[1]
     for n in notes:
         y = int(row(n.step))
@@ -539,12 +681,12 @@ def is_stem(strip, note, x):
     a, b = (y+.65*S, TOP+4*S) if note.stem == 'up' else (TOP, y-.65*S)
     if b-a < .8*S:
         return True
-    columns = strip.binary[int(a):int(b)+1, max(0, int(x)-1):int(x)+2]
+    columns = strip.strokes[int(a):int(b)+1, max(0, int(x)-1):int(x)+2]
     return columns.any(1).mean() < .9
 
 
 def find_bars(strip, notes, x0):
-    solid = strip.binary[TOP:TOP+4*S+1]
+    solid = strip.strokes[TOP:TOP+4*S+1]
     cover = solid.mean(0)
     above = strip.binary[TOP-int(.7*S):TOP-int(.3*S)].mean(0)
     below = strip.binary[TOP+4*S+int(.3*S):TOP+4*S+int(.7*S)].mean(0)
@@ -753,13 +895,17 @@ def read_measures(read, meter, opening=True, closing=True):
 
 def read_page(gray, staves, systems=None):
     """Read every staff. `systems` groups staff indices that sound together."""
-    gray = clean(gray)
     systems = systems or [[i] for i in range(len(staves))]
-    edges = [-1e9]+[(a.lines_y[-1]+b.lines_y[0])/2 for a, b in zip(staves, staves[1:])]+[1e9]
+    def between(i):
+        """Halfway to the neighbouring staff, following both curves."""
+        if i < 0 or i >= len(staves)-1:
+            return lambda x: np.full(np.shape(x), -1e9 if i < 0 else 1e9)
+        a, b = staves[i], staves[i+1]
+        return lambda x: (a.top_at(x)+4*a.spacing+b.top_at(x))/2
     lines, meter = {}, None
     for number, system in enumerate(systems):
         for place, index in enumerate(system):
-            read = read_staff(gray, staves[index], edges[index], edges[index+1], number == 0)
+            read = read_staff(gray, staves[index], between(index-1), between(index), number == 0)
             meter = meter or read['meter']
             lines.setdefault(place, []).append((index, read))
     known = meter or (4, 4)

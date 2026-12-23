@@ -60,7 +60,7 @@ class Run:
     def access(self, address, code):
         """The one file that holds the code. It stays on this computer, in the owner's own folder."""
         (self.folder/'ACCES-PRIVE.txt').write_text(
-            f'DÉCLIC · accès jury\n\nAdresse : {address}\nCode    : {code}\n\n'
+            f'DÉCLIC · accès en ligne\n\nAdresse : {address}\nCode    : {code}\n\n'
             'Ne publie pas ce fichier. Le code change à chaque nouveau lancement ou avec Arreter-Jury.cmd.\n', encoding='utf-8-sig')
 
 
@@ -87,6 +87,30 @@ def complete_runtime(run, source):
                 copied += 1
     marker.write_text(json.dumps(dict(copies=copied, date=time.strftime('%Y-%m-%d %H:%M:%S'))), encoding='utf8')
     run.note(f'{copied} ressources préparées')
+
+
+def bring_profile(run, data):
+    """Copy the owner's own profile once. The original database is opened read-only and never written."""
+    settings = run.folder/'reglages.json'
+    source = json.loads(settings.read_text(encoding='utf8')).get('profil') if settings.is_file() else None
+    marker = data/'origine.json'
+    if not source or marker.is_file():
+        return
+    import sqlite3
+    data.mkdir(parents=True, exist_ok=True)
+    for leftover in ('learning.sqlite', 'learning.sqlite-wal', 'learning.sqlite-shm', 'learning.sqlite-journal'):
+        (data/leftover).unlink(missing_ok=True)
+    origin = sqlite3.connect(Path(source).resolve().as_uri()+'?mode=ro', uri=True)
+    copy = sqlite3.connect(data/'learning.sqlite')
+    try:
+        origin.backup(copy)
+        kept = [r[0] for r in copy.execute('SELECT id FROM learners')]
+        answers = copy.execute('SELECT COUNT(*) FROM items').fetchone()[0]
+    finally:
+        copy.close()
+        origin.close()
+    marker.write_text(json.dumps(dict(profils=kept, date=time.strftime('%Y-%m-%d %H:%M:%S'))), encoding='utf8')
+    run.note(f'{len(kept)} profil copié, {answers} réponses. Base d’origine ouverte en lecture seule.')
 
 
 def quiet_environment():
@@ -193,6 +217,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--local', action='store_true', help='loopback only, no tunnel')
     parser.add_argument('--resume', action='store_true', help='keep the code and temporary profiles of the previous run')
+    parser.add_argument('--fresh', action='store_true', help='forget what was recorded online and copy the profile again')
     parser.add_argument('--hours', type=float, default=14)
     parser.add_argument('--folder', type=Path, required=True)
     parser.add_argument('--cloudflared', type=Path)
@@ -225,9 +250,12 @@ def main():
     run.code = None
     if args.resume and saved.is_file():
         run.code = json.loads(saved.read_text(encoding='utf8'))['code']
-    else:
+    elif args.fresh:
         shutil.rmtree(data, ignore_errors=True)
     run.code = run.code or new_code()
+    bring_profile(run, data)
+    if (data/'learning.sqlite').is_file() and not args.resume:
+        shutil.copyfile(data/'learning.sqlite', data/'learning-avant-lancement.sqlite')
     run.note('Vérification de la version '+json.loads((ROOT/'release.json').read_text(encoding='utf8'))['revision'][:12])
     complete_runtime(run, args.runtime_source and args.runtime_source.resolve())
     from scripts.check_release import check
@@ -246,6 +274,8 @@ def main():
         port = sock.getsockname()[1]
         address = f'127.0.0.1:{port}'
         os.environ.update(JURY_HOST=address, JURY_PASSWORD=secrets.token_urlsafe(48), JURY_CODE=run.code, JURY_DATA=str(data))
+        marker = data/'origine.json'
+        os.environ['JURY_KEEP_PROFILES'] = ','.join(json.loads(marker.read_text(encoding='utf8'))['profils']) if marker.is_file() else ''
         app = create()
         saved.write_text(json.dumps({'code': run.code}), encoding='utf8')
         server = uvicorn.Server(uvicorn.Config(app, access_log=False, proxy_headers=False, server_header=False,
@@ -276,7 +306,6 @@ def main():
             if proc and proc.poll() is None:
                 proc.terminate()
             if run.exit == 0:
-                shutil.rmtree(data, ignore_errors=True)
                 saved.unlink(missing_ok=True)
                 (folder/'ACCES-PRIVE.txt').unlink(missing_ok=True)
             run.update(etat={0: 'arrêté', 75: 'redémarrage'}.get(run.exit, 'arrêt inattendu'), adresse=None, sessions=0)

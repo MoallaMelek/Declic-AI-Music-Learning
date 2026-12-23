@@ -60,8 +60,8 @@ def examine(run, root, probe=None):
             times.append(1000*(time.perf_counter()-t))
         steps['reactivite_ms'] = dict(mediane=round(statistics.median(times), 1), max=round(max(times), 1))
         c.headers.update(origin)
-        c.post('/api/learn/learners', json={'name': 'Contrôle automatique'}).raise_for_status()
-        learner = next(l['id'] for l in c.get('/api/learn/learners').json()['learners'] if l['name'] == 'Contrôle automatique')
+        c.post('/api/learn/learners', json={'name': 'Test de contrôle'}).raise_for_status()
+        learner = next(l['id'] for l in c.get('/api/learn/learners').json()['learners'] if l['name'] == 'Test de contrôle')
         base = '/api/atelier/'+learner
         try:
             page = root/'web/assets/omr/exemple.png'

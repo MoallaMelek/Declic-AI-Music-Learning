@@ -174,5 +174,6 @@ def create():
     code=os.environ.pop('JURY_CODE',None)
     if code:
         from deploy.jury_session import JurySession,content_policy
-        return JurySession(gate,code,content_policy(Path(__file__).resolve().parents[1]/'web'))
+        return JurySession(gate,code,content_policy(Path(__file__).resolve().parents[1]/'web'),
+                           keep=[x for x in os.environ.get('JURY_KEEP_PROFILES','').split(',') if x])
     return gate

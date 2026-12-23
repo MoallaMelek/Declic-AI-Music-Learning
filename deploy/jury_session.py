@@ -77,11 +77,12 @@ LOGIN_HEADERS = {'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 
 
 
 class JurySession:
-    def __init__(self, gate, code, policy, per_visitor=6, overall=60):
+    def __init__(self, gate, code, policy, per_visitor=6, overall=60, keep=()):
         self.gate, self.code, self.policy = gate, normalise(code).encode(), policy
         if len(self.code) < 16:
             raise ValueError('Access code too short')
         self.sessions = {}
+        self.keep = frozenset(keep)
         self.errors = collections.defaultdict(collections.deque)
         self.per_visitor, self.overall = per_visitor, overall
         self.logins = asyncio.Semaphore(8)
@@ -154,6 +155,8 @@ class JurySession:
             response = RedirectResponse('/connexion', 303, headers={**LOGIN_HEADERS, 'Clear-Site-Data': '"cookies", "storage"'})
             response.delete_cookie(self.cookie, path='/', secure=self.secure, httponly=True, samesite='strict')
             return await give(response)
+        if req.method == 'DELETE' and path.rstrip('/').removeprefix('/api/learn/learners/') in self.keep:
+            return await give(JSONResponse({'detail': 'Ce profil est protégé en ligne. Il se supprime uniquement sur l’ordinateur de son propriétaire.'}, 403, headers=LOGIN_HEADERS))
         if path == '/':
             return await give(RedirectResponse('/web/aujourdhui.html', 303, headers=LOGIN_HEADERS))
         headers = [(k, v) for k, v in scope['headers'] if k not in (b'authorization', b'cookie') and not k.startswith(b'cf-')]
