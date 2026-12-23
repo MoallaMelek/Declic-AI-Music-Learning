@@ -63,7 +63,7 @@
   function lesson(p, l) {
     const plan = p.next_plan || []; if (!plan.length || !l.initial_assessment_done) return null;
     return h('section', {class: 'block', 'aria-labelledby': 'todo'}, h('h2', {id: 'todo', text: 'Ta leçon du jour'}), h('p', {text: `Environ ${DS.minutes(plan)} minutes, choisies d’après tes dernières réponses.`}),
-      h('ol', {class: 'lesson'}, plan.slice(0, 4).map(b => h('li', {}, h('div', {}, h('h3', {text: titleOf(b.exercise)}), h('p', {text: reasonFr(b)})), h('a', {class: 'btn', href: `${SESSION}?exercise=${encodeURIComponent(b.exercise)}&level=${b.level}`, 'aria-label': `Faire seulement : ${titleOf(b.exercise)}`, text: 'Faire celui-ci'})))));
+      h('ol', {class: 'lesson'}, plan.slice(0, 4).map(b => h('li', {}, h('div', {}, h('h3', {text: titleOf(b.exercise)}), h('p', {text: reasonFr(b)})), h('a', {class: 'btn', href: `${SESSION}?exercise=${encodeURIComponent(b.exercise)}&level=${b.level}`, 'aria-label': `Faire celui-ci : ${titleOf(b.exercise)}`, text: 'Faire celui-ci'})))));
   }
 
   function welcome(ctx) {

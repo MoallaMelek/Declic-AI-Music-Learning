@@ -285,8 +285,8 @@
   function buildBar(page, immersive) {
     const nav = h('nav', {class: 'main-nav', 'aria-label': 'Navigation principale'},
       (page === 'labo' ? LAB : NAV).map(link(page)));
-    const profileBtn = h('button', {type: 'button', class: 'profile-btn', id: 'profile-btn', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-label': 'Profil et paramètres', onclick: toggleMenu},
-      h('span', {class: 'avatar', id: 'avatar', text: '?'}), h('span', {class: 'pname', id: 'pname', text: 'Profil'}), icon('down'));
+    const profileBtn = h('button', {type: 'button', class: 'profile-btn', id: 'profile-btn', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', onclick: toggleMenu},
+      h('span', {class: 'avatar', id: 'avatar', 'aria-hidden': 'true', text: '?'}), h('span', {class: 'pname', id: 'pname', text: 'Profil'}), h('span', {class: 'sr-only', text: ', profil et paramètres'}), icon('down'));
     const bar = h('header', {class: 'app-bar'}, h('div', {class: 'app-bar-in'},
       h('a', {class: 'wordmark', href: page === 'labo' ? '/web/labo.html' : '/web/aujourdhui.html', 'aria-label': page === 'labo' ? 'DÉCLIC, laboratoire' : 'DÉCLIC, accueil', translate: 'no'}, 'DÉCLIC'),
       immersive ? null : nav,
@@ -302,9 +302,6 @@
     const av = document.getElementById('avatar'), pn = document.getElementById('pname');
     if (av) av.textContent = name ? name.trim().charAt(0).toUpperCase() : '?';
     if (pn) pn.textContent = name || 'Choisir un profil';
-    document.getElementById('profile-btn')?.setAttribute('aria-label', (name || 'Choisir un profil') + ', profil et paramètres');
-    const btn = document.getElementById('profile-btn');
-    if (btn) btn.setAttribute('aria-label', name ? `Profil actif : ${name}. Changer de profil, paramètres` : 'Aucun profil actif. Choisir ou créer un profil');
   }
   function closeMenu(returnFocus = true) {
     if (!menuOpen) return;

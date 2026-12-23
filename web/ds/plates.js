@@ -29,7 +29,7 @@
   let stopLast = null;
   function example(id) {
     const [body, notes, bpm, say] = EXAMPLES[id] || []; if (!body) return null;
-    const box = h('button', {type: 'button', class: 'plate', 'aria-label': `Écouter un exemple : ${say}`}); box.append(svg(body), h('span', {class: 'plate-play'}, icon('play'), 'Écouter un exemple'));
+    const box = h('button', {type: 'button', class: 'plate'}, svg(body), h('span', {class: 'plate-play'}, icon('play'), 'Écouter un exemple', h('span', {class: 'sr-only', text: ` : ${say}`})));
     const light = i => box.querySelectorAll('[data-i]').forEach(e => e.classList.toggle('is-lit', Number(e.dataset.i) === i));
     const end = () => { light(-1); box.classList.remove('is-playing'); if (stopLast === end) stopLast = null; };
     box.addEventListener('click', () => {

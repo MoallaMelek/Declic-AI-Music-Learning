@@ -25,8 +25,8 @@
   }
   function card(e, p) {
     const levels = p.mastery.filter(m => m.exercise === e.id && m.status !== 'mesure'), f = p.frontier[e.id], go = l => `${SESSION}?exercise=${encodeURIComponent(e.id)}&level=${l}`, s = levels.length ? DS.viz.stairs(levels, f, go) : null;
-    const level = f && f.level != null ? f.level : 1, tried = levels.some(m => m.attempts);
+    const level = f && f.level != null ? f.level : 1, tried = levels.some(m => m.attempts), doing = !s ? 'Faire le test' : s.done === levels.length ? 'Réviser' : tried ? 'Continuer' : 'Découvrir';
     return h('article', {class: 'exo'}, DS.plates.example(e.id), h('div', {class: 'exo-say'}, h('h3', {text: titleOf(e.id)}), h('p', {text: WHAT[e.id] || ''}), s ? s.node : h('p', {class: 'fine', text: 'Un test à refaire de temps en temps.'}),
-      h('a', {class: 'btn', href: go(level), 'aria-label': `Commencer : ${titleOf(e.id)}`, text: !s ? 'Faire le test' : s.done === levels.length ? 'Réviser' : tried ? 'Continuer' : 'Découvrir'})));
+      h('a', {class: 'btn', href: go(level), 'aria-label': `${doing} : ${titleOf(e.id)}`, text: doing})));
   }
 })(window.DS);

@@ -39,7 +39,7 @@
       read.replaceChildren(h('strong', {text: dayLabel(d.key, true)}), ` : ${d.correct} bonne${d.correct > 1 ? 's' : ''} réponse${d.correct > 1 ? 's' : ''} sur ${d.answers}. `, list.length ? `Tu as franchi ${list.length > 1 ? `${list.length} étapes` : 'une étape'} : ${list.slice(0, 3).map(m => `« ${titleOf(m.exercise)} »`).join(', ')}${list.length > 3 ? ` et ${list.length - 3} autre${list.length > 4 ? 's' : ''}` : ''}.` : 'Pas de nouvelle étape : ce jour-là, tu as consolidé.');
     };
     cols = shown.map((d, i) => { const n = until(d.key), plus = got(d.key).length;
-      return h('button', {type: 'button', class: `climb-day${plus ? ' has-new' : ''}`, style: `--y:${52 + n / total * 182}px`, 'aria-pressed': 'false', 'aria-label': `${dayLabel(d.key, true)} : ${n} étape${n > 1 ? 's' : ''} franchie${n > 1 ? 's' : ''} en tout${plus ? `, dont ${plus} ce jour-là` : ''}`, onclick: () => show(i)},
+      return h('button', {type: 'button', class: `climb-day${plus ? ' has-new' : ''}`, style: `--y:${52 + n / total * 182}px`, 'aria-pressed': 'false', onclick: () => show(i)}, h('span', {class: 'sr-only', text: `${dayLabel(d.key, true)} : ${n} étape${n > 1 ? 's' : ''} franchie${n > 1 ? 's' : ''} en tout${plus ? `, dont ${plus} ce jour-là` : ''}`}),
         h('i', {class: 'bar'}), plus ? h('span', {class: 'plus', text: `+${plus}`}) : null, h('i', {class: 'head'}), h('small', {text: dayLabel(d.key)})); });
     let timers = [];
     const listen = h('button', {type: 'button', class: 'btn', onclick: () => {
@@ -143,7 +143,7 @@
   const SHORT = {hauteur: 'Aigu et grave', intervalles: 'Écarts', accords: 'Accords', memoire: 'Mélodies', reproduction: 'Rejouer', pulsation: 'Tempo', rythme: 'Rythmes', lecture: 'Lecture', tonalite: 'Fin de phrase'}, PITCH = [60, 62, 64, 65, 67, 69, 71, 72, 74];
   function skillKeys(rows, href) {
     const name = h('strong', {class: 'big-fact'}), say = h('p', {class: 'lead'}), marks = h('span'), go = h('a', {class: 'btn btn-primary btn-big', text: 'S’entraîner'});
-    const keys = rows.map(({s, last, g}, i) => { const ok = last.filter(Boolean).length; return h('button', {type: 'button', class: `sk is-${g}`, style: `--v:${last.length ? ok / last.length : 0}`, 'aria-pressed': 'false', 'aria-label': `${DS.SKILL[s.id]} : ${last.length ? `${ok} bonnes réponses sur ${last.length}` : 'pas encore essayé'}`, onclick: () => { DS.notes.piano.note(PITCH[i % 9], .9); show(i); }},
+    const keys = rows.map(({s, last, g}, i) => { const ok = last.filter(Boolean).length; return h('button', {type: 'button', class: `sk is-${g}`, style: `--v:${last.length ? ok / last.length : 0}`, 'aria-pressed': 'false', onclick: () => { DS.notes.piano.note(PITCH[i % 9], .9); show(i); }}, h('span', {class: 'sr-only', text: `${DS.SKILL[s.id]} : ${last.length ? `${ok} bonne${ok > 1 ? 's' : ''} réponse${ok > 1 ? 's' : ''} sur ${last.length}` : 'pas encore essayé'}`}),
       h('i', {'aria-hidden': 'true'}), h('b', {text: last.length ? `${ok}/${last.length}` : '–'}), h('span', {text: SHORT[s.id] || s.label})); });
     function show(i) { const {s, last, g} = rows[i], ok = last.filter(Boolean).length; keys.forEach((k, j) => k.setAttribute('aria-pressed', String(i === j))); name.textContent = DS.SKILL[s.id] || s.label;
       say.textContent = last.length ? `${WORD[g]}. ${ok} bonne${ok > 1 ? 's' : ''} réponse${ok > 1 ? 's' : ''} sur tes ${last.length} dernières.` : 'Pas encore essayé.'; marks.replaceChildren(last.length ? answerDots(last) : ''); go.href = href(rows[i]); go.setAttribute('aria-label', `S’entraîner : ${DS.SKILL[s.id]}`); }
