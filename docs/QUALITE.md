@@ -7,7 +7,7 @@
 |---|---|---|
 | Suite de tests | 67 fichiers, Linux, même PC | 867 réussis, 5 sautés (fichiers externes absents), 0 échec |
 | Toutes les pages, ordinateur et téléphone | Chromium réel, connexion comprise | aucune erreur, aucun débordement |
-| Même contenu que l'original | réponses de 36 routes comparées à ta version d'origine | identiques, hors révision Git affichée |
+| Même contenu que l'original | réponses de 36 routes comparées à ta version d'origine | mêmes résultats ; seuls des identifiants de version et l’absence des enregistrements d’étude diffèrent |
 | Lecture → correction → export → pratique | Chromium réel | réussi, une et deux voix |
 | Mise en ligne | contrôle par l'adresse publique : TLS, refus, connexion, 123 notes, trois exports, déconnexion | réussi à chaque version |
 | Reprise | application relancée, même adresse | réussi à chaque mise à jour |
