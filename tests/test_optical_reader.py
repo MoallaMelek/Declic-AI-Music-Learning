@@ -199,3 +199,34 @@ def test_unreadable_page_says_what_to_do(env):  # noqa: F811
             break
         time.sleep(.25)
     assert job['state'] == 'failed' and 'portée' in job['message']
+
+
+TWO = [('head_half', 220, 7, 'up'), ('head_black', 220, 2, 'down'), ('head_black', 320, 1, 'down'), ('head_black', 420, 6, 'up'), ('head_black', 420, 3, 'down'), ('bar', 520)]
+
+
+@pytest.mark.parametrize('lean,fade', [(0, 1), (1, .8)])
+def test_two_voices_are_told_apart_by_their_stems(lean, fade):
+    bar = read(page(HEADER+TWO+BAR[-2:], lean=lean, fade=fade))['parts'][0]['measures'][0]
+    assert text.bar_text(bar['events']) == 'E5/2 D5/4 // G4/4 F4/4 A4/4'
+    assert bar['status'] == 'complete' and bar['voices'] and bar['total'] == 3
+
+
+def test_voices_that_disagree_go_to_review():
+    bar = read(page(HEADER+[s for s in TWO if s[1] != 320]+BAR[-2:]))['parts'][0]['measures'][0]
+    assert bar['voices'] and bar['status'] == 'to_review'
+
+
+def test_one_head_with_two_stems_belongs_to_both_voices():
+    bar = read(page(HEADER+[('head_black', 220, 4, 'up'), ('head_black', 220, 4, 'down')]+[s for s in TWO if s[1] > 220 and s[0] != 'bar']
+                    + [('head_black', 320, 6, 'up'), ('bar', 520)]+BAR[-2:]))['parts'][0]['measures'][0]
+    assert text.bar_text(bar['events']) == 'B4/4 D5/4 D5/4 // B4/4 F4/4 A4/4'
+
+
+def test_two_voices_round_trip_and_refuse_unequal_lengths():
+    music, xml, midi = native()
+    part = [dict(clef=('G', 2, 0), fifths=0, measures=['E5/2 D5/4 // G4/4 F4/4 A4/4', 'C5/2.'])]
+    out = text.compose(music, xml, midi, 'x', part, 3, 4)
+    assert out['notes'] == 6 and out['xml'].count('<voice>2</voice>') == 3
+    for bad in ('E5/2 D5/4 // G4/4', 'E5/2. //', 'C5/2. // C4/2. // C3/2.'):
+        with pytest.raises(ValueError):
+            text.compose(music, xml, midi, 'x', [dict(part[0], measures=[bad])], 3, 4)

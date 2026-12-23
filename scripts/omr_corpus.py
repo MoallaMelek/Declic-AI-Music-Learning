@@ -62,6 +62,63 @@ def excerpt(xml, rng, bars, piano=False):
     return ET.tostring(root, encoding='unicode')
 
 
+def closed_score(xml, bars):
+    """Four published voices on two staves, as in a hymn book or simple piano music: two stems share each staff."""
+    root = ET.fromstring(xml)
+    parts = root.findall('part')
+    if root.tag != 'score-partwise' or len(parts) != 4:
+        return None
+    voices = [[list(m) for m in p.findall('measure')[:bars]] for p in parts]
+    if len({len(v) for v in voices}) != 1 or not voices[0]:
+        return None
+    out = ET.Element('score-partwise', version='3.1')
+    ET.SubElement(ET.SubElement(ET.SubElement(out, 'part-list'), 'score-part', id='P1'), 'part-name').text = 'Piano'
+    target, divisions = ET.SubElement(out, 'part', id='P1'), [1]*4
+    for i in range(len(voices[0])):
+        measure = ET.SubElement(target, 'measure', number=str(i+1))
+        for k, v in enumerate(voices):
+            for d in [d for item in v[i] if item.tag == 'attributes' for d in item.findall('divisions')]:
+                divisions[k] = int(d.text)
+        if len(set(divisions)) != 1:
+            return None
+        for item in voices[0][i]:
+            if item.tag == 'attributes':
+                keep = ET.SubElement(measure, 'attributes')
+                keep.extend(x for x in item if x.tag in ('divisions', 'key', 'time'))
+                if i == 0:
+                    ET.SubElement(keep, 'staves').text = '2'
+                    for number, sign, line in ((1, 'G', 2), (2, 'F', 4)):
+                        clef = ET.SubElement(keep, 'clef', number=str(number))
+                        ET.SubElement(clef, 'sign').text, ET.SubElement(clef, 'line').text = sign, str(line)
+        lengths = []
+        for k, v in enumerate(voices):
+            if k:
+                ET.SubElement(ET.SubElement(measure, 'backup'), 'duration').text = str(lengths[-1])
+            total = 0
+            for item in v[i]:
+                if item.tag in ('backup', 'forward'):
+                    return None
+                if item.tag != 'note':
+                    continue
+                if item.find('grace') is not None or item.find('time-modification') is not None or '.' in (item.findtext('pitch/alter') or ''):
+                    return None
+                if item.find('chord') is None:
+                    total += int(item.findtext('duration'))
+                note = ET.SubElement(measure, 'note')
+                for tag in ('chord', 'pitch', 'rest', 'duration'):
+                    note.extend(item.findall(tag))
+                ET.SubElement(note, 'voice').text = str(k+1)
+                for tag in ('type', 'dot', 'accidental'):
+                    note.extend(item.findall(tag))
+                ET.SubElement(note, 'stem').text = 'up' if k % 2 == 0 else 'down'
+                ET.SubElement(note, 'staff').text = str(k//2+1)
+                note.extend(item.findall('beam'))
+            lengths.append(total)
+        if len(set(lengths)) != 1:
+            return None
+    return ET.tostring(out, encoding='unicode')
+
+
 def render(xml, path, font='Leipzig', width=2100, scale=55, zoom=1.6):
     import pymupdf as fitz, verovio
     tk = verovio.toolkit()
@@ -89,10 +146,11 @@ def main():
     a.add_argument('--bars', type=int, default=8)
     a.add_argument('--fonts', default='Leipzig')
     a.add_argument('--piano', action='store_true')
+    a.add_argument('--closed', action='store_true', help='four-part works on two staves, two voices each')
     a.add_argument('--seed', type=int, default=20261222)
     o = a.parse_args()
     o.out.mkdir(parents=True, exist_ok=True)
-    rng = random.Random(f'{o.seed}-{o.split}-{o.piano}')
+    rng = random.Random(f'{o.seed}-{o.split}-{o.piano}'+('-closed' if o.closed else ''))
     from axis7.mxl import read_mxl
     fonts, made = o.fonts.split(','), []
     with zipfile.ZipFile(o.archive) as z:
@@ -102,7 +160,8 @@ def main():
             if len(made) >= o.count:
                 break
             try:
-                xml = excerpt(read_mxl(z.read(name)), rng, o.bars, o.piano)
+                raw = read_mxl(z.read(name))
+                xml = closed_score(raw, o.bars) if o.closed else excerpt(raw, rng, o.bars, o.piano)
             except (ValueError, KeyError, ET.ParseError):
                 continue
             if not xml:

@@ -30,16 +30,20 @@ def split(duration):
 
 
 def bar_text(events):
-    words = []
-    for e in events:
-        head = '+'.join(p['step']+SIGN.get(p['alter'], '')+str(p['octave']) for p in e['pitches']) or 'R'
-        values = split(e['duration'])
-        words.append(head+'/'+values[0])
-        words.extend('R/'+v for v in values[1:])
-    return ' '.join(words)
+    """Two voices of one staff are separated by `//`, the upper one first."""
+    lines = []
+    for voice in sorted({e.get('voice', 1) for e in events}):
+        words = []
+        for e in (e for e in events if e.get('voice', 1) == voice):
+            head = '+'.join(p['step']+SIGN.get(p['alter'], '')+str(p['octave']) for p in e['pitches']) or 'R'
+            values = split(e['duration'])
+            words.append(head+'/'+values[0])
+            words.extend('R/'+v for v in values[1:])
+        lines.append(' '.join(words))
+    return ' // '.join(lines)
 
 
-def parse_bar(text, where):
+def parse_line(text, where):
     out = []
     for word in text.split():
         m = WORD.fullmatch(word)
@@ -57,6 +61,15 @@ def parse_bar(text, where):
     return out
 
 
+def parse_bar(text, where):
+    lines = [parse_line(line, where) for line in text.split('//')]
+    if len(lines) > 2 or len(lines) == 2 and not all(lines):
+        raise ValueError(f'{where} : deux voix au maximum, séparées par « // », et aucune vide.')
+    if len({sum((d for d, _ in line), Fraction()) for line in lines}) > 1:
+        raise ValueError(f'{where} : les deux voix n’ont pas la même durée.')
+    return lines
+
+
 def compose(music, xml, midi, title, parts, beats, unit, bpm=None):
     """Reviewed score. Bars may be short (pickup, repeat), never longer than the meter, and equal across staves."""
     if unit not in (1, 2, 4, 8, 16) or not 1 <= beats <= 16:
@@ -72,7 +85,7 @@ def compose(music, xml, midi, title, parts, beats, unit, bpm=None):
               for k, p in enumerate(parts)]
     lengths = []
     for i in range(count):
-        totals = {sum((d for d, _ in staff[i]), Fraction()) for staff in parsed if staff[i]}
+        totals = {sum((d for d, _ in staff[i][0]), Fraction()) for staff in parsed if staff[i][0]}
         if any(t > meter for t in totals):
             raise ValueError(f'Mesure {i+1} : {float(max(totals)):g} temps de noire écrits, {float(meter):g} au maximum en {beats}/{unit}.')
         if len(totals) > 1:
@@ -84,17 +97,20 @@ def compose(music, xml, midi, title, parts, beats, unit, bpm=None):
     for k, staff in enumerate(parsed):
         part_id, number = ('P1', k+1) if piano else (f'P{k+1}', 1)
         t = Fraction()
-        for i, signs in enumerate(staff):
+        for i, (lane, signs) in ((i, x) for i, lines in enumerate(staff) for x in enumerate(lines)):
             at = t
+            voice = str(2*k+lane+1) if piano else str(lane+1)
             for duration, notes in signs:
                 for step, alter, octave in notes or [(None, None, None)]:
                     pitch = {} if step is None else dict(midi_pitch=music.pitch_number(step, octave, alter), step=step, octave=octave, alter=alter)
                     if pitch and not 0 <= pitch['midi_pitch'] <= 127:
                         raise ValueError(f'Mesure {i+1} : hauteur hors limites.')
-                    events.append(music.Event(f'r{len(events)}', part_id, str(i+1), number, str(k+1) if piano else '1', at, duration, **pitch))
+                    events.append(music.Event(f'r{len(events)}', part_id, str(i+1), number, voice, at, duration, **pitch))
                     if len(events) > MAX_SIGNS:
                         raise ValueError('Partition trop longue. Découpe-la en plusieurs passages.')
                 at += duration
+            if lane < len(staff[i])-1:
+                continue
             if not piano or k == 0:
                 bars.append(music.Measure(part_id, str(i+1), t, lengths[i], implicit=lengths[i] < meter))
             t += lengths[i]
@@ -112,7 +128,7 @@ def compose(music, xml, midi, title, parts, beats, unit, bpm=None):
     data = xml.write_musicxml(score)
 
     def timeline(s):
-        return sorted((e.part_id, e.staff, e.start, e.duration, -1 if e.midi_pitch is None else e.midi_pitch) for e in s.events)
+        return sorted((e.part_id, e.staff, e.voice, e.start, e.duration, -1 if e.midi_pitch is None else e.midi_pitch) for e in s.events)
     # Read our own file back: an export that does not say the same thing is never delivered.
     if timeline(xml.read_musicxml(data)) != timeline(score):
         raise ValueError('La relecture du fichier MusicXML ne correspond pas à la saisie.')

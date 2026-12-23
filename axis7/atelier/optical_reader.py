@@ -7,10 +7,10 @@ A bar is `complete` only when what was read fills the time signature exactly. A 
 alternative reading is `deduced`; every other bar is `to_review` and is never presented as recognised.
 No score is a calibrated probability.
 """
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from fractions import Fraction
 from functools import lru_cache
-from itertools import combinations
+from itertools import combinations, product
 from pathlib import Path
 
 import cv2
@@ -39,7 +39,7 @@ class Strip:
     thickness: int
     to_image: callable
     strokes: np.ndarray = None        # binary plus thin, faint vertical strokes (stems on a photograph)
-    rows: list = field(default_factory=list)
+    shared: bool = False              # another staff of the same system prints into the space around this one
 
 
 @dataclass
@@ -56,6 +56,7 @@ class Note:
     dots: int = 0
     dot_margin: float = 1.
     alter: int | None = None
+    second: tuple | None = None       # x and tip of an opposite stem on the same head: two voices in unison
 
 
 @lru_cache(1)
@@ -436,6 +437,48 @@ def read_header(strip, first):
     return clef, best_key, meter, max(end, meter_end)
 
 
+@lru_cache(8)
+def small_clefs(sign):
+    out = []
+    for image, (_, oy) in glyphs()['clef_'+sign]:
+        for k in (.67, .75):
+            out.append((cv2.resize(image, None, fx=k, fy=k, interpolation=cv2.INTER_AREA), int(round(oy*k))))
+    return out
+
+
+def find_clefs(strip, x0):
+    """Smaller clefs printed in the middle of a line. Everything after them reads differently."""
+    found = []
+    for sign, steps in (('G', (2,)), ('F', (6,)), ('C', (4, 6))):
+        for step in steps:
+            for image, oy in small_clefs(sign):
+                top = int(round(row(step)))+oy
+                area = strip.ink[max(0, top-2):top+image.shape[0]+2, x0:]
+                if area.shape[1] <= image.shape[1]:
+                    continue
+                result = cv2.matchTemplate(area, compose(image, top, strip.thickness), cv2.TM_CCOEFF_NORMED).max(0)
+                for i in np.flatnonzero(result > .74):
+                    found.append((float(result[i]), x0+int(i), image.shape[1], sign, step))
+    kept = []
+    for score, x, w, sign, step in sorted(found, reverse=True):
+        if all(abs(x-k['x']) > 2*S for k in kept):
+            kept.append(dict(x=x, end=x+w, sign=sign, step=step, octave=0, score=score))
+    return sorted(kept, key=lambda k: k['x'])
+
+
+def tied(bare, a, b):
+    """A thin unbroken curve from one head to the next, above or below them."""
+    left, right = int(a.x+.8*S), int(b.x-.8*S)
+    if a.step != b.step or right-left < .6*S:
+        return False
+    y = row(a.step)
+    for near, far in ((y-1.9*S, y-.15*S), (y+.15*S, y+1.9*S)):
+        band = bare[max(0, int(near)):int(far), left:right]
+        if band.size and band.any(0).mean() > .88 and .03 < band.mean() < .3:
+            return True
+    return False
+
+
 def read_meter(strip, start):
     limit = start+int(4.2*S)
     options = []
@@ -568,9 +611,48 @@ def attach_stems(strip, notes):
         if not options:
             continue
         length, direction, x, tip = max(options)
+        if (direction == 'up') != (x > n.x):
+            # A head pushed aside by the other voice touches that voice's stem: its own stem comes first.
+            own = [o for o in options if o[0] >= 2.9 and (o[1] == 'up') == (o[2] > n.x) and not any(
+                abs(abs(m.x-n.x)-1.15*S) < .35*S and (m.step-n.step)*(1 if o[1] == 'up' else -1) > 2 for m in notes)]
+            if own:
+                length, direction, x, tip = max(own)
+        proper = [o for o in options if o[0] >= 2.7 and (o[1] == 'up') == (o[2] > n.x)]
+        if len(proper) == 2:
+            # Two heads of two voices may touch: the ink then runs from one into the stem of the other.
+            free = [o for o in proper if not any(m is not n and abs(m.x-n.x) < .9*S and 0 < (m.step-n.step)*(1 if o[1] == 'up' else -1) < 4 for m in notes)]
+            if len(free) == 1:
+                length, direction, x, tip = free[0]
+            elif len(free) == 2 and min(o[0] for o in proper) >= 2.7:
+                length, direction, x, tip = max(free)
+                n.second = min(free)[1:]
         if length >= 2.2:
             n.stem, n.stem_x, n.tip = direction, x, tip
+            if length > 4.2 and strip.shared:
+                n.tip = open_end(strip, n)
     return notes
+
+
+def open_end(strip, n):
+    """Averaging joins a stem to the one printed just past its end: stop at the first real gap."""
+    sign, gap = -1 if n.stem == 'up' else 1, 0
+    column = strip.binary[:, max(0, n.stem_x-1):n.stem_x+2].any(1)
+    y = int(row(n.step)+sign*2.4*S)
+    while 0 < y < H-1 and (y-n.tip)*sign < 0:
+        gap = 0 if column[y] else gap+1
+        if gap >= 4:
+            return y-sign*gap
+        y += sign
+    return n.tip
+
+
+def split_unisons(notes, bars):
+    """One head with a stem up and a stem down belongs to two voices: it is read twice, once for each stem."""
+    twins = []
+    for n in notes:
+        if n.second and all(abs(n.second[1]-b['x']) > .4*S for b in bars):
+            twins.append(replace(n, stem=n.second[0], stem_x=n.second[1], tip=n.second[2], second=None))
+    return notes+twins
 
 
 def slab_count(strip, column, a, b, upward=True):
@@ -593,16 +675,24 @@ def slab_count(strip, column, a, b, upward=True):
 
 
 def read_flags(strip, notes):
+    probes = {}
     for n in notes:
         if n.kind != 'black' or not n.stem:
             continue
         sign = 1 if n.stem == 'up' else -1
         reach = max(1.*S, min(abs(row(n.step)-n.tip)-1.1*S, 2.5*S))
         a, b = sorted((int(n.tip-sign*.4*S), int(n.tip+sign*reach)))
-        sides = {}
-        for side in (-1, 1):
-            counts = [slab_count(strip, int(n.stem_x+side*o*S), a, b, n.stem == 'up') for o in (.45, .6, .75, .9)]
-            sides[side] = sorted(counts)[1]
+        sides = {side: sorted(slab_count(strip, int(n.stem_x+side*o*S), a, b, n.stem == 'up') for o in (.45, .6, .75, .9))[1] for side in (-1, 1)}
+        probes[id(n)] = (n, sides, a, b)
+
+    def linked(n, side):
+        """A beam always has another stem at its far end."""
+        return any(m is not n and 0 < (m.stem_x-n.stem_x)*side < 14*S and other[-side] and (m.stem != n.stem or abs(m.tip-n.tip) < 4*S)
+                   for m, other, _, _ in probes.values())
+    for n, sides, a, b in probes.values():
+        # With two voices, a sign of the other one can print beside this stem. Alone, every probe is trusted: photographs lose ends.
+        if shares_staff([m for m in notes if abs(m.x-n.x) < 10*S]) and not any(sides[side] and linked(n, side) for side in (-1, 1)):
+            sides = {-1: 0, 1: 0}
         beams = max(sides.values())
         flags = []
         for k in (1, 2, 3):
@@ -610,8 +700,9 @@ def read_flags(strip, notes):
             score = max(best_in(strip, name, n.tip+d, n.stem_x-3, n.stem_x+int(1.9*S), 3)[0] for d in (0,))
             flags.append((score, k))
         flags.sort(reverse=True)
-        real = sides[-1] == 0 and flags[0][0] > .6 and max(
-            printed(strip, f'flag_{n.stem}_{flags[0][1]}', n.stem_x+dx, n.tip+dy, 3) for dx in (-2, 0, 2) for dy in (0,)) > .4
+        ink = max(printed(strip, f'flag_{n.stem}_{flags[0][1]}', n.stem_x+dx, n.tip, 3) for dx in (-2, 0, 2)) if flags[0][0] > .44 else 0
+        # Shorter flags than the known drawings correlate less, but their ink is exactly where a flag prints.
+        real = sides[-1] == 0 and (flags[0][0] > .6 and ink > .3 or ink > .42)
         if real:
             n.flags, n.flag_margin = flags[0][1], flags[0][0]-flags[1][0]
         else:
@@ -679,9 +770,10 @@ def attach_accidentals(strip, notes, left, bars):
     """An accidental stands just before its head, after any earlier head or bar line."""
     fences = sorted([b['end']+.3*S for b in bars]+[left])
     for n in notes:
-        x1 = n.x-.55*S
+        # An accidental stands before both heads when a second pushes one of them aside.
+        x1 = min([n.x]+[o.x for o in notes if .8*S < n.x-o.x < 1.4*S and abs(o.step-n.step) == 1])-.55*S
         left = max([f for f in fences if f < n.x-.9*S], default=left)
-        left = max([left]+[o.x+.55*S for o in notes if o.x < n.x-1.1*S and abs(o.step-n.step) < 5])
+        left = max([left]+[o.x+.55*S for o in notes if o.x < x1-.55*S and abs(o.step-n.step) < 5])
         if x1-left < .5*S:
             continue
         best = (0, None)
@@ -690,7 +782,7 @@ def attach_accidentals(strip, notes, left, bars):
             gap = x1-(x+w)
             if gap > 1.5*S:
                 score -= .1
-            if score > best[0] and score > .6 and printed(strip, name, x, row(n.step)) > .42:
+            if score > best[0] and score > .6 and printed(strip, name, x, row(n.step)) > .27:
                 best = (score, value)
         if best[0] > .68:
             n.alter = best[1]
@@ -708,6 +800,14 @@ def is_stem(strip, note, x):
     return columns.any(1).mean() < .9
 
 
+def on_accidental(strip, n, x):
+    for name in ('acc_natural', 'acc_sharp', 'acc_flat'):
+        score, at, width = best_in(strip, name, row(n.step), x-.9*S, x+1.5*S, 2, ledger_rows(n.step))
+        if score > .8 and at-1 <= x <= at+width+1 and printed(strip, name, at, row(n.step)) > .5:
+            return True
+    return False
+
+
 def find_bars(strip, notes, x0):
     # A page seen at an angle leans its bar lines by a few pixels between the first and the fifth line.
     solid = cv2.dilate(strip.strokes[TOP:TOP+4*S+1].astype(np.uint8), np.ones((1, 2), np.uint8))
@@ -723,7 +823,10 @@ def find_bars(strip, notes, x0):
         x = float(g.mean())
         if x < x0 or len(g) > .8*S:
             continue
-        if any(is_stem(strip, n, x) for n in notes):
+        if any(is_stem(strip, n, x) or n.stem and n.score > .75 and abs(n.x-x) < .72*S for n in notes):
+            continue
+        # The upright of an accidental can line up with a flag above it.
+        if any(.6*S < n.x-x < 3*S and on_accidental(strip, n, x) for n in notes):
             continue
         connected = above[g].mean() > .8 or below[g].mean() > .8
         bars.append(dict(x=x, width=len(g), connected=bool(connected), heavy=len(g) > .32*S))
@@ -734,6 +837,50 @@ def find_bars(strip, notes, x0):
         else:
             merged.append(dict(b, end=b['x']))
     return merged
+
+
+def stands_alone(strip, y, left, right):
+    """A half or whole rest is a short block. A beam at the same height goes on to its next stem."""
+    return all(strip.ink[y-2:y+3, max(0, a):b].mean() < .5 for a, b in ((left-int(.55*S), left-int(.2*S)), (right+int(.2*S), right+int(.55*S))) if b > 0)
+
+
+def two_voices(p, q):
+    """Stems pointing apart at the same place."""
+    return abs(q['x']-p['x']) < 1.25*S and not p['rest'] and not q['rest'] and p['stem'] and q['stem'] and p['stem'] != q['stem']
+
+
+def voice_rests(strip, notes, bars, x0, spans):
+    """Rests of one voice among two: pushed above or below the middle, often over or under a note of the other voice."""
+    found = []
+    for name, value, home, threshold in (('rest_quarter', 'quarter', 4, .68), ('rest_8', '8', 4, .72), ('rest_16', '16', 4, .72),
+                                         ('rest_half', 'half', 4, .76), ('rest_whole', 'whole', 6, .76)):
+        for shift in (-8, -6, -5, -4, -3, -2, 2, 3, 4, 5, 6, 8):
+            y = row(home+shift)
+            for a, b in spans:
+                score, width = correlate(strip, name, y, max(x0, a), b, 1)
+                peak = (score > threshold) & (score >= cv2.dilate(score[None], np.ones((1, 9), np.uint8))[0])
+                for i in np.flatnonzero(peak):
+                    left, right = max(x0, int(a))+int(i), max(x0, int(a))+int(i)+int(width[i])
+                    if any(left-2 <= m['x'] <= right+2 for m in bars) or any(
+                            right > n.x-.55*S and left < n.x+.55*S and abs(row(n.step)-y) < 1.35*S for n in notes) or any(
+                            n.stem and left-1 <= n.stem_x <= right+1 and min(n.tip, row(n.step)) < y+S and max(n.tip, row(n.step)) > y-S for n in notes):
+                        continue
+                    if value in ('half', 'whole'):
+                        if home+shift > 9 or home+shift < -1:
+                            continue
+                        side = -1 if value == 'half' else 1
+                        on, off = int(y+side*.27*S), int(y-side*.27*S)
+                        if strip.ink[on-2:on+3, left+3:right-3].mean() < .85 or strip.ink[off-1:off+2, left+3:right-3].mean() > .5 or not stands_alone(strip, on, left, right):
+                            continue
+                    elif printed(strip, name, left, y) < .4:
+                        continue
+                    found.append(dict(score=float(score[i]), kind=value, x=(left+right)/2, x0=left, x1=right, dots=0, side=1 if shift > 0 else -1, y=y))
+    found.sort(key=lambda r: -r['score'])
+    kept = []
+    for r in found:
+        if all(r['x1'] < o['x0'] or r['x0'] > o['x1'] or abs(r['y']-o['y']) > 2.4*S for o in kept):
+            kept.append(r)
+    return kept
 
 
 def find_rests(strip, notes, bars, x0):
@@ -756,7 +903,7 @@ def find_rests(strip, notes, bars, x0):
                 y = int(row(step)-.27*S if name == 'rest_half' else row(step)+.27*S)
                 inside = strip.ink[y-2:y+3, a+3:b-3].mean()
                 other = int(row(step)+.27*S if name == 'rest_half' else row(step)-.27*S)
-                if inside < .85 or strip.ink[other-1:other+2, a+3:b-3].mean() > .5:
+                if inside < .85 or strip.ink[other-1:other+2, a+3:b-3].mean() > .5 or not stands_alone(strip, y, a, b):
                     continue
             found.append(dict(score=float(score[i]), kind=value, x=(a+b)/2, x0=a, x1=b, dots=0))
     found.sort(key=lambda r: -r['score'])
@@ -847,13 +994,55 @@ def balance(symbols, target, edge=False):
     return [dotted(v, d) for _, v, d in first], [], 'to_review'
 
 
-def read_staff(gray, staff, above, below, first):
+def shares_staff(notes):
+    return any(abs(p.x-q.x) < 1.25*S and p.stem and q.stem and p.stem != q.stem for p in notes for q in notes)
+
+
+def open_staff(gray, staff, above, below, first, shared=False):
     strip = rectify(gray, staff, above, below)
+    strip.shared = shared
     clef, fifths, meter, header = read_header(strip, first)
     left = header+int(.25*S)
-    notes = find_heads(strip, left, strip.ink.shape[1])
+    changes = find_clefs(strip, left)
+    notes = [n for n in find_heads(strip, left, strip.ink.shape[1]) if not any(c['x']-.2*S < n.x < c['end']+.2*S for c in changes)]
     attach_stems(strip, notes)
     notes = [n for n in notes if n.stem or n.kind != 'black' and (n.kind == 'whole' or n.score > .8)]
+    return dict(strip=strip, clef=clef, fifths=fifths, meter=meter, header=header, notes=notes, changes=changes)
+
+
+def ledger_evidence(strip, note):
+    """How well the short lines beside a head say that it hangs from this staff and not from its neighbour."""
+    rows = ledger_rows(note.step)
+    if not rows:
+        return .2
+    lit = []
+    for y in rows:
+        for side in (-1, 1):
+            a, b = sorted((int(note.x+side*.66*S), int(note.x+side*.86*S)))
+            area = strip.ink[max(0, int(y)-2):int(y)+3, max(0, a):b+1]
+            lit.append(float(area.max(0).mean()) if area.size else 0.)
+    return .6*(float(np.mean(lit))-.5)
+
+
+def settle(upper, lower):
+    """Two staves of one system share the space between them: a head seen from both sides belongs to one."""
+    scale = np.hypot(*np.subtract(upper['strip'].to_image(S, TOP), upper['strip'].to_image(2*S, TOP)))
+    here = [(n, upper['strip'].to_image(n.x, row(n.step))) for n in upper['notes'] if n.step < 1]
+    there = [(n, lower['strip'].to_image(n.x, row(n.step))) for n in lower['notes'] if n.step > 7]
+    lost = {id(upper): set(), id(lower): set()}
+    for n, (x, y) in here:
+        for m, (u, v) in there:
+            if abs(x-u) < .7*scale and abs(y-v) < .7*scale:
+                mine = n.score+ledger_evidence(upper['strip'], n)
+                other = m.score+ledger_evidence(lower['strip'], m)
+                lost[id(lower) if mine >= other else id(upper)].add(id(m if mine >= other else n))
+    for side in (upper, lower):
+        side['notes'] = [n for n in side['notes'] if id(n) not in lost[id(side)]]
+
+
+def read_staff(opened):
+    strip, header, notes = opened['strip'], opened['header'], opened['notes']
+    left = header+int(.25*S)
     for n in notes:
         if n.kind == 'half' and not n.stem:
             n.kind = 'whole'
@@ -861,11 +1050,18 @@ def read_staff(gray, staff, above, below, first):
             n.kind = 'half'
     bars = find_bars(strip, notes, left)
     notes = [n for n in notes if all(abs(n.x-b['x']) > .35*S for b in bars)]
+    notes = split_unisons(notes, bars)
     read_flags(strip, notes)
     rests = find_rests(strip, notes, bars, left)
-    attach_dots(notes, rests, small_dots(without_lines(strip)), [b[k] for b in bars for k in ('x', 'end')])
+    edges = [left]+[b['x'] for b in bars]+[strip.ink.shape[1]]
+    double = [(a, b) for a, b in zip(edges, edges[1:]) if shares_staff([n for n in notes if a < n.x < b])]
+    if double:
+        rests += voice_rests(strip, notes, bars, left, double)
+    bare = without_lines(strip)
+    attach_dots(notes, rests, small_dots(bare), [b[k] for b in bars for k in ('x', 'end')])
     attach_accidentals(strip, notes, header, bars)
-    return dict(strip=strip, clef=clef, fifths=fifths, meter=meter, notes=notes, rests=rests, bars=bars, header=header)
+    rests = [r for r in rests if not any(c['x']-2 < r['x'] < c['end']+2 for c in opened['changes'])]
+    return dict(opened, notes=notes, rests=rests, bars=bars, bare=bare)
 
 
 def to_symbols(read):
@@ -876,8 +1072,54 @@ def to_symbols(read):
         items.append(dict(x=float(np.mean([n.x for n in g])), rest=False, kind=lead.kind, flags=lead.flags, stem=lead.stem,
                           flag_margin=lead.flag_margin, base=base, dots=max(n.dots for n in g), notes=sorted(g, key=lambda n: n.step)))
     for r in read['rests']:
-        items.append(dict(x=r['x'], rest=True, kind=r['kind'], base=VALUES[r['kind']], dots=r['dots'], stem=None, flags=0, flag_margin=1.))
+        items.append(dict(x=r['x'], rest=True, kind=r['kind'], base=VALUES[r['kind']], dots=r['dots'], stem=None, flags=0, flag_margin=1., side=r.get('side', 0)))
     return sorted(items, key=lambda i: i['x'])
+
+
+def read_voices(items, target, edge):
+    """Two voices on one staff: stems up and stems down each fill the bar, and notes printed together start together."""
+    lines, loose = {1: [], 2: []}, []
+    for i in items:
+        if i['rest']:
+            (lines[1 if i['side'] > 0 else 2] if i['side'] else loose).append(i)
+        elif i['stem']:
+            lines[1 if i['stem'] == 'up' else 2].append(i)
+        else:
+            other = next((o for o in items if o is not i and not o['rest'] and abs(o['x']-i['x']) < 1.25*S), None)
+            above = other is None or i['notes'][0].step > other['notes'][0].step
+            if other is None:
+                loose.append(i)
+            else:
+                lines[1 if above else 2].append(i)
+    def plain(row_items):
+        return sum((dotted(i['base'], i['dots']) for i in row_items), Fraction())
+    best = None
+    # A sign without a side may belong to either voice, or to both when it is printed once in the middle.
+    for owners in product(((1,), (2,), (1, 2)), repeat=min(3, len(loose))):
+        rows = {v: sorted(lines[v]+[i for i, own in zip(loose, owners) if v in own], key=lambda i: i['x']) for v in (1, 2)}
+        timed, states = [], []
+        # The same short total read twice, independently, is a short bar and not two mistakes.
+        short = plain(rows[1]) == plain(rows[2]) < target
+        for v, row_items in rows.items():
+            durations, changed, state = balance(row_items, target, edge or short) if row_items else ([], [], 'to_review')
+            t = Fraction()
+            for index, (item, duration) in enumerate(zip(row_items, durations)):
+                timed.append((t, item, duration, index in changed, v))
+                t += duration
+            states.append((state, t))
+        broken = 0
+        for p in timed:
+            for q in timed:
+                if p[4] == 1 and q[4] == 2:
+                    gap = q[1]['x']-p[1]['x']
+                    broken += abs(gap) < .8*S and p[0] != q[0] or gap > 1.8*S and q[0] <= p[0] or gap < -1.8*S and q[0] >= p[0]
+        same = states[0][1] == states[1][1]
+        cost = (broken+3*(not same)+2*sum(s == 'to_review' for s, _ in states), sum(len(o) for o in owners))
+        if best is None or cost < best[0]:
+            names = [s for s, _ in states]
+            status = 'to_review' if broken or not same or 'to_review' in names else 'deduced' if 'deduced' in names else names[0] if names[0] == names[1] else 'to_review'
+            best = (cost, timed, status)
+    return best[1], best[2]
 
 
 def read_measures(read, meter, opening=True, closing=True):
@@ -890,57 +1132,80 @@ def read_measures(read, meter, opening=True, closing=True):
     out = []
     spans = [(a, b, [i for i in items if a < i['x'] < b]) for a, b in zip(edges, edges[1:])]
     spans = [s for s in spans if s[2]]
-    raw = [sum((dotted(i['base'], i['dots']) for i in inside), Fraction()) for _, _, inside in spans]
+    raw = [sum((dotted(i['base'], i['dots']) for i in inside if i['stem'] != 'down' or not any(two_voices(i, o) for o in inside)), Fraction())
+           for _, _, inside in spans]
     heavy = {q['x'] for q in read['bars'] if q.get('heavy')}
+    held = {}                             # alterations of the previous bar, by staff step, with the last head that sounds them
     for number, (a, b, inside) in enumerate(spans):
-        # Two stems pointing apart at the same place: two voices. Not read here, sent to review.
-        voices = any(q['x']-p['x'] < .9*S and not p['rest'] and not q['rest'] and p['stem'] != q['stem'] for p, q in zip(inside, inside[1:]))
-        if len(inside) == 1 and inside[0]['rest'] and inside[0]['kind'] == 'whole':
-            durations, changed, status = [target], [], 'complete'
-        else:
-            shared = any(0 <= k < len(spans)-1 and raw[k]+raw[k+1] == target for k in (number-1, number))
-            edge = number == 0 and opening or number == len(spans)-1 and closing or b in heavy or a in heavy or shared
-            durations, changed, status = balance(inside, target, edge)
+        shared = any(0 <= k < len(spans)-1 and raw[k]+raw[k+1] == target for k in (number-1, number))
+        edge = number == 0 and opening or number == len(spans)-1 and closing or b in heavy or a in heavy or shared
+        voices = any(two_voices(p, q) for p, q in combinations(inside, 2))
         if voices:
-            status = 'to_review'
-        accidentals, events, t = {}, [], Fraction()
-        for index, (item, duration) in enumerate(zip(inside, durations)):
+            timed, status = read_voices(inside, target, edge)
+        elif len(inside) == 1 and inside[0]['rest'] and inside[0]['kind'] == 'whole':
+            timed, status = [(Fraction(), inside[0], target, False, 1)], 'complete'
+        else:
+            durations, changed, status = balance(inside, target, edge)
+            timed, t = [], Fraction()
+            for index, (item, duration) in enumerate(zip(inside, durations)):
+                timed.append((t, item, duration, index in changed, 1))
+                t += duration
+        accidentals, events, sounding = {}, [], {}
+        for start, item, duration, deduced, voice in sorted(timed, key=lambda e: (e[1]['x'], e[4])):
             pitches = []
             for n in item.get('notes', ()):
-                letter, octave = spell(n.step, clef)
+                here = next((c for c in reversed(read['changes']) if c['x'] < n.x), clef)
+                letter, octave = spell(n.step, here)
+                alter = accidentals.get((letter, octave), signature.get(letter, 0))
                 if n.alter is not None:
-                    accidentals[letter, octave] = n.alter
-                pitches.append(dict(step=letter, octave=octave, alter=accidentals.get((letter, octave), signature.get(letter, 0)),
-                                    written=n.alter is not None))
+                    alter = accidentals[letter, octave] = n.alter
+                elif start == 0 and (letter, octave) not in accidentals and (letter, octave) in held and tied(read['bare'], held[letter, octave][0], n):
+                    alter = held[letter, octave][1]          # a tie carries its accidental over the bar line
+                sounding[letter, octave] = (n, alter)
+                pitches.append(dict(step=letter, octave=octave, alter=alter, written=n.alter is not None))
             x, y = read['strip'].to_image(item['x'], row(item['notes'][0].step) if item.get('notes') else row(4))
-            events.append(dict(start=t, duration=duration, pitches=pitches, x=round(x, 1), y=round(y, 1), deduced=index in changed))
-            t += duration
+            events.append(dict(start=start, duration=duration, pitches=pitches, x=round(x, 1), y=round(y, 1), deduced=deduced, voice=voice))
+        held = sounding
+        events.sort(key=lambda e: e['voice'])
+        t = max((e['start']+e['duration'] for e in events), default=Fraction())
         begin, finish = max(a, read['header'] if number == 0 else a), min(b, read['strip'].ink.shape[1]-1)
         corners = [read['strip'].to_image(x, y) for x, y in ((begin, TOP-1.5*S), (finish, TOP-1.5*S), (finish, TOP+5.5*S), (begin, TOP+5.5*S))]
         out.append(dict(events=events, total=t, status=status, voices=voices, corners=[[round(x, 1), round(y, 1)] for x, y in corners]))
     return out
 
 
+def linked_left(page, a, b):
+    """A vertical line from the last line of one staff to the first of the next, at their left end. It may lean."""
+    x = min(max(a.x_start, b.x_start), min(a.x_end, b.x_end))
+    top, bottom = int(a.top_at(x)+4*a.spacing), int(b.top_at(x))
+    if abs(a.x_start-b.x_start) >= 3*a.spacing or not 0 < bottom-top < 14*a.spacing:
+        return False
+    left = max(0, int(x-1.4*a.spacing))
+    band = 255-cv2.blur(page[top:bottom, left:int(x+1.4*a.spacing)], (1, 5)).astype(np.float32)
+    if not band.size:
+        return False
+    band -= np.median(band)
+    solid = cv2.dilate((band > max(28, .4*band.max())).astype(np.uint8), np.ones((1, 3), np.uint8))
+    height = max(1, solid.shape[0]-1)
+    return any(np.mean([np.roll(solid[y], -int(round(lean*(y/height-.5)))) for y in range(solid.shape[0])], 0).max() > .93
+               for lean in (0, -4, -2, 2, 4))
+
+
 def group_systems(page, staves):
     """Staves joined by a vertical line at their left end sound together (piano, ensemble)."""
-    groups = [[0]] if staves else []
-    dark = 255-page
-    for i in range(1, len(staves)):
-        a, b = staves[i-1], staves[i]
-        x = min(max(a.x_start, b.x_start), min(a.x_end, b.x_end))
-        top, bottom = int(a.top_at(x)+4*a.spacing), int(b.top_at(x))
-        joined = False
-        if abs(a.x_start-b.x_start) < 3*a.spacing and 0 < bottom-top < 14*a.spacing:
-            left = max(0, int(x-1.2*a.spacing))
-            band = dark[top:bottom, left:int(x+1.2*a.spacing)].astype(np.float32)
-            joined = band.size > 0 and float((cv2.dilate(band, np.ones((1, 3), np.uint8)) > 70).mean(0).max()) > .93
+    if not staves:
+        return []
+    links = [linked_left(page, a, b) for a, b in zip(staves, staves[1:])]
+    # One missed link must not shuffle the parts: a regular layout wins when no link contradicts it.
+    for size in (2, 3, 4):
+        if len(staves) % size == 0:
+            inside = [k for i, k in enumerate(links) if (i+1) % size]
+            if sum(inside)*2 >= len(inside) and not any(k for i, k in enumerate(links) if not (i+1) % size):
+                return [list(range(i, i+size)) for i in range(0, len(staves), size)]
+    groups = [[0]]
+    for i, joined in enumerate(links, 1):
         groups[-1].append(i) if joined else groups.append([i])
-    sizes = {len(g) for g in groups}
-    if len(sizes) > 1:
-        # One missed link must not shuffle the parts: keep the grouping only if it repeats down the page.
-        size = max(sizes, key=lambda n: sum(len(g) == n for g in groups))
-        if size > 1 and len(staves) % size == 0 and sum(len(g) == size for g in groups)*2 > len(groups):
-            return [list(range(i, i+size)) for i in range(0, len(staves), size)]
+    if len({len(g) for g in groups}) > 1:
         return [[i] for i in range(len(staves))]
     return groups
 
@@ -948,16 +1213,24 @@ def group_systems(page, staves):
 def read_page(gray, staves, systems=None):
     """Read every staff. `systems` groups staff indices that sound together."""
     systems = systems or group_systems(gray, staves)
-    def between(i):
-        """Halfway to the neighbouring staff, following both curves."""
+    together = {(i, i+1) for system in systems for i in system if i+1 in system}
+
+    def between(i, below):
+        """Halfway to the neighbouring staff, following both curves. Joined staves look up to each other's first line."""
         if i < 0 or i >= len(staves)-1:
             return lambda x: np.full(np.shape(x), -1e9 if i < 0 else 1e9)
         a, b = staves[i], staves[i+1]
+        if (i, i+1) in together:
+            return (lambda x: b.top_at(x)-.6*b.spacing) if below else (lambda x: a.top_at(x)+4.6*a.spacing)
         return lambda x: (a.top_at(x)+4*a.spacing+b.top_at(x))/2
     lines, meter = {}, None
     tasks = [(number, place, index) for number, system in enumerate(systems) for place, index in enumerate(system)]
     # Thousands of tiny correlations: threads were measured three times slower, one after the other is best.
-    reads = [read_staff(gray, staves[index], between(index-1), between(index), number == 0) for number, _, index in tasks]
+    opened = {index: open_staff(gray, staves[index], between(index-1, False), between(index, True), number == 0,
+                               any(index in pair for pair in together)) for number, _, index in tasks}
+    for i, j in sorted(together):
+        settle(opened[i], opened[j])
+    reads = [read_staff(opened[index]) for _, _, index in tasks]
     for (number, place, index), read in zip(tasks, reads):
         meter = meter or read['meter']
         lines.setdefault(place, []).append((index, read))

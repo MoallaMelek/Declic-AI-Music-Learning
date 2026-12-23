@@ -12,17 +12,26 @@ window.ScoreReader = (function () {
     edited: ['Corrigée', 'Modifiée à la main.']};
   const word = /^(R|(?:[A-G](?:##|#|bb|b)?[0-8])(?:\+[A-G](?:##|#|bb|b)?[0-8]){0,7})\/(1|2|4|8|16|32)(\.?)$/;
 
+  /* Deux voix sur une même portée sont séparées par « // », la plus haute d’abord. */
   function parse(text) {
-    const out = [];
-    for (const token of text.trim().split(/\s+/).filter(Boolean)) {
-      const m = word.exec(token);
-      if (!m) return {error: '« ' + token + ' » n’est pas compris', events: out};
-      out.push({den: Number(m[2]), dot: m[3] === '.', dur: 4 / Number(m[2]) * (m[3] ? 1.5 : 1),
-        notes: m[1] === 'R' ? [] : m[1].split('+').map(n => { const q = /^([A-G])(##|#|bb|b)?(\d)$/.exec(n); return {step: q[1], alter: ALTER[q[2] || ''], octave: Number(q[3])}; })});
+    const out = [], lines = text.split('//'), totals = [];
+    if (lines.length > 2) return {error: 'Deux voix au maximum', events: out};
+    for (const [lane, line] of lines.entries()) {
+      let t = 0;
+      for (const token of line.trim().split(/\s+/).filter(Boolean)) {
+        const m = word.exec(token);
+        if (!m) return {error: '« ' + token + ' » n’est pas compris', events: out};
+        const dur = 4 / Number(m[2]) * (m[3] ? 1.5 : 1);
+        out.push({den: Number(m[2]), dot: m[3] === '.', dur, start: t, voice: lane + 1,
+          notes: m[1] === 'R' ? [] : m[1].split('+').map(n => { const q = /^([A-G])(##|#|bb|b)?(\d)$/.exec(n); return {step: q[1], alter: ALTER[q[2] || ''], octave: Number(q[3])}; })});
+        t += dur;
+      }
+      totals.push(t);
     }
-    return {events: out, total: out.reduce((a, e) => a + e.dur, 0)};
+    const uneven = totals.length > 1 && Math.abs(totals[0] - totals[1]) > 1e-6;
+    return {events: out, total: Math.max(...totals), voices: totals.length, uneven, totals};
   }
-  const write = events => events.map(e => (e.notes.map(n => n.step + (Object.keys(ALTER).find(k => ALTER[k] === n.alter) || '') + n.octave).join('+') || 'R') + '/' + e.den + (e.dot ? '.' : '')).join(' ');
+  const write = events => [1, 2].map(v => events.filter(e => (e.voice || 1) === v).map(e => (e.notes.map(n => n.step + (Object.keys(ALTER).find(k => ALTER[k] === n.alter) || '') + n.octave).join('+') || 'R') + '/' + e.den + (e.dot ? '.' : '')).join(' ')).filter(Boolean).join(' // ');
   const midi = n => 12 * (n.octave + 1) + SEMI[n.step] + n.alter;
   const spoken = e => e.notes.length ? e.notes.map(n => FR[n.step] + (n.alter ? {1: ' dièse', '-1': ' bémol', 2: ' double dièse', '-2': ' double bémol'}[n.alter] : '')).join(' et ') : 'silence';
   const VALUE = {1: 'ronde', 2: 'blanche', 4: 'noire', 8: 'croche', 16: 'double croche', 32: 'triple croche'};
@@ -49,8 +58,13 @@ window.ScoreReader = (function () {
   /* Gravure d’une mesure. Les ligatures suivent les temps ; rien n’est inventé au-delà du texte. */
   function engrave(events, {clef, fifths, meter, first, pick, chosen}) {
     const G = 9, top = 46, head = first ? 38 + Math.abs(fifths) * 9 + 24 : 12;
-    const room = events.map(e => 20 + 26 * Math.sqrt(e.dur) + (e.dot ? 5 : 0));
+    // Une colonne par instant : deux notes jouées ensemble sont toujours l’une sous l’autre.
+    const times = [...new Set(events.map(e => Math.round(e.start * 1e4) / 1e4))].sort((a, b) => a - b), two = events.some(e => e.voice === 2), ends = Math.max(0, ...events.map(e => e.start + e.dur));
+    const room = times.map((t, i) => 20 + 26 * Math.sqrt(Math.max(.05, (times[i + 1] ?? ends) - t)) + (events.some(e => e.dot && Math.abs(e.start - t) < 1e-3) ? 5 : 0) + (two ? 5 : 0));
     const width = Math.max(110, head + room.reduce((a, b) => a + b, 0) + 10), base = bottom(clef);
+    const column = e => times.findIndex(t => Math.abs(t - e.start) < 1e-3), left = i => head + 10 + room.slice(0, i).reduce((a, b) => a + b, 0);
+    // Lire dans l’ordre du temps, sinon une altération de la seconde voix serait dessinée au mauvais endroit.
+    const order = events.map((e, i) => i).sort((a, b) => events[a].start - events[b].start || (events[a].voice || 1) - (events[b].voice || 1));
     const root = svg('svg', {viewBox: `0 0 ${width.toFixed(0)} 130`, class: 'sr-bar', role: 'img', 'aria-label': events.length ? events.map(e => spoken(e) + ' ' + VALUE[e.den] + (e.dot ? ' pointée' : '')).join(', ') : 'Mesure vide'});
     root.style.setProperty('--w', width);
     const add = (tag, attrs, to = root) => { const e = svg(tag, attrs); to.append(e); return e; };
@@ -68,17 +82,23 @@ window.ScoreReader = (function () {
       meter.forEach((value, row) => [...String(value)].forEach((d, i, all) => root.append(glyph('digit_' + d, x + i * 14 + (all.length > 1 ? -4 : 0), y(row ? 2 : 6), G))));
     }
     const seen = {}, sig = signature(fifths), placed = [];
-    let x = head + 10, t = 0;
-    events.forEach((e, i) => {
+    order.forEach(i => {
+      const e = events[i], col = column(e), t = e.start, sides = two ? (e.voice === 2 ? -1 : 1) : 0;
+      let x = left(col);
+      if (sides < 0 && e.notes.length) {
+        // Une seconde entre les deux voix : la note du bas s’écarte, comme sur une partition gravée.
+        const low = LETTERS.indexOf(e.notes.at(-1).step) + 7 * e.notes.at(-1).octave, other = events.find(o => o.voice === 1 && Math.abs(o.start - e.start) < 1e-3 && o.notes.length);
+        if (other && Math.abs(Math.min(...other.notes.map(n => LETTERS.indexOf(n.step) + 7 * n.octave)) - low) === 1) x += 11;
+      }
       const g = add('g', {class: 'sr-note' + (i === chosen ? ' is-chosen' : ''), 'data-i': i});
       if (pick) g.addEventListener('click', ev => { ev.stopPropagation(); pick(i); });
-      add('rect', {x: x - 11, y: 8, width: room[i] - 2, height: 114, class: 'sr-hit', rx: 6}, g);
+      add('rect', {x: x - 11, y: sides < 0 ? 66 : 8, width: room[col] - 2, height: sides ? 56 : 114, class: 'sr-hit', rx: 6}, g);
       const steps = e.notes.map(n => LETTERS.indexOf(n.step) + 7 * n.octave - base).sort((a, b) => a - b);
       if (!steps.length) {
         const name = {1: 'rest_whole', 2: 'rest_half', 4: 'rest_quarter', 8: 'rest_8', 16: 'rest_16', 32: 'rest_32'}[e.den];
-        g.append(glyph(name, x - 5, y(e.den === 1 ? 6 : 4), G));
+        g.append(glyph(name, x - 5, y((e.den === 1 ? 6 : 4) + 4 * sides), G));
       } else {
-        const up = (steps[0] + steps[steps.length - 1]) / 2 < 4;
+        const up = sides ? sides > 0 : (steps[0] + steps[steps.length - 1]) / 2 < 4;
         e.notes.forEach(n => {
           const s = LETTERS.indexOf(n.step) + 7 * n.octave - base, key = n.step + n.octave, now = key in seen ? seen[key] : sig[n.step] || 0;
           for (let l = -2; l >= s; l -= 2) add('path', {d: `M${x - 9} ${y(l)}h18`, class: 'sr-line'}, g);
@@ -88,15 +108,15 @@ window.ScoreReader = (function () {
           g.append(glyph(e.den === 1 ? 'head_whole' : e.den === 2 ? 'head_half' : 'head_black', x - (e.den === 1 ? 7.6 : 5.3), y(s), G));
           if (e.dot) add('circle', {cx: x + 10, cy: y(s % 2 ? s : s + 1), r: 1.7, class: 'sr-fill'}, g);
         });
-        if (e.den > 1) placed.push({g, x: up ? x + 5.2 : x - 5.2, from: up ? y(steps[0]) : y(steps[steps.length - 1]), edge: up ? y(steps[steps.length - 1]) : y(steps[0]), up, flags: Math.max(0, Math.log2(e.den / 4)), beat: Math.floor(t / (meter[1] === 8 ? 1.5 : 1) + 1e-6), i});
+        if (e.den > 1) placed.push({g, x: up ? x + 5.2 : x - 5.2, from: up ? y(steps[0]) : y(steps[steps.length - 1]), edge: up ? y(steps[steps.length - 1]) : y(steps[0]), up, flags: Math.max(0, Math.log2(e.den / 4)), beat: Math.floor(t / (meter[1] === 8 ? 1.5 : 1) + 1e-6), i, voice: e.voice || 1});
       }
-      if (e.dot && !steps.length) add('circle', {cx: x + 10, cy: y(5), r: 1.7, class: 'sr-fill'}, g);
-      x += room[i]; t += e.dur;
+      if (e.dot && !steps.length) add('circle', {cx: x + 10, cy: y(5 + 4 * sides), r: 1.7, class: 'sr-fill'}, g);
     });
     const groups = [];
+    placed.sort((a, b) => a.voice - b.voice || a.i - b.i);
     for (const n of placed) {
       const last = groups[groups.length - 1], prev = last && last[last.length - 1];
-      if (prev && n.flags && prev.flags && n.beat === prev.beat && n.i === prev.i + 1) last.push(n); else groups.push([n]);
+      if (prev && n.voice === prev.voice && n.flags && prev.flags && n.beat === prev.beat && n.i === prev.i + 1) last.push(n); else groups.push([n]);
     }
     for (const g of groups) {
       const up = g.filter(n => n.up).length * 2 >= g.length;
@@ -135,15 +155,14 @@ window.ScoreReader = (function () {
         let t = 0;
         bars.forEach(({events, length, index}) => {
           if (bars === tracks[0]) timers.push(setTimeout(() => onBar(index), 1000 * (t * beat + .08)));
-          let u = t;
           for (const e of events) {
+            const u = t + e.start;
             for (const n of e.notes) {
               const at = zero + u * beat, hold = Math.max(.08, e.dur * beat * .94), gain = audio.createGain();
               gain.gain.setValueAtTime(0, at); gain.gain.linearRampToValueAtTime(.8, at + .012); gain.gain.exponentialRampToValueAtTime(.28, at + Math.min(.35, hold * .6)); gain.gain.linearRampToValueAtTime(0.0001, at + hold);
               gain.connect(out);
               for (const [k, a] of [[1, 1], [2, .35], [3, .12]]) { const o = audio.createOscillator(), v = audio.createGain(); o.frequency.value = k * 440 * 2 ** ((midi(n) - 69) / 12); v.gain.value = a; o.connect(v).connect(gain); o.start(at); o.stop(at + hold + .03); }
             }
-            u += e.dur;
           }
           t += length;
         });
@@ -168,6 +187,7 @@ window.ScoreReader = (function () {
       if (r.error) return {state: 'to_review', message: r.error + '.', ...r};
       if (r.total > full() + 1e-6) return {state: 'to_review', message: `${num(r.total)} temps écrits pour ${num(full())}.`, ...r};
       const edited = bar.text.trim() !== bar.was;
+      if (r.uneven) return {state: 'to_review', message: `Voix du haut : ${num(r.totals[0])} temps, voix du bas : ${num(r.totals[1])}.`, ...r};
       if (r.total < full() - 1e-6) return {state: edited || bar.status === 'partial' ? 'partial' : 'to_review', message: r.total ? `${num(r.total)} temps sur ${num(full())}.` : 'Mesure vide.', ...r};
       return {state: edited ? 'edited' : bar.status === 'partial' || bar.status === 'to_review' && !bar.voices ? 'complete' : bar.status, message: '', ...r};
     }
@@ -224,10 +244,10 @@ window.ScoreReader = (function () {
           act(valueIcon('acc_flat', 18, 7, 6, 17), 'Bémol', () => now.notes.forEach(n => { n.alter = n.alter === -1 ? 0 : -1; }), !now?.notes.length), act(valueIcon('acc_natural', 18, 7, 7, 13), 'Bécarre', () => now.notes.forEach(n => { n.alter = 0; }), !now?.notes.length), act(valueIcon('acc_sharp', 18, 7, 6, 13), 'Dièse', () => now.notes.forEach(n => { n.alter = n.alter === 1 ? 0 : 1; }), !now?.notes.length),
           ...[1, 2, 4, 8, 16].map(d => { const b = act(valueIcon('note_' + d, 20, 5.6, d === 1 ? 5 : 6, d === 1 ? 15 : 22), VALUE[d][0].toUpperCase() + VALUE[d].slice(1), () => { now.den = d; }, !now); b.setAttribute('aria-pressed', String(now?.den === d)); return b; }),
           act(svg('svg', {viewBox: '0 0 20 26', width: 18, height: 23, 'aria-hidden': 'true'}, svg('circle', {cx: 10, cy: 13, r: 3, fill: 'currentColor'})), 'Pointer ou retirer le point', () => { now.dot = !now.dot; }, !now), act(valueIcon('rest_quarter', 18, 7, 7, 13), 'Changer en silence', () => { now.notes = []; }, !now?.notes.length),
-          act(arrow('M10 4v12M4 10h12'), 'Ajouter une note après', () => { events.splice(note + 1, 0, {den: 4, dot: false, dur: 1, notes: now?.notes.length ? now.notes.map(n => ({...n})) : [{step: 'CDEFGAB'[(bottom(p.clef) + 4) % 7], octave: Math.floor((bottom(p.clef) + 4) / 7), alter: 0}]}); note = Math.min(note + 1, events.length - 1); }), act(arrow('M5 5l10 10M15 5 5 15'), 'Supprimer', () => { events.splice(note, 1); note = Math.max(0, note - 1); }, !now));
+          act(arrow('M10 4v12M4 10h12'), 'Ajouter une note après', () => { events.splice(note + 1, 0, {den: 4, dot: false, dur: 1, voice: now?.voice || 1, notes: now?.notes.length ? now.notes.map(n => ({...n})) : [{step: 'CDEFGAB'[(bottom(p.clef) + 4) % 7], octave: Math.floor((bottom(p.clef) + 4) / 7), alter: 0}]}); note = Math.min(note + 1, events.length - 1); }), act(arrow('M5 5l10 10M15 5 5 15'), 'Supprimer', () => { events.splice(note, 1); note = Math.max(0, note - 1); }, !now));
         const [label, help] = STATUS[seen.state];
-        return h('section', {class: 'sr-staff is-' + seen.state}, h('p', {class: 'sr-state'}, h('strong', {text: (parts.length > 1 ? 'Portée ' + (k + 1) + ' · ' : '') + label}), ' ' + (seen.message || help) + (bar.voices ? ' Deux voix se superposent ici : elles sont écrites à la suite.' : '')), view, tools,
-          h('details', {}, h('summary', {text: 'Écrire la mesure au clavier'}), input, h('p', {class: 'at-caption', text: 'C4 est le do central. C4/4 noire, F#4/8 croche, Bb4/2 blanche, R/4 soupir, C4+E4/2. accord pointé.'})),
+        return h('section', {class: 'sr-staff is-' + seen.state}, h('p', {class: 'sr-state'}, h('strong', {text: (parts.length > 1 ? 'Portée ' + (k + 1) + ' · ' : '') + label}), ' ' + (seen.message || help) + (seen.voices > 1 ? ' Deux voix : hampes en haut, hampes en bas.' : '')), view, tools,
+          h('details', {}, h('summary', {text: 'Écrire la mesure au clavier'}), input, h('p', {class: 'at-caption', text: 'C4 est le do central. C4/4 noire, F#4/8 croche, Bb4/2 blanche, R/4 soupir, C4+E4/2. accord pointé. Deux voix : G4/2 // E4/4 D4/4.'})),
           bar.text !== bar.was ? h('button', {type: 'button', class: 'link-button', text: 'Revenir à la lecture automatique', onclick: () => { bar.text = bar.was; changed(); }}) : null);
       }));
       editor.prepend(h('div', {class: 'sr-nav'}, h('button', {type: 'button', class: 'btn', text: 'Précédente', disabled: at === 0 || null, onclick: () => go(at - 1)}), h('h3', {text: 'Mesure ' + (at + 1) + ' sur ' + count}),
@@ -247,7 +267,7 @@ window.ScoreReader = (function () {
 
     async function make() {
       if (!confirm.checked) { feedback.textContent = 'Compare la lecture avec ta page, puis coche la case de relecture.'; confirm.focus(); return null; }
-      const wrong = first(b => parse(b.text).error || parse(b.text).total > full() + 1e-6);
+      const wrong = first(b => { const r = parse(b.text); return r.error || r.uneven || r.total > full() + 1e-6; });
       if (wrong >= 0) { go(wrong); feedback.textContent = 'La mesure ' + (wrong + 1) + ' doit être corrigée avant l’export.'; return null; }
       feedback.textContent = 'Préparation…';
       try {
@@ -269,7 +289,7 @@ window.ScoreReader = (function () {
         h('label', {class: 'sr-check'}, confirm, ' J’ai comparé les notes et le rythme avec ma page.'),
         h('div', {class: 'cluster'}, out('M’entraîner sur cette partition', m => { sound.stop(); usePractice(new File([m.xml], file() + '.musicxml', {type: 'application/xml'}), Number(speed.value) || 90); }, 'btn btn-primary'),
           out('MusicXML', m => save(new Blob([m.xml], {type: 'application/xml'}), '.musicxml')), out('MIDI', m => save(new Blob([Uint8Array.from(atob(m.midi), c => c.charCodeAt(0))], {type: 'audio/midi'}), '.mid'))), feedback),
-      h('details', {}, h('summary', {text: 'Comment cette page a été lue'}), h('p', {class: 'at-caption', text: 'Chaque portée est redressée, puis les symboles sont comparés à des formes de gravure connues. « Mesure juste » veut dire que les durées remplissent exactement la mesure, pas que chaque hauteur est certaine. Les triolets, les notes d’ornement et deux voix sur une même portée ne sont pas encore lus. Aucune image n’est conservée et rien ne modifie ta progression.'}),
+      h('details', {}, h('summary', {text: 'Comment cette page a été lue'}), h('p', {class: 'at-caption', text: 'Chaque portée est redressée, puis les symboles sont comparés à des formes de gravure connues. « Mesure juste » veut dire que les durées remplissent exactement la mesure, pas que chaque hauteur est certaine. Deux voix sur une portée sont séparées par le sens des hampes. Les triolets, les notes d’ornement et les liaisons ne sont pas encore lus. Aucune image n’est conservée et rien ne modifie ta progression.'}),
         h('div', {class: 'cluster'}, h('button', {type: 'button', class: 'btn', text: 'Voir l’analyse du réseau U-Net', onclick: detail}), h('button', {type: 'button', class: 'btn', text: 'Lire une autre page', onclick: again}))));
     draw();
     return {view, dispose: () => sound.close()};
