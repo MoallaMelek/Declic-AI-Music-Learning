@@ -176,7 +176,7 @@ def tunnel(run, binary, port, stop):
             run.update(etat='tunnel refusé')
             return
         run.cloudflared = proc
-        host, started = None, time.monotonic()
+        host, started, lost = None, time.monotonic(), 0
         for line in proc.stdout:
             match = HOSTNAME.search(line)
             if match and match[1] != 'api.trycloudflare.com' and not host:
@@ -189,6 +189,11 @@ def tunnel(run, binary, port, stop):
                 run.note('Tunnel établi : https://'+host)
             if ' ERR ' in line or 'failed to request quick Tunnel' in line:
                 run.note('cloudflared : '+re.sub(r'\d+\.\d+\.\d+\.\d+', '[ip]', line.strip())[:240])
+            lost += 'Tunnel not found' in line
+            if lost == 2:
+                # After a long network cut the provider forgets a free tunnel: insisting never brings the name back.
+                run.note('Tunnel oublié par le fournisseur après une coupure réseau, création d’un nouveau')
+                proc.terminate()
         proc.wait()
         if stop.is_set():
             break

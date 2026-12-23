@@ -4,12 +4,12 @@ Présentation et démo : 20 minutes au plus, dont 10 minutes de démo.
 
 ## La veille
 1. Redémarre le PC, branche-le, laisse le capot ouvert. Mets les mises à jour Windows en pause.
-2. Double-clique `release\deploy\Jury-Internet.cmd`. Attends « Contrôle par l'adresse : réussi ».
+2. Double-clique `jury\deploy\Jury-Internet.cmd`. Attends « Contrôle par l'adresse : réussi ».
 3. Ouvre l'adresse sur ton téléphone **sans Wi-Fi**. C'est le seul test qui prouve l'accès depuis un autre réseau.
-4. Double-clique aussi `release\deploy\Jury-Local.cmd` une fois, pour vérifier le plan B.
+4. Double-clique aussi `jury\deploy\Jury-Local.cmd` une fois, pour vérifier le plan B.
 5. Fais une répétition complète chronométrée.
 
-L'adresse change à chaque démarrage de la fenêtre. Relève-la le jour même dans `en-ligne\ACCES-PRIVE.txt`.
+L'adresse change à chaque démarrage de la fenêtre **et après une coupure Internet**. Ouvre-la toujours avec `jury\deploy\Ouvrir-DECLIC.cmd`.
 
 ## Trente minutes avant
 Fenêtre déjà ouverte. Connecte-toi. Fais une transcription piano et une lecture de partition pour tout préchauffer. Prépare un extrait piano de 10 à 15 s et une page imprimée.

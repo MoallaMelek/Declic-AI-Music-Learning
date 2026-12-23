@@ -1,10 +1,11 @@
 # Exploitation · 23 décembre 2026
 
-Dossier : `C:\Users\moall\Documents\Codex\2026-12-21\new-chat`. Les lanceurs sont dans `release\deploy` (copie en service) et `jury\deploy` (source). Aucun coût, aucun compte.
+Dossier : `C:\Users\moall\Documents\Codex\2026-12-21\new-chat`. Les lanceurs sont dans `jury\deploy`. La copie en service est `release`. Aucun coût, aucun compte.
 
 | Besoin | Geste |
 |---|---|
 | Mettre en ligne | double-clic `Jury-Internet.cmd`. Garder la fenêtre ouverte |
+| Ouvrir l'adresse actuelle | double-clic `Ouvrir-DECLIC.cmd` |
 | Trouver l'adresse et le code | `en-ligne\ACCES-PRIVE.txt`, à ne pas partager ni projeter |
 | Version locale de secours | double-clic `Jury-Local.cmd`. Si la nouvelle version ne démarre pas, l'ancienne étape stable `stage` prend le relais |
 | Arrêter | double-clic `Arreter-Jury.cmd`, ou fermer la fenêtre |
@@ -14,7 +15,7 @@ Dossier : `C:\Users\moall\Documents\Codex\2026-12-21\new-chat`. Les lanceurs son
 ## Ce qui se passe tout seul
 - Panne de l'application : relancée, même adresse, sessions gardées.
 - Panne de la fenêtre : jusqu'à six relances espacées de 10 s. Nouvelle adresse, même code.
-- Tunnel muet trois fois de suite : reconstruit, nouvelle adresse.
+- Coupure Internet de quelques minutes : tunnel reconstruit, **nouvelle adresse**. Arrivé le 23 décembre de 09 h 20 à 09 h 39.
 - Redémarrage de Windows : **rien ne repart tout seul**. Relancer `Jury-Internet.cmd`.
 - Arrêt automatique après 240 heures.
 
