@@ -3,10 +3,12 @@
 It runs on the host, so its requests leave this computer, reach the public edge and come back. That proves the
 published path end to end. It is not a measurement from another network.
 """
+import importlib
 import json
 import ssl
 import socket
 import statistics
+import sys
 import time
 
 
@@ -118,7 +120,7 @@ def follow(run, root, probe, stop):
                 if stop.is_set() or run.state.get('adresse') != address:
                     break
                 try:
-                    steps = examine(run, root, probe)
+                    steps = importlib.reload(sys.modules[__name__]).examine(run, root, probe)      # the check travels with each update
                     report = dict(resultat='réussi', adresse=address, version=run.state.get('version'), date=time.strftime('%Y-%m-%d %H:%M:%S'),
                                   essai=attempt, etapes=steps)
                 except Exception as exc:

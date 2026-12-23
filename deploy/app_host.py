@@ -44,6 +44,16 @@ def main():
                                            timeout_keep_alive=65, h11_max_incomplete_event_size=32768, log_level='warning',
                                            timeout_graceful_shutdown=4))
 
+    def offers():
+        # Written on this computer only: which analyses really work in this version, not only which pages answer.
+        from axis7 import coordination_service, ensemble_service
+        from axis7.atelier import api as atelier
+        state = atelier.status()
+        found = dict(duo=coordination_service.status()['available'], ensemble=ensemble_service.status()['coordination']['available'],
+                     ateliers=not any(state['missing'].values()), partition=not state['optical_missing'], gravure=bool(state['engraving']),
+                     date=time.strftime('%Y-%m-%d %H:%M:%S'))
+        (Path(settings['data']).parent/'offres.json').write_text(json.dumps(found, indent=1), encoding='utf8')
+
     def snapshot():
         return {k: dict(until=round(v['until']+wall), seen=round(v['seen']+wall)) for k, v in list(app.sessions.items())}
 
@@ -65,6 +75,10 @@ def main():
         while not server.should_exit:
             if server.started and known is None:
                 say(event='ready', pid=os.getpid())
+                try:
+                    offers()
+                except Exception as exc:
+                    print(f'offres : {type(exc).__name__} {exc}', file=sys.stderr)
             now = (tuple(sorted(app.sessions)), app.log['refused'])
             if server.started and now != known:
                 known = now
