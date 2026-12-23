@@ -103,7 +103,7 @@ details.deep .fine { margin-top: var(--s3); }
 
 /* Local observations are separate from the historical research panels. */
 .evidence {scroll-margin-top:6rem}
-.evidence details,.evidence-chart {border:1px solid var(--lg-rim);border-radius:18px;padding:1rem 1.3rem;margin-block:.7rem;background:var(--lg-glass)}
+.evidence details,.evidence-chart {border:1px solid var(--line);border-radius:6px;padding:1rem 1.3rem;margin-block:.7rem;background:var(--sheet)}
 .evidence summary {cursor:pointer;font-weight:650;line-height:1.5}
 .evidence summary small {font-weight:500;float:right}
 .evidence p {max-width:85ch;line-height:1.6;margin-block:.8rem}
