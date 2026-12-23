@@ -1,9 +1,9 @@
 """Publish the isolated jury application over HTTPS at no cost, or serve it locally. Run from a release only.
 
-One process: the application on a random loopback port, a supervised cloudflared quick tunnel, a self-check
-through the public address, and a control folder. Creating `arreter` closes everything, `revoquer` closes all
-sessions and issues a new code, `redemarrer` reloads the same release. Nothing else is accepted.
-Exit codes: 0 stopped on purpose, 75 restart requested, 1 failure.
+This supervisor owns the loopback port and a cloudflared quick tunnel. The application runs in its own process
+(app_host.py), so a crash or an update keeps the public address and the open sessions. A control folder accepts
+three names only: `arreter` closes everything, `revoquer` closes all sessions and issues a new code,
+`redemarrer` reloads the application from the current release. Exit codes: 0 stopped on purpose, 1 failure.
 """
 import argparse
 import ctypes
@@ -36,7 +36,8 @@ class Run:
             f.unlink()
         self.until = time.monotonic()+hours*3600
         self.state = dict(etat='démarrage', pid=os.getpid(), demarre=time.strftime('%Y-%m-%d %H:%M:%S'), tunnels=0)
-        self.lock = threading.Lock()
+        self.lock, self.pipe = threading.Lock(), threading.Lock()
+        self.app, self.sessions, self.host, self.wanted = None, {}, None, None
 
     def note(self, text):
         """Operational events only: never a code, a cookie, a profile name or a visitor address."""
@@ -56,6 +57,15 @@ class Run:
                     break
                 except PermissionError:
                     time.sleep(.1)
+
+    def order(self, **message):
+        """Send one instruction to the application process, if it is there."""
+        with self.pipe:
+            try:
+                self.app.stdin.write(json.dumps(message)+'\n')
+                self.app.stdin.flush()
+            except (AttributeError, OSError, ValueError):
+                pass
 
     def access(self, address, code):
         """The one file that holds the code. It stays on this computer, in the owner's own folder."""
@@ -146,8 +156,8 @@ def tie_to_this_process(proc):
                 and k.AssignProcessToJobObject(job, int(proc._handle)))
 
 
-def tunnel(run, binary, port, app, stop):
-    """Keep one quick tunnel alive. A new connection means a new public name."""
+def tunnel(run, binary, port, stop):
+    """Keep one quick tunnel alive. Only a new tunnel means a new public name."""
     empty = run.folder/'cloudflared.yml'
     empty.write_text('{}\n', encoding='utf8')
     wait = 3
@@ -167,58 +177,110 @@ def tunnel(run, binary, port, app, stop):
             match = HOSTNAME.search(line)
             if match and match[1] != 'api.trycloudflare.com' and not host:
                 host = match[1]
-                app.gate.move(host)
-            if 'Registered tunnel connection' in line and host:
-                if run.state.get('adresse') != 'https://'+host:
-                    run.update(etat='en ligne', adresse='https://'+host, tunnels=run.state['tunnels']+1)
-                    run.access('https://'+host, run.code)
-                    run.note('Tunnel établi : https://'+host)
-                    run.online.set()
+                run.host = host
+                run.order(host=host)
+            if 'Registered tunnel connection' in line and host and run.state.get('adresse') != 'https://'+host:
+                run.update(etat='en ligne', adresse='https://'+host, tunnels=run.state['tunnels']+1)
+                run.access('https://'+host, run.code)
+                run.note('Tunnel établi : https://'+host)
             if ' ERR ' in line or 'failed to request quick Tunnel' in line:
                 run.note('cloudflared : '+re.sub(r'\d+\.\d+\.\d+\.\d+', '[ip]', line.strip())[:240])
         proc.wait()
         if stop.is_set():
             break
         wait = 3 if time.monotonic()-started > 120 else min(60, wait*2)
-        run.update(etat='tunnel interrompu')
+        run.update(etat='tunnel interrompu', adresse=None)
         run.note(f'Tunnel fermé, nouvelle tentative dans {wait} s')
         stop.wait(wait)
 
 
-def supervise(run, server, app, stop):
-    while not server.should_exit:
-        time.sleep(1)
+def application(run, port, data, keep, stop):
+    """Start the application, follow its events, and start it again if it falls."""
+    failures = 0
+    while not stop.is_set():
+        run.ready.clear()
+        errors = (run.folder/'application.log').open('a', encoding='utf8')
+        proc = subprocess.Popen([sys.executable, '-I', '-B', '-X', 'utf8', str(ROOT/'deploy/app_host.py')], cwd=ROOT, stdin=subprocess.PIPE,
+                                stdout=subprocess.PIPE, stderr=errors, text=True, encoding='utf8', errors='replace',
+                                creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        if not tie_to_this_process(proc):
+            proc.kill()
+            run.note('L’application ne peut pas être liée à cette fenêtre.')
+            break
+        run.app, began = proc, time.monotonic()
+        run.order(port=port, host=run.host or f'127.0.0.1:{port}', code=run.code, data=str(data), keep=keep, sessions=run.sessions)
+        for line in proc.stdout:
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if event.get('event') == 'ready':
+                revision = json.loads((ROOT/'release.json').read_text(encoding='utf8'))['revision'][:12]
+                run.update(version=revision, application='prête')
+                run.note(f'Application prête en {time.monotonic()-began:.1f} s, version {revision}')
+                if run.host:
+                    run.order(host=run.host)
+                run.generation += 1
+                run.ready.set()
+            elif event.get('event') == 'sessions':
+                run.sessions = event['sessions']
+                run.update(sessions=len(run.sessions), codes_refuses=event['refused'])
+            elif event.get('event') == 'incomplete':
+                run.note('Ressources incomplètes : '+json.dumps(event['detail'], ensure_ascii=False)[:600])
+        proc.wait()
+        errors.close()
+        run.ready.clear()
+        run.update(application='arrêtée')
+        if stop.is_set():
+            break
+        if run.wanted == 'redemarrer':
+            run.wanted, failures = None, 0
+            continue
+        failures = 1 if time.monotonic()-began > 300 else failures+1
+        run.note(f'Application interrompue, code {proc.returncode}. Relance {failures}.')
+        if failures >= 6:
+            run.exit = 1
+            stop.set()
+            break
+        stop.wait(min(30, 2**failures))
+
+
+def close(proc, seconds=8):
+    if proc and proc.poll() is None:
+        try:
+            proc.wait(seconds)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+
+
+def obey(run, stop):
+    from deploy.jury_session import new_code
+    while not stop.wait(1):
         names = {f.name for f in run.control.iterdir()}
         if 'revoquer' in names:
-            from deploy.jury_session import new_code
-            run.code = new_code()
-            app.revoke(run.code)
-            run.access(run.state.get('adresse', ''), run.code)
             (run.control/'revoquer').unlink(missing_ok=True)
-            run.update(sessions=0, revoque=time.strftime('%Y-%m-%d %H:%M:%S'))
+            run.code, run.sessions = new_code(), {}
+            run.order(revoke=run.code)
+            run.access(run.state.get('adresse') or '', run.code)
+            run.update(revoque=time.strftime('%Y-%m-%d %H:%M:%S'))
             run.note('Sessions fermées, nouveau code écrit dans ACCES-PRIVE.txt')
         if 'arreter' in names or time.monotonic() > run.until:
             run.exit = 0
-            break
-        if 'redemarrer' in names:
-            run.exit = 75
-            break
-        if len(app.sessions) != run.state.get('sessions') or app.log['refused'] != run.state.get('codes_refuses'):
-            run.update(sessions=len(app.sessions), codes_refuses=app.log['refused'])
-    stop.set()
-    proc = getattr(run, 'cloudflared', None)
-    if proc and proc.poll() is None:
-        proc.terminate()
-    app.revoke()
-    server.should_exit = True
+            stop.set()
+        elif 'redemarrer' in names:
+            (run.control/'redemarrer').unlink(missing_ok=True)
+            run.note('Mise à jour demandée')
+            run.wanted = 'redemarrer'
+            run.order(stop=True)
+            threading.Thread(target=close, args=(run.app,), daemon=True).start()
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--local', action='store_true', help='loopback only, no tunnel')
-    parser.add_argument('--resume', action='store_true', help='keep the code and temporary profiles of the previous run')
+    parser.add_argument('--resume', action='store_true', help='keep the code of the previous run')
     parser.add_argument('--fresh', action='store_true', help='forget what was recorded online and copy the profile again')
-    parser.add_argument('--hours', type=float, default=14)
+    parser.add_argument('--hours', type=float, default=240)
     parser.add_argument('--folder', type=Path, required=True)
     parser.add_argument('--cloudflared', type=Path)
     parser.add_argument('--runtime-source', type=Path, help='verified stage/runtime used to complete the first start')
@@ -244,72 +306,58 @@ def main():
             setattr(args, name, getattr(args, name).resolve())
     os.chdir(ROOT)
     run = Run(folder, args.hours)
-    run.exit, run.online = 1, threading.Event()
+    run.exit, run.ready, run.generation = 1, threading.Event(), 0
     data, saved = folder/'donnees', folder/'reprise.json'
     from deploy.jury_session import new_code
-    run.code = None
-    if args.resume and saved.is_file():
-        run.code = json.loads(saved.read_text(encoding='utf8'))['code']
-    elif args.fresh:
+    run.code = json.loads(saved.read_text(encoding='utf8'))['code'] if args.resume and saved.is_file() else new_code()
+    if args.fresh:
         shutil.rmtree(data, ignore_errors=True)
-    run.code = run.code or new_code()
     bring_profile(run, data)
     if (data/'learning.sqlite').is_file() and not args.resume:
         shutil.copyfile(data/'learning.sqlite', data/'learning-avant-lancement.sqlite')
-    run.note('Vérification de la version '+json.loads((ROOT/'release.json').read_text(encoding='utf8'))['revision'][:12])
-    complete_runtime(run, args.runtime_source and args.runtime_source.resolve())
-    from scripts.check_release import check
-    report = check()
-    if report['issues'] or report['missing'] or not all(report['resources'].values()):
-        run.update(etat='ressources incomplètes')
-        run.note(json.dumps({k: report[k] for k in ('issues', 'missing', 'resources')}, ensure_ascii=False))
-        raise SystemExit(1)
-    import uvicorn
-    from deploy.gateway import create
-    for name in ('SPACE_HOST', 'HF_SPACE_HOST'):
-        os.environ.pop(name, None)
+    saved.write_text(json.dumps({'code': run.code}), encoding='utf8')
+    marker = data/'origine.json'
+    keep = json.loads(marker.read_text(encoding='utf8'))['profils'] if marker.is_file() else []
+    complete_runtime(run, args.runtime_source)
     stop = threading.Event()
-    with socket.socket() as sock:
-        sock.bind(('127.0.0.1', 0))
-        port = sock.getsockname()[1]
-        address = f'127.0.0.1:{port}'
-        os.environ.update(JURY_HOST=address, JURY_PASSWORD=secrets.token_urlsafe(48), JURY_CODE=run.code, JURY_DATA=str(data))
-        marker = data/'origine.json'
-        os.environ['JURY_KEEP_PROFILES'] = ','.join(json.loads(marker.read_text(encoding='utf8'))['profils']) if marker.is_file() else ''
-        app = create()
-        saved.write_text(json.dumps({'code': run.code}), encoding='utf8')
-        server = uvicorn.Server(uvicorn.Config(app, access_log=False, proxy_headers=False, server_header=False,
-                                               limit_concurrency=64, timeout_keep_alive=65, h11_max_incomplete_event_size=32768,
-                                               log_level='warning'))
-        run.update(etat='local' if args.local else 'connexion au réseau')
-        if args.local:
-            run.update(adresse='http://'+address)
-            run.access('http://'+address, run.code)
-            run.note('Ouvre http://'+address+' · le code est dans ACCES-PRIVE.txt')
-            run.online.set()
-        else:
-            threading.Thread(target=tunnel, args=(run, args.cloudflared.resolve(), port, app, stop), daemon=True).start()
-        threading.Thread(target=supervise, args=(run, server, app, stop), daemon=True).start()
-        from deploy.selfcheck import follow
-        threading.Thread(target=follow, args=(run, server, args.probe, stop), daemon=True).start()
+    with socket.socket() as probe:
+        probe.bind(('127.0.0.1', 0))
+        port = probe.getsockname()[1]
+    if args.local:
+        run.host = f'127.0.0.1:{port}'
+        run.update(etat='local', adresse='http://'+run.host)
+        run.access('http://'+run.host, run.code)
+        run.note('Ouvre http://'+run.host+' · le code est dans ACCES-PRIVE.txt')
+    else:
+        run.update(etat='connexion au réseau')
+        threading.Thread(target=tunnel, args=(run, args.cloudflared, port, stop), daemon=True).start()
+    worker = threading.Thread(target=application, args=(run, port, data, keep, stop), daemon=True)
+    worker.start()
+    threading.Thread(target=obey, args=(run, stop), daemon=True).start()
+    from deploy.selfcheck import follow
+    threading.Thread(target=follow, args=(run, ROOT, args.probe, stop), daemon=True).start()
+    if os.name == 'nt':
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)    # no idle sleep while visitors can connect
+    try:
+        while not stop.wait(1):
+            pass
+    except KeyboardInterrupt:
+        run.exit = 0
+        stop.set()
+    finally:
         if os.name == 'nt':
-            ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)    # no idle sleep while the jury can connect
-        try:
-            server.run(sockets=[sock])
-        except KeyboardInterrupt:
-            run.exit = 0
-        finally:
-            if os.name == 'nt':
-                ctypes.windll.kernel32.SetThreadExecutionState(0x80000000)
-            stop.set()
-            proc = getattr(run, 'cloudflared', None)
-            if proc and proc.poll() is None:
-                proc.terminate()
-            if run.exit == 0:
-                saved.unlink(missing_ok=True)
-                (folder/'ACCES-PRIVE.txt').unlink(missing_ok=True)
-            run.update(etat={0: 'arrêté', 75: 'redémarrage'}.get(run.exit, 'arrêt inattendu'), adresse=None, sessions=0)
-            run.note('Arrêt, code '+str(run.exit))
+            ctypes.windll.kernel32.SetThreadExecutionState(0x80000000)
+        tunnel_process = getattr(run, 'cloudflared', None)
+        if tunnel_process and tunnel_process.poll() is None:
+            tunnel_process.terminate()                                # close the public door first
+        run.order(stop=True)
+        close(run.app)
+        worker.join(5)
+        if run.exit == 0:
+            saved.unlink(missing_ok=True)
+            (folder/'ACCES-PRIVE.txt').unlink(missing_ok=True)
+        run.update(etat='arrêté' if run.exit == 0 else 'arrêt inattendu', adresse=None, sessions=0)
+        run.note('Arrêt, code '+str(run.exit))
     raise SystemExit(run.exit)
 
 

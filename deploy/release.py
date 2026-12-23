@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT))
 FOLDERS = ('axis7', 'schemas', 'web', 'configs', 'artifacts', 'vendor', 'data', 'deploy', 'scripts')
 SKIP = ('.ipynb', '.csv', '.parquet', '.log', '.zip', '.md', '.wav', '.mp4', '.sqlite', '.db', '.env', '.pem', '.key')
 KEEP = ('data/DATA_LICENSE.md', 'data/music-phase4/README.md', 'data/music-phase4/Rach3/README.md')
-DEPLOY = ('__init__.py', 'gateway.py', 'jury_session.py', 'login.html', 'online.py', 'selfcheck.py')
+DEPLOY = ('__init__.py', 'gateway.py', 'jury_session.py', 'login.html', 'online.py', 'app_host.py', 'selfcheck.py')
 SCRIPTS = ('check_release.py', 'install_notation.py')
 REDACT = ('artifacts/multimodal/omr-original-inference-evidence.json', 'artifacts/science-history/tabm/v1/environment-manifest.json')
 

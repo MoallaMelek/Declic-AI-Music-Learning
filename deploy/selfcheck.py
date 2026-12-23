@@ -89,37 +89,36 @@ def examine(run, root, probe=None):
     return steps
 
 
-def follow(run, server, probe, stop):
-    """One full check for each public address, then a light heartbeat every five minutes."""
-    from pathlib import Path
-    root = Path(__file__).resolve().parents[1]
+def follow(run, root, probe, stop):
+    """One full check for each public address and each new version, then a light heartbeat every two minutes."""
     checked, beat, missed = None, time.monotonic(), 0
     while not stop.is_set():
-        if not run.online.wait(1):
-            continue
         address = run.state.get('adresse')
-        if address and address != checked and server.started:
-            stop.wait(12 if address.startswith('https') else 0)      # let the new name propagate before the first lookup
-            for attempt in range(1, 7):
+        if not address or not run.ready.wait(1):
+            stop.wait(1)
+            continue
+        subject = (address, run.generation)
+        if subject != checked:
+            fresh = checked is None or checked[0] != address
+            stop.wait(15 if fresh and address.startswith('https') else 1)      # let a new name propagate before the first lookup
+            for attempt in range(1, 9):
                 if stop.is_set() or run.state.get('adresse') != address:
                     break
                 try:
                     steps = examine(run, root, probe)
-                    report = dict(resultat='réussi', adresse=address, date=time.strftime('%Y-%m-%d %H:%M:%S'), essai=attempt, etapes=steps)
-                    checked = address
+                    report = dict(resultat='réussi', adresse=address, version=run.state.get('version'), date=time.strftime('%Y-%m-%d %H:%M:%S'),
+                                  essai=attempt, etapes=steps)
                 except Exception as exc:
-                    report = dict(resultat='échec', adresse=address, date=time.strftime('%Y-%m-%d %H:%M:%S'), essai=attempt,
-                                  erreur=(type(exc).__name__+' '+str(exc))[:300])
+                    report = dict(resultat='échec', adresse=address, version=run.state.get('version'), date=time.strftime('%Y-%m-%d %H:%M:%S'),
+                                  essai=attempt, erreur=(type(exc).__name__+' '+str(exc))[:300])
                 (run.folder/'controle.json').write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding='utf8')
                 run.update(controle=report['resultat'])
                 run.note('Contrôle par l’adresse : '+report['resultat']+' '+report.get('erreur', ''))
-                if checked == address:
+                if report['resultat'] == 'réussi':
                     break
                 stop.wait(20)
-            else:
-                checked = address
-            beat = time.monotonic()
-        elif address and address.startswith('https') and time.monotonic()-beat > 120:
+            checked, beat = subject, time.monotonic()
+        elif address.startswith('https') and time.monotonic()-beat > 120:
             beat = time.monotonic()
             import httpx
             try:
@@ -131,4 +130,4 @@ def follow(run, server, probe, stop):
                 missed = 0
                 run.note('Adresse publique muette, reconstruction du tunnel')
                 run.cloudflared.terminate()
-        stop.wait(5)
+        stop.wait(3)
