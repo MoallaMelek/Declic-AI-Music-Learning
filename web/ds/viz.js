@@ -39,7 +39,7 @@
       read.replaceChildren(h('strong', {text: dayLabel(d.key, true)}), ` : ${d.correct} bonne${d.correct > 1 ? 's' : ''} réponse${d.correct > 1 ? 's' : ''} sur ${d.answers}. `, list.length ? `Tu as franchi ${list.length > 1 ? `${list.length} étapes` : 'une étape'} : ${list.slice(0, 3).map(m => `« ${titleOf(m.exercise)} »`).join(', ')}${list.length > 3 ? ` et ${list.length - 3} autre${list.length > 4 ? 's' : ''}` : ''}.` : 'Pas de nouvelle étape : ce jour-là, tu as consolidé.');
     };
     cols = shown.map((d, i) => { const n = until(d.key), plus = got(d.key).length;
-      return h('button', {type: 'button', class: `climb-day${plus ? ' has-new' : ''}`, style: `--y:${52 + n / total * 182}px`, 'aria-pressed': 'false', 'aria-label': `${dayLabel(d.key, true)} : ${n} étapes franchies en tout${plus ? `, dont ${plus} ce jour-là` : ''}`, onclick: () => show(i)},
+      return h('button', {type: 'button', class: `climb-day${plus ? ' has-new' : ''}`, style: `--y:${52 + n / total * 182}px`, 'aria-pressed': 'false', 'aria-label': `${dayLabel(d.key, true)} : ${n} étape${n > 1 ? 's' : ''} franchie${n > 1 ? 's' : ''} en tout${plus ? `, dont ${plus} ce jour-là` : ''}`, onclick: () => show(i)},
         h('i', {class: 'bar'}), plus ? h('span', {class: 'plus', text: `+${plus}`}) : null, h('i', {class: 'head'}), h('small', {text: dayLabel(d.key)})); });
     let timers = [];
     const listen = h('button', {type: 'button', class: 'btn', onclick: () => {

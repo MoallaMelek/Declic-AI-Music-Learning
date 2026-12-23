@@ -14,7 +14,7 @@
     function history() {
       list.hidden = !takes.length;
       list.replaceChildren(h('h2', {text: 'Tes essais'}), h('ul', {class: 'log'}, takes.map(t => h('li', {}, h('a', {href: `?analyse=${encodeURIComponent(t.id)}`, onclick: e => { e.preventDefault(); open(t.id); }}, h('div', {}, h('h3', {text: `${t.piece}, essai ${t.attempt}`}),
-        h('p', {class: 'muted', text: `${Math.round(t.summary.within_tolerance * t.summary.notes)} notes au bon moment sur ${t.summary.notes}`})), h('span', {class: 'fine', text: fmt.dateShort(t.created_at)}))))));
+        h('p', {class: 'muted', text: `${NAMES[t.instrument] || t.instrument}, ${t.summary.notes} notes écoutées`})), h('span', {class: 'fine', text: fmt.dateShort(t.created_at)}))))));
     }
     function show(a) {
       result.replaceChildren(...report(a), h('div', {}, h('button', {type: 'button', class: 'link-button', text: 'Supprimer cet essai', onclick: async () => {
@@ -33,7 +33,7 @@
   function form(ctx, st, done) {
     let audio = null, score = null, parts = [], touched = false;
     const error = h('p', {class: 'form-error', role: 'alert'}), status = h('p', {class: 'muted', role: 'status'});
-    const file = (id, accept, onchange) => h('input', {class: 'input', type: 'file', id, accept, onchange});
+    const audioPick = DS.filePick({id: 'c-audio', accept: '.wav,.flac', onchange: e => setAudio(e.target.files[0] || null)}), scorePick = DS.filePick({id: 'c-score', accept: '.musicxml,.xml,.mxl,.mid,.midi', onchange: e => setScore(e.target.files[0] || null)});
     const instrument = h('select', {id: 'c-instrument'}, h('option', {value: '', text: 'Choisis'}), st.instruments.map(i => h('option', {value: i, text: NAMES[i] || i})));
     const piece = h('input', {class: 'input', id: 'c-piece', maxlength: '80', autocomplete: 'off'}), part = h('select', {id: 'c-part'}), partBox = field('c-part', 'Quelle partie joues-tu ?', part); partBox.hidden = true;
     const tempo = h('input', {class: 'input', id: 'c-tempo', type: 'number', min: '21', max: '300', step: '0.1'}), start = h('input', {class: 'input', id: 'c-start', type: 'number', min: '0', max: '60', step: '0.01', value: '0', oninput: () => { touched = true; }});
@@ -42,14 +42,14 @@
       try { const s = await DS.firstSound(f); if (!touched) start.value = String(s.start); } catch (e) { /* le serveur dira si le fichier est illisible */ } }
     async function setScore(f) {
       score = f; partBox.hidden = true; if (!f) return; status.textContent = 'Je lis la partition…';
-      try { const r = await api.readScore({reference_name: f.name, reference_b64: await DS.base64(f)}); parts = r.parts; part.replaceChildren(...parts.map(p => h('option', {value: p.id, text: `${p.name} (${p.notes} notes)`}))); partBox.hidden = parts.length < 2; status.textContent = 'Partition lue.'; }
+      try { const r = await api.readScore({reference_name: f.name, reference_b64: await DS.base64(f)}); parts = r.parts; part.replaceChildren(...parts.map((p, i) => h('option', {value: p.id, text: DS.partName(p, i)}))); partBox.hidden = parts.length < 2; status.textContent = 'Partition lue.'; }
       catch (e) { score = null; status.textContent = ''; error.textContent = DS.plain(e.message); }
     }
     async function example(b) {
       b.disabled = true; status.textContent = 'Je charge l’exemple…';
       try {
         const d = await call('/api/ensemble/demo', {timeout: 60000}), m = d.members[0], bytes = x => Uint8Array.from(atob(x), c => c.charCodeAt(0));
-        audio = new File([bytes(m.audio_b64)], m.audio_name, {type: 'audio/wav'}); await setScore(new File([bytes(d.reference_b64)], d.reference_name)); part.value = m.part; instrument.value = m.instrument; piece.value = 'Hark the Herald, violon'; tempo.value = d.tempo_bpm; start.value = d.start_s; touched = true; confirm.checked = true;
+        audio = new File([bytes(m.audio_b64)], m.audio_name, {type: 'audio/wav'}); await setScore(new File([bytes(d.reference_b64)], d.reference_name)); audioPick.ready('Un vrai violon'); scorePick.ready('Hark the Herald'); part.value = m.part; instrument.value = m.instrument; piece.value = 'Hark the Herald, violon'; tempo.value = d.tempo_bpm; start.value = d.start_s; touched = true; confirm.checked = true;
         status.textContent = 'Exemple prêt : un vrai violoniste. Appuie sur « Vérifier mon rythme ».';
       } catch (e) { status.textContent = ''; error.textContent = 'L’exemple n’est pas installé ici.'; } finally { b.disabled = false; }
     }
@@ -64,31 +64,43 @@
       } catch (x) { status.textContent = ''; error.textContent = DS.plain(x.message); } finally { submit.disabled = false; }
     }
     return h('form', {class: 'panel stack', novalidate: true, onsubmit: send}, h('div', {class: 'cluster'}, h('button', {type: 'button', class: 'btn', onclick: e => example(e.currentTarget)}, icon('play'), 'Essayer avec un vrai violon')),
-      h('div', {class: 'at-fields'}, field('c-audio', 'Ton enregistrement', file('c-audio', '.wav,.flac', e => setAudio(e.target.files[0] || null)), 'Fichier WAV ou FLAC, une minute au plus.'), field('c-score', 'La partition', file('c-score', '.musicxml,.xml,.mxl,.mid,.midi', e => setScore(e.target.files[0] || null)), 'Fichier MusicXML ou MIDI.')),
+      h('div', {class: 'at-fields'}, field('c-audio', 'Ton enregistrement', audioPick, 'Fichier WAV ou FLAC, une minute au plus.'), field('c-score', 'La partition', scorePick, 'Fichier MusicXML ou MIDI.')),
       h('div', {class: 'at-fields'}, field('c-instrument', 'Ton instrument', instrument), field('c-piece', 'Nom du morceau', piece), partBox),
       h('details', {}, h('summary', {text: 'Vitesse et départ'}), h('div', {class: 'at-fields'}, field('c-tempo', 'Vitesse du métronome', tempo, 'Vide : celle de la partition.'), field('c-start', 'La première note arrive à (secondes)', start, 'DÉCLIC la cherche tout seul.'))),
       h('label', {}, confirm, ' C’est bien la partition de cet enregistrement.'), error, h('div', {class: 'cluster'}, submit), status);
   }
 
   function report(a) {
-    const s = a.summary, ok = Math.round(s.within_tolerance * s.notes), rec = a.fusion?.recommendation;
+    const s = a.summary, st = DS.steady(a.notes, s.tolerance_ms), ok = st.ok, early = st.list.filter(n => n.offset_ms < -s.tolerance_ms).length, late = s.notes - ok - early, rec = a.fusion?.recommendation;
     const head = (title, text) => h('section', {class: 'stagebox on-stage'}, h('div', {class: 'verdict-big'}, h('h2', {text: title}), h('p', {text: `${a.piece} : ${text[0].toLowerCase()}${text.slice(1)}`})));
     if (s.alignment_suspect) return [head('Je n’arrive pas à suivre', 'La vitesse, le départ ou la partie choisie ne correspond sans doute pas à cet enregistrement.'), h('p', {text: 'Vérifie « Vitesse et départ », puis réessaie. Rien n’est compté comme une erreur.'})];
     const share = ok / s.notes, title = share >= .9 ? 'Tu es dans le temps.' : share >= .7 ? 'Presque dans le temps.' : 'Le tempo t’échappe encore.';
-    const lean = s.early > 2 * s.late && s.early > 2 ? 'Quand tu te trompes, c’est en jouant trop tôt. Respire et attends le temps.' : s.late > 2 * s.early && s.late > 2 ? 'Quand tu te trompes, c’est en jouant trop tard. Prépare la note suivante un peu avant.' : 'Tes écarts vont dans les deux sens : écoute bien la pulsation.';
-    return [head(title, `${ok} notes au bon moment sur ${s.notes}.`), DS.timing(a.notes, s.tolerance_ms),
-      h('ul', {class: 'advice'}, ok < s.notes ? h('li', {}, icon('rhythm'), h('p', {text: lean})) : h('li', {}, icon('check'), h('p', {text: 'Rien à corriger sur ce passage.'})), rec ? h('li', {}, icon('practice'), h('p', {}, 'Pour t’aider : ', h('a', {href: rec.href, text: DS.titleOf(rec.exercise || '') || rec.title}), '.')) : null),
-      fixes(a), numbers(a), h('p', {class: 'fine', text: 'C’est une estimation faite par un réseau de neurones : elle peut se tromper sur une note isolée.'})].filter(Boolean);
+    const lean = ok === s.notes ? null : early > 2 * late && early > 2 ? 'Quand tu te trompes, c’est en jouant trop tôt. Respire et attends le temps.' : late > 2 * early && late > 2 ? 'Quand tu te trompes, c’est en jouant trop tard. Prépare la note suivante un peu avant.' : 'Tes écarts vont dans les deux sens : écoute bien la pulsation.';
+    return [head(title, `${ok} notes au bon moment sur ${s.notes}.`), view(a, st),
+      h('ul', {class: 'advice'}, lean ? h('li', {}, icon('rhythm'), h('p', {text: lean})) : h('li', {class: 'is-good'}, icon('check'), h('p', {text: 'Aucune note mal placée sur ce passage.'})), h('li', {class: st.range <= 120 ? 'is-good' : null}, icon(st.range <= 120 ? 'check' : 'tap'), h('p', {text: speed(st)})), rec && share < .9 ? h('li', {}, icon('practice'), h('p', {}, 'Pour t’aider : ', h('a', {href: rec.href, text: DS.titleOf(rec.exercise || '') || rec.title}), '.')) : null),
+      fixes(a, st), numbers(a), h('p', {class: 'fine', text: 'C’est une estimation faite par un réseau de neurones : elle peut se tromper sur une note isolée.'})].filter(Boolean);
+  }
+  // La vitesse d'ensemble : ce que fait la dérive lente entre le début, le milieu et la fin.
+  function speed(st) {
+    if (st.range <= 120) return 'Ta vitesse est restée stable.';
+    const a = st.middle - st.start, b = st.end - st.middle, move = v => v > 60 ? 'tu ralentis' : v < -60 ? 'tu accélères' : 'tu tiens la vitesse';
+    return a > 60 && b > 60 ? 'Ta vitesse baisse petit à petit.' : a < -60 && b < -60 ? 'Ta vitesse monte petit à petit.' : Math.abs(a) <= 60 && Math.abs(b) <= 60 ? 'Ta vitesse bouge un peu en cours de route. C’est vivant, mais garde l’oreille sur la pulsation.' : `Au début ${move(a)}, puis ${move(b)}. C’est courant dans une phrase musicale : à toi de voir si tu le voulais.`;
+  }
+  function view(a, st) {
+    const slot = h('div'), say = h('p', {class: 'fine'}), sets = [['Note par note', st.list, 'Chaque note comparée à celles qui l’entourent.'], ['Avec un métronome', a.notes, 'La même prise face à un métronome qui ne bouge jamais : une vitesse qui respire paraît décalée.']];
+    const bar = h('div', {class: 'chips', role: 'group', 'aria-label': 'Comparer'}, sets.map(([t], i) => h('button', {type: 'button', class: 'chip', text: t, onclick: () => show(i)})));
+    function show(i) { [...bar.children].forEach((b, k) => b.setAttribute('aria-pressed', String(k === i))); say.textContent = sets[i][2]; slot.replaceChildren(DS.timing(sets[i][1], a.summary.tolerance_ms)); }
+    show(0); return h('div', {class: 'stack'}, h('div', {class: 'cluster'}, bar, say), slot);
   }
   const bar = m => m ? `Mesure ${m}` : 'Note';
-  function fixes(a) {
-    const off = a.notes.map((n, i) => ({...n, i})).filter(n => Math.abs(n.offset_ms) > a.summary.tolerance_ms).sort((x, y) => Math.abs(y.offset_ms) - Math.abs(x.offset_ms)).slice(0, 5).sort((x, y) => x.i - y.i);
+  function fixes(a, st) {
+    const off = st.list.map((n, i) => ({...n, i})).filter(n => Math.abs(n.offset_ms) > a.summary.tolerance_ms).sort((x, y) => Math.abs(y.offset_ms) - Math.abs(x.offset_ms)).slice(0, 5).sort((x, y) => x.i - y.i);
     return off.length ? h('section', {}, h('h2', {style: 'margin:26px 0 18px', text: 'Les plus décalées'}), h('ul', {class: 'fixes'}, off.map(n => h('li', {}, h('span', {text: n.measure ? bar(n.measure) : `à ${fmt.num(n.expected_s, 1)} s`}), h('p', {}, 'Le ', h('b', {text: DS.notes.nameOf(n.midi)}), n.offset_ms < 0 ? ' arrive trop tôt. Laisse durer la note d’avant.' : ' arrive trop tard. Prépare ton geste un peu avant.'))))) : null;
   }
   // Pour qui veut les chiffres : les mêmes mesures qu'avant, au complet.
   function numbers(a) {
     const s = a.summary, ms = v => `${v > 0 ? '+' : v < 0 ? '−' : ''}${fmt.num(Math.abs(v), 0)} ms`, row = (k, v) => h('tr', {}, h('th', {scope: 'row', text: k}), h('td', {text: String(v)}));
-    return h('details', {}, h('summary', {text: 'Détails pour musiciens'}), h('div', {class: 'stack'}, h('table', {}, h('tbody', {}, row(`Notes à moins de ${s.tolerance_ms} ms`, fmt.pct(s.within_tolerance)), row('Écart médian (négatif : en avance)', ms(s.median_offset_ms)), row('Écart moyen sans signe', `${fmt.num(s.mean_absolute_offset_ms, 0)} ms`), row('Dispersion', `${fmt.num(s.dispersion_ms, 0)} ms`), row('En avance, en retard', `${s.early}, ${s.late}`), a.fusion?.trend ? row(`Depuis l’essai ${a.fusion.trend.previous_attempt}`, DS.plain(a.fusion.trend.verdict)) : null)),
+    return h('details', {}, h('summary', {text: 'Détails pour musiciens'}), h('div', {class: 'stack'}, h('table', {}, h('tbody', {}, row(`Notes à moins de ${s.tolerance_ms} ms du métronome`, fmt.pct(s.within_tolerance)), row('Écart médian (négatif : en avance)', ms(s.median_offset_ms)), row('Écart moyen sans signe', `${fmt.num(s.mean_absolute_offset_ms, 0)} ms`), row('Dispersion', `${fmt.num(s.dispersion_ms, 0)} ms`), row('En avance, en retard', `${s.early}, ${s.late}`), a.fusion?.trend ? row(`Depuis l’essai ${a.fusion.trend.previous_attempt}`, DS.plain(a.fusion.trend.verdict)) : null)),
       h('div', {class: 'at-scroll', tabindex: '0', role: 'group', 'aria-label': 'Note par note', style: 'max-height:320px;overflow:auto'}, h('table', {}, h('thead', {}, h('tr', {}, ['Note', 'Instant attendu', 'Écart'].map(x => h('th', {scope: 'col', text: x})))), h('tbody', {}, a.notes.map(n => h('tr', {}, h('td', {text: DS.notes.nameOf(n.midi)}), h('td', {text: `${fmt.num(n.expected_s, 2)} s`}), h('td', {text: ms(n.offset_ms)}))))))));
   }
 })(window.DS);

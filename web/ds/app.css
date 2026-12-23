@@ -59,6 +59,7 @@ img,svg,video,canvas{max-width:100%}button,input,select,textarea{font:inherit;co
 
 /* -- champs */
 .input,.at-field input,.at-field select,select{width:100%;min-height:50px;padding:10px 14px;border:1px solid var(--edge);border-radius:4px;background:var(--card);color:var(--ink)}
+.pick{position:relative;display:flex;align-items:center;gap:12px;min-height:54px;padding:10px 16px;border:1.5px dashed var(--edge);border-radius:4px;background:var(--card);font-weight:500;overflow-wrap:anywhere}.pick:hover{border-color:var(--ink)}.pick .ico{color:var(--mark)}.pick input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.pick:focus-within{outline:3px solid var(--focus);outline-offset:3px}form.panel+section{margin-top:44px}
 .field,.at-field{display:grid;gap:7px;font-weight:600;align-content:start}.field .hint{font-weight:400}.form-error{color:var(--mark);font-weight:600}.form-error:empty{display:none}
 input[type=checkbox]{width:21px;height:21px;accent-color:var(--garnet);vertical-align:-4px}input[type=range]{accent-color:var(--garnet)}
 progress{appearance:none;display:block;width:min(100%,380px);height:3px;margin-top:14px;border:0;background:var(--rule);overflow:hidden}progress::-webkit-progress-bar{background:var(--rule)}progress:indeterminate{background:linear-gradient(90deg,var(--rule),var(--mark),var(--rule)) 0 0/50% 100%;animation:slide 1.6s linear infinite}@keyframes slide{from{background-position:-100% 0}to{background-position:200% 0}}
