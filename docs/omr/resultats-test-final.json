@@ -1,0 +1,1423 @@
+{
+ "machine": "x86_64",
+ "date": "2026-12-23",
+ "revision": "b9172bb",
+ "reports": [
+  {
+   "folder": "f_mono",
+   "pages": 60,
+   "reference_notes": 1574,
+   "reference_bars": 479,
+   "note_precision": 1.0,
+   "note_recall": 1.0,
+   "spelling_recall": 0.9911,
+   "onset_recall": 0.9873,
+   "duration_recall": 0.9892,
+   "note_exact_recall": 0.9867,
+   "rest_precision": 1.0,
+   "rest_recall": 0.7966,
+   "reference_rests": 59,
+   "bars_exact": 0.9395,
+   "bars_vouched": 0.8305,
+   "vouched_precision": 0.969,
+   "clef": 1.0,
+   "key": 1.0,
+   "meter": 1.0,
+   "edits_per_100_signs": 1.84,
+   "perfect_pages": 48,
+   "valid_exports": 57,
+   "seconds_median": 0.86,
+   "seconds_max": 1.58,
+   "peak_mb": 101,
+   "items": [
+    {
+     "item": "000_bwv64.2",
+     "edits": 0,
+     "signs": 24,
+     "seconds": 0.84
+    },
+    {
+     "item": "001_bwv43.11",
+     "edits": 0,
+     "signs": 17,
+     "seconds": 0.5
+    },
+    {
+     "item": "002_bwv165.6",
+     "edits": 0,
+     "signs": 33,
+     "seconds": 0.97
+    },
+    {
+     "item": "003_bwv108.6",
+     "edits": 0,
+     "signs": 35,
+     "seconds": 0.95
+    },
+    {
+     "item": "004_madrigal.3.2",
+     "edits": 8,
+     "signs": 12,
+     "seconds": 0.21
+    },
+    {
+     "item": "005_bwv74.8",
+     "edits": 1,
+     "signs": 31,
+     "seconds": 0.91
+    },
+    {
+     "item": "006_bwv69.6-a",
+     "edits": 0,
+     "signs": 26,
+     "seconds": 0.89
+    },
+    {
+     "item": "007_bwv325",
+     "edits": 0,
+     "signs": 35,
+     "seconds": 0.97
+    },
+    {
+     "item": "008_madrigal.4.6",
+     "edits": 5,
+     "signs": 19,
+     "seconds": 0.63
+    },
+    {
+     "item": "009_bwv269",
+     "edits": 0,
+     "signs": 20,
+     "seconds": 0.54
+    },
+    {
+     "item": "010_bwv153.1",
+     "edits": 0,
+     "signs": 31,
+     "seconds": 0.9
+    },
+    {
+     "item": "011_bwv413",
+     "edits": 0,
+     "signs": 25,
+     "seconds": 0.79
+    },
+    {
+     "item": "012_madrigal.3.8",
+     "edits": 0,
+     "signs": 4,
+     "seconds": 0.28
+    },
+    {
+     "item": "013_bwv188.6",
+     "edits": 0,
+     "signs": 30,
+     "seconds": 0.83
+    },
+    {
+     "item": "014_bwv168.6",
+     "edits": 0,
+     "signs": 29,
+     "seconds": 0.93
+    },
+    {
+     "item": "015_bwv332",
+     "edits": 0,
+     "signs": 27,
+     "seconds": 0.88
+    },
+    {
+     "item": "016_bwv41.6",
+     "edits": 0,
+     "signs": 29,
+     "seconds": 0.95
+    },
+    {
+     "item": "017_bwv229.2",
+     "edits": 0,
+     "signs": 25,
+     "seconds": 0.74
+    },
+    {
+     "item": "018_madrigal.3.20",
+     "edits": 3,
+     "signs": 9,
+     "seconds": 0.4
+    },
+    {
+     "item": "019_bwv133.6",
+     "edits": 1,
+     "signs": 27,
+     "seconds": 0.88
+    },
+    {
+     "item": "020_bwv245.40",
+     "edits": 0,
+     "signs": 29,
+     "seconds": 0.88
+    },
+    {
+     "item": "021_bwv37.6",
+     "edits": 0,
+     "signs": 27,
+     "seconds": 0.85
+    },
+    {
+     "item": "022_madrigal.5.8",
+     "edits": 1,
+     "signs": 27,
+     "seconds": 0.94
+    },
+    {
+     "item": "023_bwv154.8",
+     "edits": 0,
+     "signs": 30,
+     "seconds": 0.9
+    },
+    {
+     "item": "024_PMFC_13_01-Kyrie-Summe-Clementissime",
+     "edits": 0,
+     "signs": 11,
+     "seconds": 0.33
+    },
+    {
+     "item": "025_madrigal.3.1",
+     "edits": 0,
+     "signs": 29,
+     "seconds": 0.85
+    },
+    {
+     "item": "026_bwv153.5",
+     "edits": 0,
+     "signs": 24,
+     "seconds": 0.85
+    },
+    {
+     "item": "027_madrigal.4.12",
+     "edits": 3,
+     "signs": 22,
+     "seconds": 0.68
+    },
+    {
+     "item": "028_bwv248.64-6",
+     "edits": 0,
+     "signs": 34,
+     "seconds": 0.79
+    },
+    {
+     "item": "029_bwv305",
+     "edits": 0,
+     "signs": 37,
+     "seconds": 0.96
+    },
+    {
+     "item": "030_bwv288",
+     "edits": 0,
+     "signs": 41,
+     "seconds": 1.08
+    },
+    {
+     "item": "031_bwv145-a",
+     "edits": 0,
+     "signs": 36,
+     "seconds": 1.02
+    },
+    {
+     "item": "032_bwv89.6",
+     "edits": 0,
+     "signs": 23,
+     "seconds": 0.79
+    },
+    {
+     "item": "033_bwv194.12",
+     "edits": 0,
+     "signs": 18,
+     "seconds": 0.53
+    },
+    {
+     "item": "034_bwv166.6",
+     "edits": 0,
+     "signs": 23,
+     "seconds": 0.78
+    },
+    {
+     "item": "035_bwv70.7",
+     "edits": 0,
+     "signs": 18,
+     "seconds": 0.49
+    },
+    {
+     "item": "036_bwv81.7",
+     "edits": 0,
+     "signs": 30,
+     "seconds": 0.94
+    },
+    {
+     "item": "037_madrigal.3.15",
+     "edits": 1,
+     "signs": 25,
+     "seconds": 0.79
+    },
+    {
+     "item": "038_allor_che_ignuda",
+     "edits": 4,
+     "signs": 30,
+     "seconds": 0.86
+    },
+    {
+     "item": "039_bwv304",
+     "edits": 0,
+     "signs": 39,
+     "seconds": 1.03
+    },
+    {
+     "item": "040_bwv1.6",
+     "edits": 0,
+     "signs": 33,
+     "seconds": 0.92
+    },
+    {
+     "item": "041_bwv146.8",
+     "edits": 0,
+     "signs": 34,
+     "seconds": 0.98
+    },
+    {
+     "item": "042_bwv90.5",
+     "edits": 0,
+     "signs": 25,
+     "seconds": 0.79
+    },
+    {
+     "item": "043_bwv176.6",
+     "edits": 0,
+     "signs": 29,
+     "seconds": 0.86
+    },
+    {
+     "item": "044_bwv248.59-6",
+     "edits": 0,
+     "signs": 36,
+     "seconds": 0.94
+    },
+    {
+     "item": "045_bwv79.3",
+     "edits": 1,
+     "signs": 13,
+     "seconds": 0.58
+    },
+    {
+     "item": "046_movement2",
+     "edits": 0,
+     "signs": 75,
+     "seconds": 1.58
+    },
+    {
+     "item": "047_bwv40.6",
+     "edits": 0,
+     "signs": 30,
+     "seconds": 0.99
+    },
+    {
+     "item": "048_bwv248.12-2",
+     "edits": 0,
+     "signs": 26,
+     "seconds": 0.77
+    },
+    {
+     "item": "049_madrigal.3.17",
+     "edits": 0,
+     "signs": 8,
+     "seconds": 0.41
+    },
+    {
+     "item": "050_bwv337",
+     "edits": 0,
+     "signs": 32,
+     "seconds": 1.0
+    },
+    {
+     "item": "051_bwv303",
+     "edits": 0,
+     "signs": 30,
+     "seconds": 0.91
+    },
+    {
+     "item": "052_bwv122.6",
+     "edits": 1,
+     "signs": 19,
+     "seconds": 0.56
+    },
+    {
+     "item": "053_bwv414",
+     "edits": 0,
+     "signs": 25,
+     "seconds": 0.77
+    },
+    {
+     "item": "054_bwv343",
+     "edits": 0,
+     "signs": 26,
+     "seconds": 0.81
+    },
+    {
+     "item": "055_bwv252",
+     "edits": 1,
+     "signs": 37,
+     "seconds": 0.94
+    },
+    {
+     "item": "056_bwv362",
+     "edits": 0,
+     "signs": 34,
+     "seconds": 0.86
+    },
+    {
+     "item": "057_bwv92.9",
+     "edits": 0,
+     "signs": 29,
+     "seconds": 0.84
+    },
+    {
+     "item": "058_bwv185.6",
+     "edits": 0,
+     "signs": 37,
+     "seconds": 1.01
+    },
+    {
+     "item": "059_checker_demo",
+     "edits": 0,
+     "signs": 14,
+     "seconds": 0.43
+    }
+   ],
+   "description": "imprimé, une voix (60 pages inédites)"
+  },
+  {
+   "folder": "f_closed",
+   "pages": 30,
+   "reference_notes": 3127,
+   "reference_bars": 420,
+   "note_precision": 1.0,
+   "note_recall": 0.9997,
+   "spelling_recall": 0.999,
+   "onset_recall": 0.9978,
+   "duration_recall": 0.9984,
+   "note_exact_recall": 0.9971,
+   "rest_precision": 1.0,
+   "rest_recall": 1.0,
+   "reference_rests": 40,
+   "bars_exact": 0.9881,
+   "bars_vouched": 0.7214,
+   "vouched_precision": 0.9934,
+   "clef": 1.0,
+   "key": 1.0,
+   "meter": 1.0,
+   "edits_per_100_signs": 0.35,
+   "perfect_pages": 26,
+   "valid_exports": 28,
+   "seconds_median": 3.06,
+   "seconds_max": 4.23,
+   "peak_mb": 112,
+   "items": [
+    {
+     "item": "000_bwv245.14",
+     "edits": 0,
+     "signs": 109,
+     "seconds": 3.15
+    },
+    {
+     "item": "001_bwv90.5",
+     "edits": 0,
+     "signs": 101,
+     "seconds": 2.99
+    },
+    {
+     "item": "002_bwv254",
+     "edits": 0,
+     "signs": 103,
+     "seconds": 3.05
+    },
+    {
+     "item": "003_bwv245.26",
+     "edits": 0,
+     "signs": 76,
+     "seconds": 2.17
+    },
+    {
+     "item": "004_bwv350",
+     "edits": 0,
+     "signs": 127,
+     "seconds": 4.23
+    },
+    {
+     "item": "005_bwv325",
+     "edits": 0,
+     "signs": 122,
+     "seconds": 3.54
+    },
+    {
+     "item": "006_bwv273",
+     "edits": 0,
+     "signs": 114,
+     "seconds": 3.06
+    },
+    {
+     "item": "007_bwv166.6",
+     "edits": 0,
+     "signs": 74,
+     "seconds": 2.2
+    },
+    {
+     "item": "008_bwv153.5",
+     "edits": 0,
+     "signs": 79,
+     "seconds": 2.24
+    },
+    {
+     "item": "009_bwv305",
+     "edits": 0,
+     "signs": 117,
+     "seconds": 3.07
+    },
+    {
+     "item": "010_bwv74.8",
+     "edits": 1,
+     "signs": 103,
+     "seconds": 3.06
+    },
+    {
+     "item": "011_bwv415",
+     "edits": 0,
+     "signs": 99,
+     "seconds": 3.01
+    },
+    {
+     "item": "012_bwv378",
+     "edits": 0,
+     "signs": 96,
+     "seconds": 3.19
+    },
+    {
+     "item": "013_bwv362",
+     "edits": 0,
+     "signs": 119,
+     "seconds": 3.43
+    },
+    {
+     "item": "014_bwv2.6",
+     "edits": 0,
+     "signs": 90,
+     "seconds": 2.91
+    },
+    {
+     "item": "015_bwv363",
+     "edits": 8,
+     "signs": 130,
+     "seconds": 3.74
+    },
+    {
+     "item": "016_bwv333",
+     "edits": 0,
+     "signs": 111,
+     "seconds": 3.09
+    },
+    {
+     "item": "017_bwv381",
+     "edits": 0,
+     "signs": 121,
+     "seconds": 3.67
+    },
+    {
+     "item": "018_bwv418",
+     "edits": 1,
+     "signs": 89,
+     "seconds": 2.9
+    },
+    {
+     "item": "019_bwv77.6",
+     "edits": 0,
+     "signs": 82,
+     "seconds": 2.72
+    },
+    {
+     "item": "020_bwv258",
+     "edits": 0,
+     "signs": 100,
+     "seconds": 2.93
+    },
+    {
+     "item": "021_bwv341",
+     "edits": 0,
+     "signs": 112,
+     "seconds": 3.33
+    },
+    {
+     "item": "022_bwv104.6",
+     "edits": 0,
+     "signs": 103,
+     "seconds": 2.92
+    },
+    {
+     "item": "023_bwv46.6",
+     "edits": 0,
+     "signs": 92,
+     "seconds": 2.84
+    },
+    {
+     "item": "024_bwv435",
+     "edits": 1,
+     "signs": 128,
+     "seconds": 3.4
+    },
+    {
+     "item": "025_bwv429",
+     "edits": 0,
+     "signs": 100,
+     "seconds": 2.95
+    },
+    {
+     "item": "026_bwv411",
+     "edits": 0,
+     "signs": 144,
+     "seconds": 3.89
+    },
+    {
+     "item": "027_bwv331",
+     "edits": 0,
+     "signs": 105,
+     "seconds": 3.21
+    },
+    {
+     "item": "028_bwv89.6",
+     "edits": 0,
+     "signs": 83,
+     "seconds": 2.64
+    },
+    {
+     "item": "029_bwv423",
+     "edits": 0,
+     "signs": 138,
+     "seconds": 3.8
+    }
+   ],
+   "description": "imprimé, quatre voix sur deux portées (30 pages inédites)"
+  },
+  {
+   "folder": "f_closed_photo",
+   "pages": 30,
+   "reference_notes": 3127,
+   "reference_bars": 420,
+   "note_precision": 0.9965,
+   "note_recall": 0.993,
+   "spelling_recall": 0.9914,
+   "onset_recall": 0.9607,
+   "duration_recall": 0.977,
+   "note_exact_recall": 0.9498,
+   "rest_precision": 0.9091,
+   "rest_recall": 1.0,
+   "reference_rests": 40,
+   "bars_exact": 0.8833,
+   "bars_vouched": 0.6221,
+   "vouched_precision": 0.9849,
+   "clef": 1.0,
+   "key": 1.0,
+   "meter": 1.0,
+   "edits_per_100_signs": 5.62,
+   "perfect_pages": 13,
+   "valid_exports": 14,
+   "seconds_median": 3.38,
+   "seconds_max": 4.72,
+   "peak_mb": 113,
+   "items": [
+    {
+     "item": "000_bwv245.14",
+     "edits": 13,
+     "signs": 109,
+     "seconds": 3.73
+    },
+    {
+     "item": "001_bwv90.5",
+     "edits": 0,
+     "signs": 101,
+     "seconds": 3.27
+    },
+    {
+     "item": "002_bwv254",
+     "edits": 0,
+     "signs": 103,
+     "seconds": 3.17
+    },
+    {
+     "item": "003_bwv245.26",
+     "edits": 7,
+     "signs": 76,
+     "seconds": 2.52
+    },
+    {
+     "item": "004_bwv350",
+     "edits": 0,
+     "signs": 127,
+     "seconds": 4.72
+    },
+    {
+     "item": "005_bwv325",
+     "edits": 0,
+     "signs": 122,
+     "seconds": 3.81
+    },
+    {
+     "item": "006_bwv273",
+     "edits": 0,
+     "signs": 114,
+     "seconds": 3.19
+    },
+    {
+     "item": "007_bwv166.6",
+     "edits": 6,
+     "signs": 74,
+     "seconds": 2.53
+    },
+    {
+     "item": "008_bwv153.5",
+     "edits": 4,
+     "signs": 79,
+     "seconds": 2.59
+    },
+    {
+     "item": "009_bwv305",
+     "edits": 1,
+     "signs": 117,
+     "seconds": 3.3
+    },
+    {
+     "item": "010_bwv74.8",
+     "edits": 15,
+     "signs": 103,
+     "seconds": 3.54
+    },
+    {
+     "item": "011_bwv415",
+     "edits": 0,
+     "signs": 99,
+     "seconds": 3.14
+    },
+    {
+     "item": "012_bwv378",
+     "edits": 1,
+     "signs": 96,
+     "seconds": 3.47
+    },
+    {
+     "item": "013_bwv362",
+     "edits": 0,
+     "signs": 119,
+     "seconds": 3.8
+    },
+    {
+     "item": "014_bwv2.6",
+     "edits": 26,
+     "signs": 90,
+     "seconds": 3.28
+    },
+    {
+     "item": "015_bwv363",
+     "edits": 7,
+     "signs": 130,
+     "seconds": 4.27
+    },
+    {
+     "item": "016_bwv333",
+     "edits": 0,
+     "signs": 111,
+     "seconds": 3.55
+    },
+    {
+     "item": "017_bwv381",
+     "edits": 9,
+     "signs": 121,
+     "seconds": 4.28
+    },
+    {
+     "item": "018_bwv418",
+     "edits": 4,
+     "signs": 89,
+     "seconds": 3.09
+    },
+    {
+     "item": "019_bwv77.6",
+     "edits": 1,
+     "signs": 82,
+     "seconds": 2.84
+    },
+    {
+     "item": "020_bwv258",
+     "edits": 8,
+     "signs": 100,
+     "seconds": 3.46
+    },
+    {
+     "item": "021_bwv341",
+     "edits": 0,
+     "signs": 112,
+     "seconds": 3.75
+    },
+    {
+     "item": "022_bwv104.6",
+     "edits": 0,
+     "signs": 103,
+     "seconds": 3.23
+    },
+    {
+     "item": "023_bwv46.6",
+     "edits": 6,
+     "signs": 92,
+     "seconds": 3.19
+    },
+    {
+     "item": "024_bwv435",
+     "edits": 21,
+     "signs": 128,
+     "seconds": 3.81
+    },
+    {
+     "item": "025_bwv429",
+     "edits": 0,
+     "signs": 100,
+     "seconds": 3.36
+    },
+    {
+     "item": "026_bwv411",
+     "edits": 15,
+     "signs": 144,
+     "seconds": 4.42
+    },
+    {
+     "item": "027_bwv331",
+     "edits": 0,
+     "signs": 105,
+     "seconds": 3.41
+    },
+    {
+     "item": "028_bwv89.6",
+     "edits": 0,
+     "signs": 83,
+     "seconds": 3.13
+    },
+    {
+     "item": "029_bwv423",
+     "edits": 34,
+     "signs": 138,
+     "seconds": 4.34
+    }
+   ],
+   "description": "mêmes pages, photo simulée"
+  },
+  {
+   "folder": "f_mono_photo",
+   "pages": 60,
+   "reference_notes": 1574,
+   "reference_bars": 479,
+   "note_precision": 0.9955,
+   "note_recall": 0.9943,
+   "spelling_recall": 0.986,
+   "onset_recall": 0.9759,
+   "duration_recall": 0.9841,
+   "note_exact_recall": 0.9752,
+   "rest_precision": 0.9778,
+   "rest_recall": 0.7458,
+   "reference_rests": 59,
+   "bars_exact": 0.9248,
+   "bars_vouched": 0.8215,
+   "vouched_precision": 0.9634,
+   "clef": 1.0,
+   "key": 1.0,
+   "meter": 1.0,
+   "edits_per_100_signs": 2.76,
+   "perfect_pages": 47,
+   "valid_exports": 57,
+   "seconds_median": 0.93,
+   "seconds_max": 1.53,
+   "peak_mb": 108,
+   "items": [
+    {
+     "item": "000_bwv64.2",
+     "edits": 0,
+     "signs": 24,
+     "seconds": 0.93
+    },
+    {
+     "item": "001_bwv43.11",
+     "edits": 0,
+     "signs": 17,
+     "seconds": 0.6
+    },
+    {
+     "item": "002_bwv165.6",
+     "edits": 0,
+     "signs": 33,
+     "seconds": 1.1
+    },
+    {
+     "item": "003_bwv108.6",
+     "edits": 0,
+     "signs": 35,
+     "seconds": 1.04
+    },
+    {
+     "item": "004_madrigal.3.2",
+     "edits": 8,
+     "signs": 12,
+     "seconds": 0.25
+    },
+    {
+     "item": "005_bwv74.8",
+     "edits": 1,
+     "signs": 31,
+     "seconds": 1.02
+    },
+    {
+     "item": "006_bwv69.6-a",
+     "edits": 0,
+     "signs": 26,
+     "seconds": 0.93
+    },
+    {
+     "item": "007_bwv325",
+     "edits": 0,
+     "signs": 35,
+     "seconds": 1.12
+    },
+    {
+     "item": "008_madrigal.4.6",
+     "edits": 7,
+     "signs": 19,
+     "seconds": 0.7
+    },
+    {
+     "item": "009_bwv269",
+     "edits": 0,
+     "signs": 20,
+     "seconds": 0.55
+    },
+    {
+     "item": "010_bwv153.1",
+     "edits": 0,
+     "signs": 31,
+     "seconds": 1.05
+    },
+    {
+     "item": "011_bwv413",
+     "edits": 0,
+     "signs": 25,
+     "seconds": 0.93
+    },
+    {
+     "item": "012_madrigal.3.8",
+     "edits": 0,
+     "signs": 4,
+     "seconds": 0.29
+    },
+    {
+     "item": "013_bwv188.6",
+     "edits": 0,
+     "signs": 30,
+     "seconds": 0.96
+    },
+    {
+     "item": "014_bwv168.6",
+     "edits": 0,
+     "signs": 29,
+     "seconds": 1.03
+    },
+    {
+     "item": "015_bwv332",
+     "edits": 0,
+     "signs": 27,
+     "seconds": 0.85
+    },
+    {
+     "item": "016_bwv41.6",
+     "edits": 1,
+     "signs": 29,
+     "seconds": 1.04
+    },
+    {
+     "item": "017_bwv229.2",
+     "edits": 0,
+     "signs": 25,
+     "seconds": 0.91
+    },
+    {
+     "item": "018_madrigal.3.20",
+     "edits": 3,
+     "signs": 9,
+     "seconds": 0.44
+    },
+    {
+     "item": "019_bwv133.6",
+     "edits": 0,
+     "signs": 27,
+     "seconds": 0.95
+    },
+    {
+     "item": "020_bwv245.40",
+     "edits": 0,
+     "signs": 29,
+     "seconds": 0.97
+    },
+    {
+     "item": "021_bwv37.6",
+     "edits": 0,
+     "signs": 27,
+     "seconds": 1.0
+    },
+    {
+     "item": "022_madrigal.5.8",
+     "edits": 8,
+     "signs": 27,
+     "seconds": 1.01
+    },
+    {
+     "item": "023_bwv154.8",
+     "edits": 0,
+     "signs": 30,
+     "seconds": 0.99
+    },
+    {
+     "item": "024_PMFC_13_01-Kyrie-Summe-Clementissime",
+     "edits": 0,
+     "signs": 11,
+     "seconds": 0.38
+    },
+    {
+     "item": "025_madrigal.3.1",
+     "edits": 0,
+     "signs": 29,
+     "seconds": 0.83
+    },
+    {
+     "item": "026_bwv153.5",
+     "edits": 2,
+     "signs": 24,
+     "seconds": 0.89
+    },
+    {
+     "item": "027_madrigal.4.12",
+     "edits": 3,
+     "signs": 22,
+     "seconds": 0.79
+    },
+    {
+     "item": "028_bwv248.64-6",
+     "edits": 0,
+     "signs": 34,
+     "seconds": 0.85
+    },
+    {
+     "item": "029_bwv305",
+     "edits": 0,
+     "signs": 37,
+     "seconds": 1.06
+    },
+    {
+     "item": "030_bwv288",
+     "edits": 4,
+     "signs": 41,
+     "seconds": 1.18
+    },
+    {
+     "item": "031_bwv145-a",
+     "edits": 0,
+     "signs": 36,
+     "seconds": 0.94
+    },
+    {
+     "item": "032_bwv89.6",
+     "edits": 0,
+     "signs": 23,
+     "seconds": 0.87
+    },
+    {
+     "item": "033_bwv194.12",
+     "edits": 0,
+     "signs": 18,
+     "seconds": 0.63
+    },
+    {
+     "item": "034_bwv166.6",
+     "edits": 0,
+     "signs": 23,
+     "seconds": 0.86
+    },
+    {
+     "item": "035_bwv70.7",
+     "edits": 0,
+     "signs": 18,
+     "seconds": 0.58
+    },
+    {
+     "item": "036_bwv81.7",
+     "edits": 0,
+     "signs": 30,
+     "seconds": 1.0
+    },
+    {
+     "item": "037_madrigal.3.15",
+     "edits": 1,
+     "signs": 25,
+     "seconds": 0.8
+    },
+    {
+     "item": "038_allor_che_ignuda",
+     "edits": 4,
+     "signs": 30,
+     "seconds": 0.88
+    },
+    {
+     "item": "039_bwv304",
+     "edits": 0,
+     "signs": 39,
+     "seconds": 1.12
+    },
+    {
+     "item": "040_bwv1.6",
+     "edits": 0,
+     "signs": 33,
+     "seconds": 1.05
+    },
+    {
+     "item": "041_bwv146.8",
+     "edits": 0,
+     "signs": 34,
+     "seconds": 1.0
+    },
+    {
+     "item": "042_bwv90.5",
+     "edits": 0,
+     "signs": 25,
+     "seconds": 0.86
+    },
+    {
+     "item": "043_bwv176.6",
+     "edits": 0,
+     "signs": 29,
+     "seconds": 0.88
+    },
+    {
+     "item": "044_bwv248.59-6",
+     "edits": 0,
+     "signs": 36,
+     "seconds": 1.05
+    },
+    {
+     "item": "045_bwv79.3",
+     "edits": 1,
+     "signs": 13,
+     "seconds": 0.63
+    },
+    {
+     "item": "046_movement2",
+     "edits": 0,
+     "signs": 75,
+     "seconds": 1.53
+    },
+    {
+     "item": "047_bwv40.6",
+     "edits": 0,
+     "signs": 30,
+     "seconds": 0.96
+    },
+    {
+     "item": "048_bwv248.12-2",
+     "edits": 0,
+     "signs": 26,
+     "seconds": 0.89
+    },
+    {
+     "item": "049_madrigal.3.17",
+     "edits": 0,
+     "signs": 8,
+     "seconds": 0.45
+    },
+    {
+     "item": "050_bwv337",
+     "edits": 0,
+     "signs": 32,
+     "seconds": 1.11
+    },
+    {
+     "item": "051_bwv303",
+     "edits": 2,
+     "signs": 30,
+     "seconds": 1.06
+    },
+    {
+     "item": "052_bwv122.6",
+     "edits": 0,
+     "signs": 19,
+     "seconds": 0.62
+    },
+    {
+     "item": "053_bwv414",
+     "edits": 0,
+     "signs": 25,
+     "seconds": 0.91
+    },
+    {
+     "item": "054_bwv343",
+     "edits": 0,
+     "signs": 26,
+     "seconds": 0.86
+    },
+    {
+     "item": "055_bwv252",
+     "edits": 0,
+     "signs": 37,
+     "seconds": 0.93
+    },
+    {
+     "item": "056_bwv362",
+     "edits": 0,
+     "signs": 34,
+     "seconds": 1.04
+    },
+    {
+     "item": "057_bwv92.9",
+     "edits": 0,
+     "signs": 29,
+     "seconds": 0.99
+    },
+    {
+     "item": "058_bwv185.6",
+     "edits": 0,
+     "signs": 37,
+     "seconds": 1.22
+    },
+    {
+     "item": "059_checker_demo",
+     "edits": 0,
+     "signs": 14,
+     "seconds": 0.48
+    }
+   ],
+   "description": "mêmes pages, photo simulée"
+  },
+  {
+   "folder": "t_piano",
+   "pages": 6,
+   "reference_notes": 568,
+   "reference_bars": 68,
+   "note_precision": 0.8354,
+   "note_recall": 0.8134,
+   "spelling_recall": 0.8099,
+   "onset_recall": 0.6831,
+   "duration_recall": 0.7377,
+   "note_exact_recall": 0.6637,
+   "rest_precision": 0.9074,
+   "rest_recall": 0.7903,
+   "reference_rests": 62,
+   "bars_exact": 0.5735,
+   "bars_vouched": 0.6716,
+   "vouched_precision": 0.8222,
+   "clef": 1.0,
+   "key": 1.0,
+   "meter": 1.0,
+   "edits_per_100_signs": 44.92,
+   "perfect_pages": 1,
+   "valid_exports": 1,
+   "seconds_median": 2.43,
+   "seconds_max": 4.32,
+   "peak_mb": 114,
+   "items": [
+    {
+     "item": "000_maple_leaf_rag",
+     "edits": 5,
+     "signs": 97,
+     "seconds": 2.24
+    },
+    {
+     "item": "001_h186",
+     "edits": 48,
+     "signs": 157,
+     "seconds": 3.12
+    },
+    {
+     "item": "002_movement1_exposition",
+     "edits": 0,
+     "signs": 90,
+     "seconds": 2.15
+    },
+    {
+     "item": "003_TriadExercise",
+     "edits": 6,
+     "signs": 23,
+     "seconds": 0.71
+    },
+    {
+     "item": "004_polonaise_op1n1",
+     "edits": 181,
+     "signs": 138,
+     "seconds": 2.62
+    },
+    {
+     "item": "005_incorrect_time_signature_pv",
+     "edits": 43,
+     "signs": 125,
+     "seconds": 4.32
+    }
+   ],
+   "description": "piano publié (6 pages, deuxième passage)"
+  },
+  {
+   "folder": "t_hand",
+   "pages": 20,
+   "reference_notes": 551,
+   "reference_bars": 160,
+   "note_precision": 0.9516,
+   "note_recall": 0.9274,
+   "spelling_recall": 0.8457,
+   "onset_recall": 0.7985,
+   "duration_recall": 0.8348,
+   "note_exact_recall": 0.7858,
+   "rest_precision": 0.8462,
+   "rest_recall": 0.4783,
+   "reference_rests": 23,
+   "bars_exact": 0.5312,
+   "bars_vouched": 0.7234,
+   "vouched_precision": 0.6569,
+   "clef": 0.95,
+   "key": 0.8,
+   "meter": 0.95,
+   "edits_per_100_signs": 18.29,
+   "perfect_pages": 4,
+   "valid_exports": 19,
+   "seconds_median": 0.86,
+   "seconds_max": 1.06,
+   "peak_mb": 104,
+   "items": [
+    {
+     "item": "000_bwv412",
+     "edits": 3,
+     "signs": 31,
+     "seconds": 0.99
+    },
+    {
+     "item": "001_bwv383",
+     "edits": 2,
+     "signs": 38,
+     "seconds": 0.99
+    },
+    {
+     "item": "002_bwv154.8",
+     "edits": 0,
+     "signs": 28,
+     "seconds": 0.86
+    },
+    {
+     "item": "003_bwv229.2",
+     "edits": 8,
+     "signs": 24,
+     "seconds": 0.8
+    },
+    {
+     "item": "004_madrigal.3.15",
+     "edits": 28,
+     "signs": 28,
+     "seconds": 0.79
+    },
+    {
+     "item": "005_madrigal.3.17",
+     "edits": 0,
+     "signs": 6,
+     "seconds": 0.36
+    },
+    {
+     "item": "006_bwv331",
+     "edits": 3,
+     "signs": 28,
+     "seconds": 0.86
+    },
+    {
+     "item": "007_bwv156.6",
+     "edits": 0,
+     "signs": 25,
+     "seconds": 0.77
+    },
+    {
+     "item": "008_bwv126.6",
+     "edits": 0,
+     "signs": 32,
+     "seconds": 0.95
+    },
+    {
+     "item": "009_madrigal.4.10",
+     "edits": 7,
+     "signs": 21,
+     "seconds": 0.72
+    },
+    {
+     "item": "010_bwv367",
+     "edits": 4,
+     "signs": 24,
+     "seconds": 0.81
+    },
+    {
+     "item": "011_bwv425",
+     "edits": 4,
+     "signs": 42,
+     "seconds": 1.0
+    },
+    {
+     "item": "012_bwv48.3",
+     "edits": 1,
+     "signs": 29,
+     "seconds": 0.86
+    },
+    {
+     "item": "013_bwv145-a",
+     "edits": 12,
+     "signs": 36,
+     "seconds": 0.99
+    },
+    {
+     "item": "014_bwv227.3",
+     "edits": 5,
+     "signs": 36,
+     "seconds": 0.94
+    },
+    {
+     "item": "015_berlinAlexandersRagtime",
+     "edits": 2,
+     "signs": 31,
+     "seconds": 0.84
+    },
+    {
+     "item": "016_bwv357",
+     "edits": 14,
+     "signs": 37,
+     "seconds": 1.06
+    },
+    {
+     "item": "017_bwv41.6",
+     "edits": 4,
+     "signs": 31,
+     "seconds": 0.99
+    },
+    {
+     "item": "018_bwv333",
+     "edits": 1,
+     "signs": 38,
+     "seconds": 0.95
+    },
+    {
+     "item": "019_madrigal.4.15",
+     "edits": 7,
+     "signs": 9,
+     "seconds": 0.33
+    }
+   ],
+   "description": "police manuscrite Petaluma jamais montrée au lecteur (20 pages, deuxième passage)"
+  }
+ ]
+}

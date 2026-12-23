@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import statistics
 import sys
 import time
@@ -21,7 +22,8 @@ sys.path[:0] = [str(ROOT), str(ROOT/'runtime/producers/omr-original/src')]
 
 def reference(path):
     from omr.music.musicxml import read_musicxml
-    return read_musicxml(Path(path).read_bytes())
+    # Playback settings of some published files are out of range. They say nothing about the notes.
+    return read_musicxml(re.sub(rb'<midi-(instrument|device)\b.*?(</midi-\1>|/>)', b'', Path(path).read_bytes(), flags=re.S))
 
 
 def distance(a, b):
