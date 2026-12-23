@@ -295,6 +295,39 @@
                 text('Segmentation · '+(r.models.segmentation==='loaded'?'active':'indisponible')+
                   ' · Décodeur · '+(r.models.multimodal==='loaded'?'actif':'indisponible')+
                   ' · Lecture du texte · '+(r.models.ocr==='available'?r.texts+' zones':'indisponible')));
+              const info=r.inspection;
+              if(info?.low_confidence)block.append(text('Confiance insuffisante pour '+info.low_confidence+' portée(s). Les symboles repérés ne suffisent pas à valider la mélodie.'));
+              if(r.staves===1 && info && !r.xml){
+                const line=h('textarea',{class:'input',rows:4,maxlength:4096,spellcheck:false});
+                line.value=info.pitches.join(' ');
+                const meter=select(['4/4','3/4','2/4','6/8','3/8','9/8','12/8','2/2']);
+                const ok=h('input',{type:'checkbox'});
+                const feedback=h('p',{'aria-live':'polite'});
+                const resetReview=()=>{ok.checked=false;feedback.textContent='';};
+                line.addEventListener('input',resetReview);
+                meter.addEventListener('change',resetReview);
+                const save=button('Exporter ma relecture en MusicXML',async()=>{
+                  if(!ok.checked){feedback.textContent='Relis puis confirme ta saisie.';return;}
+                  const [beats,unit]=meter.value.split('/').map(Number);
+                  save.disabled=true;
+                  try{
+                    const answer=await request(path+'/review',{method:'POST',headers:{'Content-Type':'application/json'},
+                      body:JSON.stringify({measures:line.value,beats,unit,confirmed:true})});
+                    if(ctx.stale()||current!==gen||!ok.checked)return;
+                    const url=URL.createObjectURL(new Blob([answer.xml],{type:'application/xml'}));
+                    h('a',{href:url,download:'melodie-relue.musicxml'}).click();
+                    setTimeout(()=>URL.revokeObjectURL(url),3000);
+                    feedback.textContent='Fichier créé. Vérifie-le dans ton éditeur avant de l’utiliser comme référence.';
+                  }catch(e){feedback.textContent=e.message;}
+                  finally{save.disabled=false;}
+                });
+                block.append(panel(h('h3',{text:'Relecture guidée · clé de sol, une seule voix'}),
+                  text(info.pitches.length?'Hauteurs proposées sans armure, altérations ni rythme. Corrige les notes et ajoute les durées.':'Aucune hauteur exploitable. Tu peux saisir la mélodie à la main.'),
+                  text('C4 = do central. C4/4 = noire, F#4/8 = croche, Bb4/2 = blanche, R/4 = soupir. Ajoute un point pour prolonger la durée. Sépare les mesures par |. Répète chaque altération.'),
+                  text('Exemple en 3/4 : G4/2 D5/4 | B4/4. A4/8 G4/4. La première et la dernière mesure peuvent être incomplètes.'),
+                  field('Mesure',meter),field('Mélodie à corriger',line),
+                  h('label',{},ok,' J’ai vérifié la clé, les hauteurs, les silences et le rythme sur la partition.'),save,feedback));
+              }
               if(r.xml)block.append(button('Télécharger le brouillon MusicXML',()=>{
                 const url=URL.createObjectURL(new Blob([r.xml],{type:'application/xml'}));
                 h('a',{href:url,download:'partition-a-verifier.musicxml'}).click();
@@ -312,7 +345,7 @@
       },'btn btn-primary');
       const cancel=button('Annuler',()=>choose('scan'));cancel.hidden=true;
       const block=panel(h('h2',{text:'Lire une page de musique'}),
-        text('Une page imprimée ou manuscrite, à plat, avec les cinq lignes bien visibles. L’image reste temporaire. Chaque proposition doit être relue.'));
+        text('Pour la relecture guidée, recadre une seule portée imprimée en clé de sol, sans accords. L’image reste temporaire. Chaque proposition doit être relue.'));
       if(config.optical_missing?.length)block.append(text('Lecteur optique à installer · '+config.optical_missing.join(', ')));
       else block.append(field('Page PNG ou JPEG · 8 Mo maximum',input),cluster(inspect,cancel));
       content.replaceChildren(block);
@@ -335,7 +368,7 @@
       if(previous)title.value=previous.title.replace(/ · reprise$/,'').slice(0,69)+' · reprise';
       const chord=select(['Observer sans évaluer',...config.chords]), instrument=select(['piano','guitare','violon','batterie']);
       const clip=h('input',{type:'file',accept:violin?'.wav,.flac,.mp3':audio?'.wav,.flac':'.mp4','aria-label':'Enregistrement'});
-      const ref=h('input',{type:'file',accept:'.mid,.midi,.xml,.musicxml'});
+      const ref=h('input',{type:'file',accept:'.mid,.midi,.xml,.musicxml,.mxl'});
       const perf=h('input',{type:'file',accept:'.mid,.midi'});
       const bpm=h('input',{type:'number',min:20,max:320,step:.1,placeholder:'Celui de la partition'});
       const first=h('input',{type:'number',min:0,max:30,step:.01,value:0});
@@ -468,7 +501,7 @@
           text('Rejoue le même extrait, au même tempo. Ajuste le départ à ton nouvel enregistrement.'),
           button('Changer de référence',()=>choose(mode))));
       }else if(audio||piano)card.append(h('details',{},h('summary',{text:'Comparer avec une partition'}),h('div',{class:'stack'},
-        field('Référence · MIDI ou MusicXML, 500 ko max',ref),
+        field('Référence · MIDI ou MusicXML (.xml, .musicxml, .mxl), 500 ko max',ref),
         field('Partie si plusieurs instruments',part),
         violin?h('label',{},graph,' Comparer aussi avec GraphNet (prise monodique WAV ou FLAC, 4 à 30 s, 12 Mo max)'):null,
         h('div',{class:'at-fields'},field('Tempo en BPM',bpm),field('Première attaque attendue (s)',first)),

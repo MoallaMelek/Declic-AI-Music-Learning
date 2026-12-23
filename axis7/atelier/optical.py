@@ -91,6 +91,8 @@ def analyze(progress):
                 symbols=len(page['symbols']),texts=len(page['ocr']),
                 models={k:result.model_info[k]['status'] for k in ('segmentation','multimodal','ocr')},
                 preview=base64.b64encode(buf.getvalue()).decode())
+    from .optical_review import report_for
+    report['inspection']=report_for(page)
     if result.score:
         report['xml']=xml.write_musicxml(result.score).decode('utf8')
     return report

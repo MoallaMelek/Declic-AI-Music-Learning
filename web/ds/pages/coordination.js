@@ -100,7 +100,7 @@
       h('option', {value: '', text: 'Choisis ton instrument'}), st.instruments.map(i => h('option', {value: i, text: NAMES[i] || i})));
     const piece = h('input', {class: 'input', type: 'text', id: 'c-piece', maxlength: '80', required: true, autocomplete: 'off'});
 
-    const scoreInput = h('input', {class: 'input', type: 'file', id: 'c-score', accept: '.musicxml,.xml,.mid,.midi', 'aria-describedby': 'c-score-aide', onchange: readScore});
+    const scoreInput = h('input', {class: 'input', type: 'file', id: 'c-score', accept: '.musicxml,.xml,.mxl,.mid,.midi', 'aria-describedby': 'c-score-aide', onchange: readScore});
     const part = h('select', {class: 'input', id: 'c-part'});
     const partField = field('c-part', 'Partie que tu as jouée', part);
     partField.hidden = true;
@@ -108,7 +108,7 @@
     const tempoHint = h('p', {class: 'hint', id: 'c-tempo-aide', text: 'Laisse vide pour suivre le tempo écrit dans la partition.'});
     const start = h('input', {class: 'input', type: 'number', id: 'c-start', min: '0', max: '60', step: '0.01', value: '0', inputmode: 'decimal', 'aria-describedby': 'c-start-aide'});
     const scoreBox = h('div', {class: 'stack'},
-      field('c-score', 'Partition (MusicXML ou MIDI)', scoreInput, 'Une seule note à la fois : pas d’accords.'),
+      field('c-score', 'Partition (MusicXML (.xml, .musicxml, .mxl) ou MIDI)', scoreInput, 'Une seule note à la fois : pas d’accords.'),
       partField,
       h('div', {class: 'field'}, h('label', {for: 'c-tempo', text: 'Tempo joué (noires par minute)'}), tempo, tempoHint),
       field('c-start', 'Instant de la première note dans l’enregistrement (secondes)', start,

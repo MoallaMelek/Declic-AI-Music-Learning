@@ -279,7 +279,8 @@ def analyse(options):
                                   reused=True)
                 else:
                     data=Path('reference').read_bytes()
-                    if b'<!ENTITY' in data.upper() or b'\x00' in data and not data.startswith(b'MThd'):
+                    # Compressed MusicXML is checked after bounded in-memory decompression.
+                    if options['suffix']!='.mxl' and (b'<!ENTITY' in data.upper() or b'\x00' in data and not data.startswith(b'MThd')):
                         raise Refusal('Référence non prise en charge.')
                     parsed=read_score('partition'+options['suffix'],data)
                     part,ref=notes_from_score(parsed,options.get('reference_part'),options['bpm'],options['first'])

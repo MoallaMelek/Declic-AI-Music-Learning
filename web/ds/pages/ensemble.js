@@ -80,7 +80,7 @@
     const piece = h('input', {class: 'input', id: 'e-piece', maxlength: '80', autocomplete: 'off'});
     const size = h('select', {class: 'input', id: 'e-size', onchange: () => resize(Number(size.value))},
       [2, 3, 4].map(n => h('option', {value: String(n), text: `${n} musiciens (${{2: 'duo', 3: 'trio', 4: 'quatuor'}[n]})`})));
-    const scoreInput = h('input', {class: 'input', type: 'file', id: 'e-score', accept: '.musicxml,.xml,.mid,.midi', onchange: async e => {
+    const scoreInput = h('input', {class: 'input', type: 'file', id: 'e-score', accept: '.musicxml,.xml,.mxl,.mid,.midi', onchange: async e => {
       const f = e.target.files[0]; if (!f) return; s.demo = null; provenance.hidden = true;
       await loadScore(f.name, await b64(f));
     }});
@@ -159,7 +159,7 @@
       provenance,
       h('fieldset', {class: 'stack'}, h('legend', {text: 'Informations générales'}),
         h('div', {class: 'ens-grid'}, field('e-piece', 'Nom du morceau', piece), field('e-size', 'Nombre de musiciens', size)),
-        field('e-score', 'Partition de référence (MusicXML ou MIDI, une partie par musicien)', scoreInput),
+        field('e-score', 'Partition de référence (MusicXML (.xml, .musicxml, .mxl) ou MIDI, une partie par musicien)', scoreInput),
         h('div', {class: 'ens-grid'}, field('e-tempo', 'Tempo commun (noires par minute)', tempo, 'Vide : tempo écrit dans la partition.'),
           field('e-start', 'Instant de la première note du morceau (s)', start, 'Référence temporelle commune : la même pour toutes les pistes.'))),
       h('fieldset', {class: 'stack'}, h('legend', {text: 'Membres de l’ensemble'}), cards),

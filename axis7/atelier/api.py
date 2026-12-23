@@ -245,9 +245,10 @@ async def create(learner:str,request:Request):
                     ok = ok or data.startswith(b'ID3') or (data[0]==255 and data[1]&224==224)
             else:
                 is_midi=data[:4]==b'MThd'
-                ok=is_midi or (key=='reference' and b'<score-partwise' in data[:4096])
+                is_mxl=key=='reference' and data.startswith(b'PK\x03\x04')
+                ok=is_midi or is_mxl or (key=='reference' and b'<score-partwise' in data[:4096])
                 if key=='reference':
-                    suffix='.mid' if is_midi else '.musicxml'
+                    suffix='.mid' if is_midi else '.mxl' if is_mxl else '.musicxml'
             if not ok:
                 raise HTTPException(415,'Contenu incompatible avec le format demandé.')
             files[key]=data
@@ -319,6 +320,32 @@ def cancel(learner:str,token:str):
             job['future'].cancel()
         expire(token)
     return {'ok':True}
+
+
+class ReviewedLine(BaseModel):
+    model_config=ConfigDict(extra='forbid',strict=True)
+    measures: str=Field(min_length=1,max_length=4096)
+    beats: int=Field(ge=1,le=12)
+    unit: int
+    confirmed: bool
+
+
+@router.post('/{learner}/jobs/{token}/review')
+def review_line(learner:str,token:str,body:ReviewedLine):
+    check_profile(learner)
+    job=owned(learner,token)
+    if job['state']!='ready' or job['result']['mode']!='optical':
+        raise HTTPException(409,'Lecture optique terminée requise.')
+    if not body.confirmed or job['result']['review']['staves']!=1:
+        raise HTTPException(422,'Confirme une seule portée relue.')
+    from ..multimodal import omr_adapter
+    from .optical_review import reviewed_xml
+    os.environ.setdefault('DECLIC_OMR_ROOT',str(optical.PRODUCER))
+    music,xml,_=omr_adapter.native_modules()
+    try:
+        return {'xml':reviewed_xml(music,xml,body.measures,body.beats,body.unit)}
+    except ValueError as exc:
+        raise HTTPException(422,str(exc)) from exc
 
 
 @router.post('/{learner}/jobs/{token}/archive')

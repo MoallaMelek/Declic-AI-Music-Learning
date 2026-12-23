@@ -127,6 +127,10 @@ def read_score(name, data):
     suffix = Path(name).suffix.lower()
     try:
         _, xml, midi = omr_adapter.native_modules()
+        if suffix == '.mxl':
+            from .mxl import read_mxl
+            data=read_mxl(data)
+            suffix='.musicxml'
         if suffix in ('.musicxml', '.xml'):
             score = xml.read_musicxml(data, 'reference').to_dict()
         elif suffix in ('.mid', '.midi'):
