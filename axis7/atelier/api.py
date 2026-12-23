@@ -286,20 +286,20 @@ async def create(learner:str,request:Request):
 
 
 @router.post('/{learner}/scan',status_code=202)
-async def scan(learner:str,request:Request):
+async def scan(learner:str,request:Request,detail:bool=False):
     from starlette.concurrency import run_in_threadpool
     await run_in_threadpool(check_profile,learner)
-    if optical.missing():
+    if detail and optical.missing():
         raise HTTPException(503,'Ressources de reconnaissance optique absentes.')
     data=bytearray()
     async for chunk in request.stream():
-        if len(data)+len(chunk)>8_000_000:
-            raise HTTPException(413,'Réduis la page à 8 Mo maximum.')
+        if len(data)+len(chunk)>16_000_000:
+            raise HTTPException(413,'Réduis la page à 16 Mo maximum.')
         data.extend(chunk)
     if not data.startswith((b'\x89PNG\r\n\x1a\n',b'\xff\xd8\xff')):
         raise HTTPException(415,'Choisis une page PNG ou JPEG.')
     token,job=reserve(learner,'Lecture de partition')
-    job['future']=pool.submit(run,token,job,{'clip':data},dict(mode='optical',title=job['title']))
+    job['future']=pool.submit(run,token,job,{'clip':data},dict(mode='optical',title=job['title'],detail=detail))
     return {'token':token}
 
 
@@ -322,30 +322,45 @@ def cancel(learner:str,token:str):
     return {'ok':True}
 
 
-class ReviewedLine(BaseModel):
-    model_config=ConfigDict(extra='forbid',strict=True)
-    measures: str=Field(min_length=1,max_length=4096)
-    beats: int=Field(ge=1,le=12)
+class ReviewedPart(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    clef: tuple[Literal['G','F','C'],int,int]
+    fifths: int=Field(ge=-7,le=7)
+    measures: list[str]=Field(min_length=1,max_length=200)
+
+
+class ReviewedScore(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    title: str=Field(default='Partition relue',min_length=1,max_length=80)
+    beats: int=Field(ge=1,le=16)
     unit: int
-    confirmed: bool
+    bpm: float | None=Field(default=None,ge=20,le=320)
+    parts: list[ReviewedPart]=Field(min_length=1,max_length=4)
+    confirmed: bool=False
 
 
 @router.post('/{learner}/jobs/{token}/review')
-def review_line(learner:str,token:str,body:ReviewedLine):
+def review_score(learner:str,token:str,body:ReviewedScore):
+    """The musician's confirmed text becomes MusicXML and MIDI. Nothing is stored and no skill changes."""
+    import base64
     check_profile(learner)
     job=owned(learner,token)
     if job['state']!='ready' or job['result']['mode']!='optical':
         raise HTTPException(409,'Lecture optique terminée requise.')
-    if not body.confirmed or job['result']['review']['staves']!=1:
-        raise HTTPException(422,'Confirme une seule portée relue.')
+    if not body.confirmed:
+        raise HTTPException(422,'Confirme d’abord que tu as relu la partition.')
+    if sum(len(m) for p in body.parts for m in p.measures)>60000 or any(len(m)>1200 for p in body.parts for m in p.measures):
+        raise HTTPException(422,'Partition trop longue. Découpe-la en plusieurs passages.')
     from ..multimodal import omr_adapter
-    from .optical_review import reviewed_xml
+    from .optical_score import compose
     os.environ.setdefault('DECLIC_OMR_ROOT',str(optical.PRODUCER))
-    music,xml,_=omr_adapter.native_modules()
+    music,xml,midi=omr_adapter.native_modules()
     try:
-        return {'xml':reviewed_xml(music,xml,body.measures,body.beats,body.unit)}
+        made=compose(music,xml,midi,body.title.strip() or 'Partition relue',
+                     [dict(clef=p.clef,fifths=p.fifths,measures=p.measures) for p in body.parts],body.beats,body.unit,body.bpm)
     except ValueError as exc:
         raise HTTPException(422,str(exc)) from exc
+    return dict(made,midi=base64.b64encode(made['midi']).decode())
 
 
 @router.post('/{learner}/jobs/{token}/archive')

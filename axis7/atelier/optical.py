@@ -53,6 +53,60 @@ def embedded_ocr(gray, staves=(), **kwargs):
     return sorted(lines,key=lambda line:(line.box[1],line.box[0]))
 
 
+def open_page():
+    from PIL import Image, ImageOps
+    Image.MAX_IMAGE_PIXELS = 24_000_000
+    with Image.open('clip', formats=['PNG', 'JPEG']) as img:
+        if max(img.size) > 6500 or img.width*img.height > 24_000_000 or min(img.size) < 80:
+            raise ValueError('Recadre une seule page lisible, 24 mégapixels maximum.')
+        # A phone picture is far larger than needed: let the decoder skip pixels before anything is allocated.
+        if img.format == 'JPEG':
+            img.draft('RGB', (2600, 2600))
+        page = ImageOps.exif_transpose(img)
+        if page.mode in ('RGBA', 'LA', 'P'):
+            page = page.convert('RGBA')
+            page = Image.alpha_composite(Image.new('RGBA', page.size, 'white'), page)
+        page = page.convert('RGB')
+        page.thumbnail((3000, 3000))
+        return page
+
+
+def read(progress):
+    """Notes, rests and rhythm of a printed page. No neural network, so it answers in seconds."""
+    import numpy as np
+    from . import optical_reader as reader, optical_score
+    page = open_page()
+    progress('Repérage des portées')
+    gray = np.asarray(page.convert('L'))
+    work, staves, scale = reader.prepare(gray)
+    if not staves:
+        raise ValueError('Aucune portée de cinq lignes trouvée. Rapproche-toi, cadre la page à plat et évite les ombres.')
+    if len(staves) > 24:
+        raise ValueError('Trop de portées sur cette image. Photographie une seule page.')
+    progress('Lecture des notes et du rythme', portees=len(staves))
+    found = reader.read_page(work, staves)
+    preview = page.copy()
+    preview.thumbnail((1500, 2000))
+    ratio = preview.width/page.width/scale
+    buf = io.BytesIO()
+    preview.save(buf, 'JPEG', quality=80)
+    parts, status = [], {}
+    for part in found['parts']:
+        head = part['headers'][0]
+        bars = []
+        for m in part['measures']:
+            status[m['status']] = status.get(m['status'], 0)+1
+            bars.append(dict(text=optical_score.bar_text(m['events']), status=m['status'], voices=m['voices'],
+                             deduced=[i for i, e in enumerate(m['events']) if e['deduced']],
+                             corners=[[round(x*ratio, 1), round(y*ratio, 1)] for x, y in m['corners']]))
+        parts.append(dict(clef=[head['clef']['sign'], head['clef']['step'], head['clef'].get('octave', 0)],
+                          clef_read='assumed' not in head['clef'], fifths=head['fifths'], measures=bars))
+    spacing = float(np.median([s.spacing for s in staves]))/scale
+    return dict(method='lecteur-classique-v1', staves=len(staves), systems=len(found['systems']), meter=list(found['meter']),
+                meter_read=found['meter_read'], parts=parts, status=status, small=spacing < 7.5, spacing=round(spacing, 1),
+                width=preview.width, height=preview.height, preview=base64.b64encode(buf.getvalue()).decode())
+
+
 def analyze(progress):
     from PIL import Image, ImageOps
     from axis7.multimodal import omr_adapter

@@ -75,7 +75,7 @@ def test_optical_never_archived_or_exported(env,monkeypatch):
     a=new_learner(c,'A')
     base='/api/atelier/'+a
     monkeypatch.setattr(api.optical,'missing',lambda:['omr'])
-    assert c.post(base+'/scan',content=b'not an image').status_code==503
+    assert c.post(base+'/scan?detail=true',content=b'not an image').status_code==503
     monkeypatch.setattr(api.optical,'missing',lambda:[])
     assert c.post(base+'/scan',content=b'not an image').status_code==415
     token,job=api.reserve(a,'Test')

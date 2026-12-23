@@ -218,13 +218,17 @@ def compare_coordination(output, reference):
 
 
 def analyse(options):
-    from axis7.atelier import score
     if options['mode']=='optical':
         from axis7.atelier import optical
         try:
-            return dict(mode='optical',review=optical.analyze(progress))
-        except (OSError, ValueError) as exc:
+            if options.get('detail'):
+                return dict(mode='optical',review=optical.analyze(progress))
+            return dict(mode='optical',reading=optical.read(progress))
+        except ValueError as exc:
+            raise Refusal(str(exc) if not options.get('detail') else 'Page illisible ou ressources incompatibles. Vérifie le cadrage et les modèles OMR.') from exc
+        except OSError as exc:
             raise Refusal('Page illisible ou ressources incompatibles. Vérifie le cadrage et les modèles OMR.') from exc
+    from axis7.atelier import score
     if options['mode'] != 'audio':
         from axis7.atelier import vision
     kind = options['mode']
@@ -321,10 +325,16 @@ def main():
     started = time.monotonic()
     progress('Préparation des modèles')
     os.environ.setdefault('OPENCV_IO_MAX_IMAGE_PIXELS','2073600')
+    options=json.loads(Path('options.json').read_text(encoding='utf8'))
+    if options['mode']=='optical' and not options.get('detail'):
+        # The page reader needs no neural network: do not pay for loading one.
+        output=analyse(options)
+        output['elapsed_s']=round(time.monotonic()-started,2)
+        Path('result.json').write_text(json.dumps(output,allow_nan=False),encoding='utf8')
+        return
     import torch
     torch.set_num_threads(2)
     with torch.inference_mode():
-        options=json.loads(Path('options.json').read_text(encoding='utf8'))
         output = analyse(options)
         if options.get('written') and output.get('notes'):
             from axis7.atelier import score, engraving

@@ -397,7 +397,7 @@ def clef_octave(strip, sign, step, x):
             part = part[:, cols[0]:cols[-1]+1]
             area = strip.ink[max(0, a-3):min(H, b+3), max(0, x+cols[0]-5):x+cols[-1]+6]
             if area.shape[0] >= part.shape[0] and area.shape[1] >= part.shape[1]:
-                if float(cv2.matchTemplate(area, part, cv2.TM_CCOEFF_NORMED).max()) > .7:
+                if float(cv2.matchTemplate(area, part, cv2.TM_CCOEFF_NORMED).max()) > .7 and area.max() > .6 and (area > .5).mean() > .12:
                     return shift
     return 0
 
@@ -425,7 +425,7 @@ def read_header(strip, first):
         for s in steps:
             value, kx, kw = best_in(strip, 'acc_sharp' if sharp else 'acc_flat', row(s), at-2, at+int((2.3 if not count else 1.5)*S)+S, 2)
             other = best_in(strip, 'acc_flat' if sharp else 'acc_sharp', row(s), kx-3, kx+S+6, 2)[0]
-            if value < .62 or value < other or kx-at > (2.2 if not count else 1.)*S:
+            if value < .62 or value < other or printed(strip, 'acc_sharp' if sharp else 'acc_flat', kx, row(s)) < .2 or kx-at > (2.2 if not count else 1.)*S:
                 break
             count, at = count+1, kx+kw
         if count > abs(best_key):
@@ -467,6 +467,27 @@ def ledger_rows(step):
     if step < -1:
         return [row(k) for k in range(-2, step-1, -2)]
     return []
+
+
+def printed(strip, name, x, y, slack=2):
+    """Ink on the glyph minus ink around it, away from the staff lines: positive only if it is really printed."""
+    best = -1.
+    for image, (_, oy) in glyphs()[name]:
+        for d in range(-slack, slack+1):
+            y0, x0 = int(round(y))+oy+d, int(round(x))
+            if y0 < 0 or x0 < 0:
+                continue
+            area = strip.ink[y0:y0+image.shape[0], x0:x0+image.shape[1]]
+            if area.shape != image.shape:
+                continue
+            keep = np.ones(image.shape, bool)
+            for line in [TOP+i*S for i in range(5)]:
+                a = int(round(line-y0-strip.thickness/2))
+                keep[max(0, a-1):max(0, a+strip.thickness+1)] = False
+            on, off = (image > .7) & keep, (image < .1) & keep
+            if on.sum() > 8 and off.sum() > 8:
+                best = max(best, float(area[on].mean()-area[off].mean()))
+    return best
 
 
 def own_ink(strip, kind, x, step):
@@ -589,7 +610,9 @@ def read_flags(strip, notes):
             score = max(best_in(strip, name, n.tip+d, n.stem_x-3, n.stem_x+int(1.9*S), 3)[0] for d in (0,))
             flags.append((score, k))
         flags.sort(reverse=True)
-        if sides[-1] == 0 and flags[0][0] > .6:
+        real = sides[-1] == 0 and flags[0][0] > .6 and max(
+            printed(strip, f'flag_{n.stem}_{flags[0][1]}', n.stem_x+dx, n.tip+dy, 3) for dx in (-2, 0, 2) for dy in (0,)) > .4
+        if real:
             n.flags, n.flag_margin = flags[0][1], flags[0][0]-flags[1][0]
         else:
             n.flags = min(3, beams)
@@ -654,7 +677,7 @@ def attach_dots(notes, rests, dots, bars):
 
 def attach_accidentals(strip, notes, left, bars):
     """An accidental stands just before its head, after any earlier head or bar line."""
-    fences = sorted([b['end']+3 for b in bars]+[left])
+    fences = sorted([b['end']+.3*S for b in bars]+[left])
     for n in notes:
         x1 = n.x-.55*S
         left = max([f for f in fences if f < n.x-.9*S], default=left)
@@ -667,7 +690,7 @@ def attach_accidentals(strip, notes, left, bars):
             gap = x1-(x+w)
             if gap > 1.5*S:
                 score -= .1
-            if score > best[0]:
+            if score > best[0] and score > .6 and printed(strip, name, x, row(n.step)) > .42:
                 best = (score, value)
         if best[0] > .68:
             n.alter = best[1]
@@ -686,8 +709,11 @@ def is_stem(strip, note, x):
 
 
 def find_bars(strip, notes, x0):
-    solid = strip.strokes[TOP:TOP+4*S+1]
-    cover = solid.mean(0)
+    # A page seen at an angle leans its bar lines by a few pixels between the first and the fifth line.
+    solid = cv2.dilate(strip.strokes[TOP:TOP+4*S+1].astype(np.uint8), np.ones((1, 2), np.uint8))
+    offsets = (np.arange(solid.shape[0])-2*S)/(4*S)
+    cover = np.max([np.mean([np.roll(solid[y], -int(round(lean*offsets[y]))) for y in range(solid.shape[0])], 0)
+                    for lean in (-5, -2.5, 0, 2.5, 5)], 0)
     above = strip.binary[TOP-int(.7*S):TOP-int(.3*S)].mean(0)
     below = strip.binary[TOP+4*S+int(.3*S):TOP+4*S+int(.7*S)].mean(0)
     columns = np.flatnonzero(cover > .94)
@@ -889,13 +915,39 @@ def read_measures(read, meter, opening=True, closing=True):
             x, y = read['strip'].to_image(item['x'], row(item['notes'][0].step) if item.get('notes') else row(4))
             events.append(dict(start=t, duration=duration, pitches=pitches, x=round(x, 1), y=round(y, 1), deduced=index in changed))
             t += duration
-        out.append(dict(events=events, total=t, status=status, end=read['strip'].to_image(min(b, read['strip'].ink.shape[1]-1), 0)[0]))
+        begin, finish = max(a, read['header'] if number == 0 else a), min(b, read['strip'].ink.shape[1]-1)
+        corners = [read['strip'].to_image(x, y) for x, y in ((begin, TOP-1.5*S), (finish, TOP-1.5*S), (finish, TOP+5.5*S), (begin, TOP+5.5*S))]
+        out.append(dict(events=events, total=t, status=status, voices=voices, corners=[[round(x, 1), round(y, 1)] for x, y in corners]))
     return out
+
+
+def group_systems(page, staves):
+    """Staves joined by a vertical line at their left end sound together (piano, ensemble)."""
+    groups = [[0]] if staves else []
+    dark = 255-page
+    for i in range(1, len(staves)):
+        a, b = staves[i-1], staves[i]
+        x = min(max(a.x_start, b.x_start), min(a.x_end, b.x_end))
+        top, bottom = int(a.top_at(x)+4*a.spacing), int(b.top_at(x))
+        joined = False
+        if abs(a.x_start-b.x_start) < 3*a.spacing and 0 < bottom-top < 14*a.spacing:
+            left = max(0, int(x-1.2*a.spacing))
+            band = dark[top:bottom, left:int(x+1.2*a.spacing)].astype(np.float32)
+            joined = band.size > 0 and float((cv2.dilate(band, np.ones((1, 3), np.uint8)) > 70).mean(0).max()) > .93
+        groups[-1].append(i) if joined else groups.append([i])
+    sizes = {len(g) for g in groups}
+    if len(sizes) > 1:
+        # One missed link must not shuffle the parts: keep the grouping only if it repeats down the page.
+        size = max(sizes, key=lambda n: sum(len(g) == n for g in groups))
+        if size > 1 and len(staves) % size == 0 and sum(len(g) == size for g in groups)*2 > len(groups):
+            return [list(range(i, i+size)) for i in range(0, len(staves), size)]
+        return [[i] for i in range(len(staves))]
+    return groups
 
 
 def read_page(gray, staves, systems=None):
     """Read every staff. `systems` groups staff indices that sound together."""
-    systems = systems or [[i] for i in range(len(staves))]
+    systems = systems or group_systems(gray, staves)
     def between(i):
         """Halfway to the neighbouring staff, following both curves."""
         if i < 0 or i >= len(staves)-1:
@@ -908,6 +960,13 @@ def read_page(gray, staves, systems=None):
             read = read_staff(gray, staves[index], between(index-1), between(index), number == 0)
             meter = meter or read['meter']
             lines.setdefault(place, []).append((index, read))
+    # The key of a part rarely changes between lines: a lone dissenting line is a misreading, not a modulation.
+    for rows in lines.values():
+        keys = [read['fifths'] for _, read in rows]
+        common = max(set(keys), key=lambda k: (keys.count(k), -abs(k)))
+        if keys.count(common)*2 > len(keys) or len(keys) == 2 and abs(keys[0]-keys[1]) == 1 and keys[0]*keys[1] >= 0:
+            for _, read in rows:
+                read['key_read'], read['fifths'] = read['fifths'], common
     known = meter or (4, 4)
     parts = []
     for place in sorted(lines):
@@ -916,4 +975,4 @@ def read_page(gray, staves, systems=None):
             headers.append(dict(staff=index, clef={k: v for k, v in read['clef'].items() if k in ('sign', 'step', 'octave', 'assumed')}, fifths=read['fifths']))
             measures.extend(dict(m, staff=index) for m in read_measures(read, known, number == 0, number == len(lines[place])-1))
         parts.append(dict(headers=headers, measures=measures))
-    return dict(meter=known, meter_read=meter is not None, parts=parts)
+    return dict(meter=known, meter_read=meter is not None, parts=parts, systems=systems)
