@@ -3,7 +3,7 @@
    au même instant, on regarde si les musiciens tombent vraiment ensemble (axis7/ensemble_service.py). */
 (function (DS) {
   const {h, api, call, fmt, icon} = DS, NAMES = DS.INSTRUMENTS, field = DS.field, enc = encodeURIComponent, TOGETHER = 80;
-  DS.boot({page: 'play', title: 'Jouer à plusieurs', needsProfile: true, load});
+  DS.boot({page: 'workshop', title: 'Jouer à plusieurs', needsProfile: true, load});
 
   async function load(ctx) {
     const base = `/api/ensemble/learners/${enc(ctx.id)}/analyses`, [st, past] = await Promise.all([call('/api/ensemble/status'), call(base)]);
@@ -24,7 +24,7 @@
     }
     history();
     const wanted = new URLSearchParams(location.search).get('analyse'); if (wanted && items.some(a => a.id === wanted)) setTimeout(() => open(wanted), 0);
-    return h('div', {class: 'page', style: '--tone:var(--n-sol)'}, h('p', {style: 'margin-bottom:18px'}, h('a', {class: 'fine', href: '/web/jouer.html', text: 'Retour à Jouer'})),
+    return h('div', {class: 'page'}, h('a', {class: 'back', href: '/web/atelier.html'}, icon('back'), 'L’atelier'),
       h('header', {class: 'page-head'}, h('h1', {text: 'Jouer à plusieurs'}), h('p', {text: 'Deux à quatre musiciens, un enregistrement chacun : tombez-vous bien ensemble ?'})),
       st.coordination?.available ? form(ctx, st, a => { items = [a, ...items]; history(); show(a); }) : h('div', {class: 'empty'}, h('h2', {text: 'Pas disponible sur cet ordinateur'}), h('p', {text: 'Il manque une ressource. Les autres activités fonctionnent normalement.'})), result, list);
   }
@@ -32,7 +32,7 @@
   function form(ctx, st, done) {
     const s = {score: null, parts: [], members: []}, error = h('p', {class: 'form-error', role: 'alert'}), status = h('p', {class: 'muted', role: 'status'});
     const piece = h('input', {class: 'input', id: 'e-piece', maxlength: '80', autocomplete: 'off'}), tempo = h('input', {class: 'input', id: 'e-tempo', type: 'number', min: '21', max: '300', step: '0.1'}), start = h('input', {class: 'input', id: 'e-start', type: 'number', min: '0', max: '60', step: '0.01', value: '0'});
-    const size = h('div', {class: 'chips', role: 'group', 'aria-label': 'Combien êtes-vous ?'}, [2, 3, 4].map(n => h('button', {type: 'button', class: 'chip', 'data-n': n, text: `${n} musiciens`, onclick: () => resize(n)}))), cards = h('div', {class: 'ex-grid'});
+    const size = h('div', {class: 'chips', role: 'group', 'aria-label': 'Combien êtes-vous ?'}, [2, 3, 4].map(n => h('button', {type: 'button', class: 'chip', 'data-n': n, text: `${n} musiciens`, onclick: () => resize(n)}))), cards = h('div', {class: 'at-fields'});
     const confirm = h('input', {type: 'checkbox', id: 'e-confirm'}), submit = h('button', {type: 'submit', class: 'btn btn-primary btn-big', text: 'Voir si on est ensemble'});
     async function readScore(name, b64) { status.textContent = 'Je lis la partition…'; error.textContent = '';
       try { const r = await api.readScore({reference_name: name, reference_b64: b64}); s.score = {name, b64}; s.parts = r.parts; status.textContent = 'Partition lue.'; } catch (e) { s.score = null; s.parts = []; status.textContent = ''; error.textContent = DS.plain(e.message); } draw(); }
@@ -40,7 +40,7 @@
     function draw() {
       cards.replaceChildren(...s.members.map((m, i) => { const id = k => `e-${i}-${k}`, pick = (k, first, list) => h('select', {id: id(k), onchange: e => { m[k] = e.target.value; }}, h('option', {value: '', text: first}), list.map(([v, t]) => h('option', {value: v, text: t, selected: v === m[k]})));
         const name = h('input', {class: 'input', id: id('name'), maxlength: '40', value: m.name, oninput: e => { m.name = e.target.value; }});
-        return h('fieldset', {class: 'exo', style: 'background:var(--sunk)'}, h('legend', {class: 'sr-only', text: `Musicien ${i + 1}`}), h('h3', {text: `Musicien ${i + 1}`}), field(id('name'), 'Prénom', name), field(id('instrument'), 'Instrument', pick('instrument', 'Choisis', st.instruments.map(v => [v, NAMES[v] || v]))),
+        return h('fieldset', {class: 'panel stack'}, h('legend', {class: 'sr-only', text: `Musicien ${i + 1}`}), h('h3', {text: `Musicien ${i + 1}`}), field(id('name'), 'Prénom', name), field(id('instrument'), 'Instrument', pick('instrument', 'Choisis', st.instruments.map(v => [v, NAMES[v] || v]))),
           field(id('part'), 'Sa partie', pick('part', s.parts.length ? 'Choisis' : 'Ajoute d’abord la partition', s.parts.map(p => [p.id, `${p.name} (${p.notes} notes)`]))),
           field(id('audio'), 'Son enregistrement', h('input', {class: 'input', type: 'file', id: id('audio'), accept: '.wav,.flac', onchange: async e => { const f = e.target.files[0]; m.audio = f ? {name: f.name, b64: await DS.base64(f)} : null; }}), m.audio ? `Prêt : ${m.audio.name}` : null)); }));
     }
@@ -64,11 +64,11 @@
 
   function report(a) {
     const m = a.metrics, name = k => a.members.find(x => x.key === k)?.name || k, refused = a.report.refused || [];
-    const head = (title, text) => h('section', {class: 'stagebox on-stage'}, h('div', {class: 'verdict-big'}, h('p', {text: a.piece}), h('h2', {text: title}), h('p', {text})));
+    const head = (title, text) => h('section', {class: 'stagebox on-stage'}, h('div', {class: 'verdict-big'}, h('h2', {text: title}), h('p', {text: `${a.piece} : ${text[0].toLowerCase()}${text.slice(1)}`})));
     const out = refused.length ? h('p', {class: 'notice', text: `Pas analysé : ${refused.map(r => `${r.name} (${DS.plain(r.detail)})`).join(' ; ')}`}) : null;
     if (m.abstention) return [head('Je ne peux pas conclure', 'Pas assez de notes communes bien entendues sur cette prise.'), out];
     const ev = a.events, ok = ev.filter(e => e.spread_ms <= TOGETHER).length, share = ok / ev.length;
-    const title = share >= .85 ? 'Vous êtes bien ensemble !' : share >= .6 ? 'Presque ensemble' : 'Pas encore ensemble';
+    const title = share >= .85 ? 'Vous jouez vraiment ensemble.' : share >= .6 ? 'Presque ensemble.' : 'Pas encore ensemble.';
     const read = h('p', {class: 'climb-read', 'aria-live': 'polite'});
     const squares = ev.map((e, i) => h('button', {type: 'button', class: `beat-sq${e.spread_ms <= TOGETHER ? '' : ' is-off'}`, 'aria-label': `Note commune ${i + 1}, mesure ${e.measure} : ${e.spread_ms <= TOGETHER ? 'ensemble' : 'décalée'}`, onclick: () => pick(i)}, icon(e.spread_ms <= TOGETHER ? 'check' : 'close')));
     function pick(i) { const e = ev[i], who = Object.entries(e.offsets).sort((x, y) => x[1] - y[1]); squares.forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
@@ -76,9 +76,11 @@
     pick(Math.max(0, ev.findIndex(e => e.spread_ms > TOGETHER)));
     const plan = a.report.members || {};
     return [head(title, `${ok} notes jouées ensemble sur ${ev.length}.`), out,
-      h('section', {class: 'stagebox on-stage stack'}, h('h3', {text: 'Chaque note à jouer ensemble'}), h('div', {class: 'beat-row'}, squares), read, h('div', {class: 'legend'}, h('span', {}, h('i', {class: 'beat-sq', 'aria-hidden': 'true'}), 'ensemble'), h('span', {}, h('i', {class: 'beat-sq is-off', 'aria-hidden': 'true'}), 'décalés'))),
+      h('section', {class: 'stagebox on-stage stack'}, h('h3', {text: 'Chaque note à jouer ensemble'}), h('div', {class: 'beat-row'}, squares), read, h('div', {class: 'legend'}, h('span', {}, h('i', {'aria-hidden': 'true'}), 'ensemble'), h('span', {}, h('i', {class: 'is-off', 'aria-hidden': 'true'}), 'décalés'))),
       h('section', {class: 'block'}, h('h2', {text: 'Chacun de vous'}), h('ul', {class: 'skills'}, a.members.map(x => { const r = x.relative || {}, rec = plan[x.key]?.recommendation, n = x.summary.notes, good = Math.round(x.summary.within_tolerance * n);
         return h('li', {class: 'skill'}, h('div', {}, h('h3', {text: x.name}), h('p', {text: `${NAMES[x.instrument] || x.instrument}, ${good} notes au bon moment sur ${n}`})), h('p', {style: 'color:var(--ink)', text: r.significant ? r.median_ms > 0 ? 'Arrive souvent après les autres.' : 'Part souvent avant les autres.' : 'Bien calé avec les autres.'}), rec ? h('a', {class: 'btn', href: rec.href, text: 'S’entraîner'}) : h('span')); }))),
+      h('details', {}, h('summary', {text: 'Détails pour musiciens'}), h('div', {class: 'stack'}, h('table', {}, h('tbody', {}, [['Notes communes analysées', `${m.common_attacks}${m.common_attacks_expected ? ` sur ${m.common_attacks_expected}` : ''}`], ['Écart typique entre musiciens', `${fmt.num(m.spread_median_ms, 0)} ms`], ['Décalage commun sur la partition', `${fmt.num(m.group_offset_ms, 0)} ms`]].map(([k, v]) => h('tr', {}, h('th', {scope: 'row', text: k}), h('td', {text: v}))))),
+        h('div', {class: 'at-scroll'}, h('table', {}, h('thead', {}, h('tr', {}, ['Musicien', 'À moins de 80 ms', 'Écart médian', 'Dispersion', 'Par rapport aux autres'].map(x => h('th', {scope: 'col', text: x})))), h('tbody', {}, a.members.map(x => h('tr', {}, h('th', {scope: 'row', text: x.name}), h('td', {text: fmt.pct(x.summary.within_tolerance)}), h('td', {text: `${fmt.num(x.summary.median_offset_ms, 0)} ms`}), h('td', {text: `${fmt.num(x.summary.dispersion_ms, 0)} ms`}), h('td', {text: x.relative?.median_ms == null ? '' : `${fmt.num(x.relative.median_ms, 0)} ms`})))))), h('p', {class: 'fine', text: DS.plain(a.conclusion.text)}))),
       h('p', {class: 'fine', text: 'C’est une estimation faite par un réseau de neurones : elle peut se tromper sur une note isolée.'})];
   }
 })(window.DS);

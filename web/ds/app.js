@@ -34,10 +34,14 @@
   // Icônes dessinées (trait 1,75, bouts ronds) : pas d'emoji ni de glyphe Unicode en guise d'icône.
   const ICONS = {
     guitar: ['M12 9l7-7 3 3-7 7c1 3-1 4-3 4-1 0-1 2-2 3-5 6-12-2-6-7 1-1 3-1 3-2 0-2 2-3 5-1Z','circle:9,14,1.7','M17 4l3 3'],
-    today: ['pad:3.5,3.5,7,7', 'rect:13.5,3.5,7,7', 'rect:3.5,13.5,7,7', 'rect:13.5,13.5,7,7'],
+    today: ['M4 11l8-7 8 7', 'M6 9.5V20h12V9.5'],
+    back: ['M19 12H5M11 6l-6 6 6 6'],
+    camera: ['rect:3,7,18,13', 'M8.500 7l1.500-3h4l1.500 3', 'circle:12,13.5,3.6'],
+    hand: ['M7 12V6.500a1.500 1.500 0 0 1 3 0V11M10 10.500V4.500a1.500 1.500 0 0 1 3 0v6M13 10.500V5.500a1.500 1.500 0 0 1 3 0V12M16 11V8.500a1.500 1.500 0 0 1 3 0V14c0 4-2.500 6.500-6 6.500-3 0-4.500-1.500-6-4l-2.300-3.700a1.500 1.500 0 0 1 2.500-1.600L8.500 13'],
+    pen: ['M4 20l1-4L16.500 4.500l3 3L8 19z', 'M14 7l3 3'],
     practice: ['circle:12,12,9', 'M10 8.4v7.2l6-3.6z'],
     skills: ['M6 4v16M12 4v16M18 4v16', 'pad:3.5,13,5,3.5', 'pad:9.5,7,5,3.5', 'pad:15.5,10,5,3.5'],
-    progress: ['pad:3,15,3.6,6', 'pad:8,12,3.6,9', 'pad:13,8,3.6,13', 'pad:18,3,3.6,18'],
+    progress: ['M3 20h18', 'ellipse:6,15.500,2.400,1.700', 'ellipse:12,11,2.400,1.700', 'ellipse:18,6.500,2.400,1.700'],
     history: ['circle:12,12,9', 'M12 7v5.2l3.4 2'],
     user: ['circle:12,8,4', 'M4 21c0-4.2 3.6-6.5 8-6.5s8 2.3 8 6.5'],
     lab: ['M9 3h6M10 3v6.2L4.8 18a2 2 0 0 0 1.7 3h11a2 2 0 0 0 1.7-3L14 9.200V3'],
@@ -51,8 +55,8 @@
     plus: ['M12 5v14M5 12h14'],
     download: ['M12 4v11M7 11l5 5 5-5M5 20h14'],
     ear: ['M7 9.500a5 5 0 0 1 10 0c0 3.200-3 3.600-3 6.800a2.600 2.600 0 0 1-5.200 0', 'M10 9.500a2 2 0 0 1 4 0'],
-    keys: ['rect:3,6,18,12', 'M8 12v6M12 12v6M16 12v6', 'M7 6v6h2V6M11 6v6h2V6M15 6v6h2V6'],
-    staff: ['M3 7h18M3 10.500h18M3 14h18M3 17.500h18', 'ellipse:13,12.250,2.600,1.900'],
+    keys: ['rect:3,5,18,14', 'M9 13v6M15 13v6', 'pad:7.700,5,2.600,8', 'pad:13.700,5,2.600,8'],
+    staff: ['M3 6h18M3 10h18M3 14h18M3 18h18', 'ellipse:13,12,2.900,2.100'],
     tap: ['circle:12,12,2.500', 'M7 12a5 5 0 0 1 10 0M4 12a8 8 0 0 1 16 0'],
     rhythm: ['M4 14v4M8 9v9M12 12v6M16 5v13M20 10v8'],
     flag: ['M6 21V4M6 5h11l-2 4 2 4H6'],
@@ -147,7 +151,7 @@
   const date = iso => iso ? new Date(iso).toLocaleDateString('fr-FR', {day: 'numeric', month: 'long', year: 'numeric'}) : '—';
   const dateShort = iso => iso ? new Date(iso).toLocaleDateString('fr-FR', {day: 'numeric', month: 'short'}) : '—';
   const dateTime = iso => iso ? new Date(iso).toLocaleString('fr-FR', {weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : '—';
-  const KIND = {evaluation: 'Premier bilan', seance: 'Séance du jour', ciblee: 'Exercice choisi'};
+  const KIND = {evaluation: 'Premier bilan', seance: 'Leçon du jour', ciblee: 'Exercice choisi'};
   const STATUS = {active: 'en cours', terminee: 'terminée', interrompue: 'interrompue'};
   const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
   const SKILL = {hauteur: 'Entendre l’aigu et le grave', intervalles: 'Mesurer l’écart entre deux notes', accords: 'Reconnaître un accord', memoire: 'Retenir une mélodie', reproduction: 'Rejouer ce que tu entends',
@@ -156,7 +160,7 @@
   const GLYPH = {'hauteur-comparaison': 'ear', 'hauteur-seuil': 'ear', intervalles: 'ear', accords: 'ear', melodies: 'ear', echo: 'keys', pulsation: 'tap',
     rythmes: 'rhythm', 'rythme-echo': 'tap', lecture: 'staff', degres: 'ear', cadences: 'ear'};
   // Phrases d'accroche pour la bibliothèque (le catalogue serveur donne l'objectif détaillé).
-  const TITLES = {'hauteur-comparaison': 'Plus aigu ou plus grave ?', 'hauteur-seuil': 'Teste ton oreille fine', intervalles: 'Quelle distance entre deux notes ?', accords: 'Quelle couleur a cet accord ?',
+  const TITLES = {'hauteur-comparaison': 'Plus aigu ou plus grave ?', 'hauteur-seuil': 'Finesse d’oreille', intervalles: 'Quelle distance entre deux notes ?', accords: 'Quelle couleur a cet accord ?',
     melodies: 'Même mélodie, ou pas ?', echo: 'Rejoue ce que tu entends', pulsation: 'Garde le tempo', rythmes: 'Même rythme, ou pas ?',
     'rythme-echo': 'Tape le rythme', lecture: 'Quelle est cette note ?', degres: 'Quelle place dans la gamme ?', cadences: 'La phrase est-elle finie ?'};
   const titleOf = id => TITLES[id] || id;
@@ -175,7 +179,7 @@
   }
   // Tutoiement des rares textes produits par le serveur (consignes, retours, erreurs). L'affichage seul change : les clés
   // stockées (par ex. « tempo trop rapide (vous pressez) ») ne sont jamais modifiées.
-  const TU = [[/Écoutez/g,'Écoute'],[/écoutez/g,'écoute'],[/Tapez/g,'Tape'],[/tapez/g,'tape'],[/Rejouez-la/g,'Rejoue-la'],[/Rejouez/g,'Rejoue'],[/Jouez/g,'Joue'],[/Essayez/g,'Essaie'],[/validez/g,'valide'],[/recommencez/g,'recommence'],[/continuez/g,'continue'],[/comparez/g,'compare'],[/associez/g,'associe'],[/commencez-vous/g,'commences-tu'],[/vous pressez/g, 'tu presses'], [/vous ralentissez/g, 'tu ralentis'], [/entendez-vous/g, 'entends-tu'], [/Cliquez/g, 'Clique'], [/cliquez/g, 'clique'], [/Choisissez/g, 'Choisis'],
+  const TU = [[/^Quel est cet intervalle \?$/,'Quelle distance entre ces deux notes ?'],[/^Quel est le degré de la dernière note \?$/,'Quelle place a la dernière note dans la gamme ?'],[/ · /g,', '],[/Écoutez/g,'Écoute'],[/écoutez/g,'écoute'],[/Tapez/g,'Tape'],[/tapez/g,'tape'],[/Rejouez-la/g,'Rejoue-la'],[/Rejouez/g,'Rejoue'],[/Jouez/g,'Joue'],[/Essayez/g,'Essaie'],[/validez/g,'valide'],[/recommencez/g,'recommence'],[/continuez/g,'continue'],[/comparez/g,'compare'],[/associez/g,'associe'],[/commencez-vous/g,'commences-tu'],[/vous pressez/g, 'tu presses'], [/vous ralentissez/g, 'tu ralentis'], [/entendez-vous/g, 'entends-tu'], [/Cliquez/g, 'Clique'], [/cliquez/g, 'clique'], [/Choisissez/g, 'Choisis'],
     [/vous percevez/g, 'tu perçois'], [/votre réponse/g, 'ta réponse'], [/Votre réponse/g, 'Ta réponse'], [/vos réponses/g, 'tes réponses'], [/vos frappes/g, 'tes frappes'], [/Vos frappes/g, 'Tes frappes'],
     [/votre seuil/g, 'ton seuil'], [/Votre seuil/g, 'Ton seuil'], [/votre niveau/g, 'ton niveau'], [/vous/g, 'tu'], [/Vous/g, 'Tu'], [/votre/g, 'ton'], [/vos/g, 'tes'], [/Votre/g, 'Ton']];
   const tu = str => TU.reduce((a, [re, to]) => a.replace(re, to), str == null ? '' : String(str));
@@ -271,22 +275,18 @@
   if (root.DSTheme) root.DSTheme.subscribe(syncThemeControls);
 
   // ---------------------------------------------------------------- Coque : barre, navigation, profil
-  // Quatre portes, une note chacune.
-  const NAV = [['home', 'Accueil', '/web/aujourdhui.html', 'today', 'do'], ['practice', 'S’entraîner', '/web/pratiquer.html', 'practice', 'mi'],
-    ['play', 'Jouer', '/web/jouer.html', 'keys', 'sol'], ['progress', 'Mes progrès', '/web/progression.html', 'progress', 'si']];
-  const link = page => ([key, label, href, ic, note]) => h('a', {href, style: `--tone:var(--n-${note});--tone-ink:var(--t-${note})`, 'aria-current': key === page ? 'page' : null}, icon(ic), h('span', {text: label}));
+  const NAV = [['home', 'Accueil', '/web/aujourdhui.html', 'today'], ['practice', 'S’entraîner', '/web/pratiquer.html', 'ear'], ['play', 'Morceaux', '/web/jouer.html', 'keys'],
+    ['workshop', 'Atelier', '/web/atelier.html', 'staff'], ['progress', 'Progrès', '/web/progression.html', 'progress']];
+  const link = page => ([key, label, href, ic]) => h('a', {href, class: 'nav-top', 'aria-current': key === page ? 'page' : null}, icon(ic), h('span', {text: label}));
   let main = null, cfg = null, menuOpen = null;
 
-  // Le signe : trois lames de xylophone, Do Mi Sol.
-  const logo = () => svg('svg', {viewBox: '0 0 36 36', class: 'logo', 'aria-hidden': 'true'}, [[1, 3, 'do'], [13.2, 10, 'mi'], [25.4, 17, 'sol']].map(([x, y, n]) =>
-    svg('rect', {x, y, width: 9.6, height: 33 - y, rx: 2.8, style: `fill:var(--n-${n})`})));
   function buildBar(page, immersive) {
     const nav = h('nav', {class: 'main-nav', 'aria-label': 'Navigation principale'},
       NAV.map(link(page)));
     const profileBtn = h('button', {type: 'button', class: 'profile-btn', id: 'profile-btn', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-label': 'Profil et paramètres', onclick: toggleMenu},
       h('span', {class: 'avatar', id: 'avatar', text: '?'}), h('span', {class: 'pname', id: 'pname', text: 'Profil'}), icon('down'));
     const bar = h('header', {class: 'app-bar'}, h('div', {class: 'app-bar-in'},
-      h('a', {class: 'wordmark', href: '/web/aujourdhui.html', 'aria-label': 'DÉCLIC, accueil'}, logo(), 'DÉCLIC'),
+      h('a', {class: 'wordmark', href: '/web/aujourdhui.html', 'aria-label': 'DÉCLIC, accueil', translate: 'no'}, 'DÉCLIC'),
       immersive ? null : nav,
       h('div', {class: 'bar-end'},
         root.DSTheme ? h('button', {type: 'button', class: 'icon-btn', id: 'theme-btn', onclick: () => root.DSTheme.set(root.DSTheme.current() === 'dark' ? 'light' : 'dark')}) : null, profileBtn)));
@@ -433,7 +433,7 @@
     run();
   }
 
-  Object.assign(DS, {plain, h, svg, svgText, icon, api, call, ApiError, fmt: {num, pct, ago, date, dateShort, dateTime, KIND, STATUS, plural}, SKILL, GLYPH, logo, TITLES, titleOf, MASTERY_LABEL,
+  Object.assign(DS, {plain, h, svg, svgText, icon, api, call, ApiError, fmt: {num, pct, ago, date, dateShort, dateTime, KIND, STATUS, plural}, SKILL, GLYPH, TITLES, titleOf, MASTERY_LABEL,
     reasonFr, tu, simple, minutes, store, isTest, boot, reload: () => run(), activate, toast, confirmDialog, problem, skeleton, newProfileDialog,
     state, noProfileView, resolveProfile, updateProfileButton, themeChoice});
 })(window);

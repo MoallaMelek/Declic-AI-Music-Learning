@@ -21,7 +21,7 @@
       const key = h('button', {type: 'button', class: `kb-key ${black ? 'kb-black' : 'kb-white'}${m === start ? ' is-start' : ''}`,
         'aria-label': noteName(m) + (m === start ? ' (première note)' : ''), 'data-midi': m,
         onpointerdown: e => { e.preventDefault(); press(m); }, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(m); } }},
-        h('span', {class: 'kb-label', text: m % 12 === 0 || m === start ? noteName(m) : ''}), h('span', {class: 'kb-code'}));
+        h('span', {class: 'kb-label', text: m % 12 === 0 || m === start ? noteName(m).replace(/^./, c => c.toUpperCase()).replace(/\d$/, '') : ''}), h('span', {class: 'kb-code'}));
       keyFor[m] = key;
       if (black) { key.style.setProperty('--i', whiteIndex); blacks.push(key); } else { whites.push(key); whiteIndex++; }
     }
@@ -40,7 +40,7 @@
       const k = keyFor[m]; if (k) { k.classList.remove('is-hit'); void k.offsetWidth; k.classList.add('is-hit'); }
     }
     function render() {
-      answer.textContent = played.length ? `Ta réponse : ${played.map(noteName).join(' · ')}` : 'Ta réponse : aucune note pour l’instant.';
+      answer.textContent = played.length ? `Ta réponse : ${played.map(m => noteName(m).replace(/^./, c => c.toUpperCase()).replace(/\d$/, '')).join(', ')}` : 'Joue les notes que tu as entendues.';
       undo.disabled = clear.disabled = !played.length;
       onChange(played.slice());
     }
@@ -72,7 +72,9 @@
     for (let i = 0; i < 5; i++) svg.append(el('line', {x1: left, x2: left + width, y1: top + i * gap, y2: top + i * gap, class: 'st-line'}));
     const glyph = el('text', {x: left + 4, y: spec.clef === 'treble' ? bottomY + 10 : top + 2 * gap + 4, class: `st-clef st-${spec.clef}`});
     glyph.textContent = spec.clef === 'treble' ? '\u{1D11E}' : '\u{1D122}';
-    svg.append(glyph);
+    // La même clé gravée que dans le lecteur de partitions ; la police du système ne sert qu'en secours.
+    const drawn = root.MusicGlyphs && root.MusicGlyphs[spec.clef === 'treble' ? 'clef_G' : 'clef_F'];
+    svg.append(drawn ? el('path', {d: drawn, transform: `translate(${left + 8} ${spec.clef === 'treble' ? bottomY - gap : top + gap}) scale(${gap / 250} ${-gap / 250})`, class: 'st-clef-path'}) : glyph);
     const bottom = spec.clef === 'treble' ? 30 : 18;  // diatonic index of the bottom line: E4 / G2
     const step = spec.octave * 7 + spec.letter - bottom;
     const y = bottomY - step * gap / 2, x = left + 190;
@@ -85,7 +87,7 @@
       const acc = el('text', {x: x - 34, y: y + 7, class: 'st-acc'});
       acc.textContent = spec.accidental === 'sharp' ? '♯' : '♭'; svg.append(acc);
     }
-    container.replaceChildren(svg, h('p', {class: 'fine staff-clef', text: `Clé : ${clefName}${spec.accidental ? ' · une altération est écrite devant la note' : ''}`}));
+    container.replaceChildren(svg, h('p', {class: 'fine staff-clef', text: spec.clef === 'treble' ? 'Clé de sol, celle de la main droite' : 'Clé de fa, celle de la main gauche'}));
   }
 
   function tapper(container, {label = 'Taper', onTap = () => {}} = {}) {

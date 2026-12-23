@@ -7,7 +7,7 @@
   var root = document.documentElement;
   var media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
   var listeners = [];
-  var CHROME = {dark: '#15224F', light: '#FFFFFF'};
+  var CHROME = {dark: '#181214', light: '#F2EDE6'};
 
   function pref() {
     try { var v = localStorage.getItem(KEY); return v === 'light' || v === 'dark' ? v : 'system'; } catch (e) { return 'system'; }

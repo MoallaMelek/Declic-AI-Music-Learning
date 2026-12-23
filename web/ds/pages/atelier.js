@@ -2,13 +2,13 @@
 /* L'atelier : scanner une page, écrire ce que je joue, mes mains au piano, mon accord de guitare, ma posture.
    Une activité par écran, un geste à faire, une réponse en images et en mots simples. */
 (function (DS) {
-  const {h, icon, fmt} = DS, {dye, nameOf, piano: keys, melody} = DS.notes, R = DS.recorder;
+  const {h, icon, fmt} = DS, {nameOf, piano: keys, melody} = DS.notes, R = DS.recorder;
   const modes = {
-    scan: ['Scanner une partition', 'Prends une page en photo. DÉCLIC la lit et te la fait écouter.'],
-    audio: ['Écrire ce que je joue', 'Enregistre-toi une demi-minute. DÉCLIC reconnaît les notes et les écrit.'],
-    piano: ['Mes mains au piano', 'Filme le clavier vu de dessus. DÉCLIC te dit quel doigt joue quelle note.'],
-    guitar: ['Mon accord de guitare', 'Filme ta main sur le manche. DÉCLIC regarde où se posent tes doigts.'],
-    posture: ['Ma posture', 'Place-toi de profil, à deux mètres de la caméra. DÉCLIC te dit comment mieux te tenir.']
+    scan: ['Scanner une partition', 'Prends une page en photo. DÉCLIC la lit, te la fait écouter, et elle devient un morceau à apprendre.'],
+    audio: ['Transcrire ce que tu joues', 'Enregistre-toi une demi-minute. DÉCLIC reconnaît les notes et les écrit.'],
+    piano: ['Tes mains au piano', 'Filme le clavier vu de dessus. DÉCLIC te dit quel doigt joue quelle note, et lequel changer.'],
+    guitar: ['Ton accord de guitare', 'Filme ta main sur le manche. DÉCLIC regarde où se posent tes doigts.'],
+    posture: ['Ta posture', 'Place-toi de profil, à deux mètres de la caméra. DÉCLIC te conseille pour jouer sans tension.']
   };
   const text = (s, c = 'muted') => h('p', {class: c, text: s});
   const button = (s, fn, c = 'btn') => h('button', {type: 'button', class: c, text: s, onclick: fn});
@@ -107,15 +107,15 @@
     let on = false;
     const listen = button('Écouter les notes', () => { if (on) { keys.stop(); on = false; view.now(-1); listen.textContent = 'Écouter les notes'; return; } on = true; listen.textContent = 'Arrêter'; media?.pause();
       keys.play(song.notes, 120, {onNote: i => view.now(i), onEnd: () => { on = false; view.now(-1); listen.textContent = 'Écouter les notes'; }}); }, 'btn btn-primary');
-    return h('section', {class: 'stagebox on-stage stack'}, view.node, cluster(listen, media ? button('Écouter ma prise', () => { keys.stop(); media.paused ? (media.currentTime = 0, media.play()) : media.pause(); }) : null));
+    return h('section', {class: 'stagebox on-stage stack'}, r.notes.length > 60 ? h('div', {class: 'line-scroll', style: 'max-height:420px', tabindex: '0', role: 'group', 'aria-label': 'Notes entendues'}, view.node) : view.node, cluster(listen, media ? button('Écouter ma prise', () => { keys.stop(); media.paused ? (media.currentTime = 0, media.play()) : media.pause(); }) : null));
   }
   function hands(r) {
     const seen = r.notes.filter(n => n.detector >= .5 && /^[LR][1-5]$/.test(n.finger || '')), odd = seen.filter(n => n.check || n.verdict === 'review_recommended');
     if (!seen.length) return [h('p', {class: 'big-fact', text: 'Je n’ai pas bien vu tes doigts'}), text('Vérifie la lumière et les quatre repères, et garde les deux mains dans l’image.')];
-    const side = (k, label) => { const list = seen.filter(n => n.finger[0] === k); return h('div', {class: 'stack'}, h('h3', {text: label}), list.length ? h('ol', {class: 'finger-list'}, list.slice(0, 60).map(n => h('li', {class: odd.includes(n) ? 'is-check' : null, style: dye(n.pitch)}, nameOf(n.pitch), h('small', {text: FINGER[n.finger[1]]})))) : text('Elle n’a pas joué.')); };
+    const side = (k, label) => { const list = seen.filter(n => n.finger[0] === k); return h('div', {class: 'stack'}, h('h3', {text: label}), list.length ? h('ol', {class: 'finger-list'}, list.slice(0, 60).map(n => h('li', {class: odd.includes(n) ? 'is-check' : null}, nameOf(n.pitch), h('small', {text: FINGER[n.finger[1]]})))) : text('Elle n’a pas joué.')); };
     return [h('p', {class: 'big-fact', text: odd.length ? `${some(odd.length, 'doigt à revoir', 'doigts à revoir')} sur ${seen.length} notes` : 'Tes doigts sont bien placés'}),
-      text(odd.length ? 'Les notes entourées se jouent d’habitude avec un autre doigt. Ce n’est pas interdit : essaie, et garde ce qui est confortable.' : `Sur les ${seen.length} notes que j’ai pu voir, tes doigts suivent les habitudes des pianistes.`),
-      h('div', {class: 'hands'}, side('L', 'Main gauche'), side('R', 'Main droite')), seen.length < r.notes.length ? text(`${some(r.notes.length - seen.length, 'note jouée hors de ma vue', 'notes jouées hors de ma vue')}.`, 'fine') : null];
+      text(odd.length ? 'Les notes en pointillé se jouent d’habitude avec un autre doigt. Ce n’est pas interdit : essaie, et garde ce qui est confortable.' : `Sur les ${seen.length} notes que j’ai pu voir, tes doigts suivent les habitudes des pianistes.`),
+      h('div', {class: 'hands'}, side('L', 'Main gauche'), side('R', 'Main droite')), odd.length ? h('ul', {class: 'fixes'}, odd.slice(0, 5).map(n => h('li', {}, h('span', {text: `à ${Math.floor(n.start)} s`}), h('p', {}, 'Le ', h('b', {text: nameOf(n.pitch)}), ` joué avec ${n.finger[1] === '1' ? 'le pouce' : `l’${FINGER[n.finger[1]]}`.replace('l’majeur', 'le majeur').replace('l’petit', 'le petit')} : ${({same_finger: 'ce doigt vient de jouer une autre touche, la main doit sauter.', reach: 'l’écart est grand pour ce doigt.', crossed: 'les doigts se croisent.'})[n.check] || 'un autre doigt demanderait moins d’effort.'}`)))) : null, seen.length < r.notes.length ? text(`${some(r.notes.length - seen.length, 'note jouée hors de ma vue', 'notes jouées hors de ma vue')}.`, 'fine') : null];
   }
   function guitar(g, media) {
     if (!g.positions.length || !g.geometry_ok) return [h('p', {class: 'big-fact', text: 'Je n’ai pas bien vu ta main'}), text('Garde le manche bien à plat dans l’image, tiens l’accord sans bouger, puis replace les quatre repères.')];
@@ -131,6 +131,32 @@
     return [h('p', {class: 'big-fact', text: !advice.length ? 'Tu te tiens bien !' : ok > p.samples.length / 2 ? 'Presque parfait' : 'Un petit ajustement'}),
       h('ul', {class: 'advice'}, (advice.length ? advice : list).slice(0, 3).map(([k, v]) => h('li', {}, icon(advice.length ? 'user' : 'check'), h('div', {}, h('p', {text: k}), media ? button('Voir ce moment', () => { media.currentTime = v.at; media.play(); }, 'link-button') : null)))), text('C’est un conseil de musicien, pas un avis médical. Si tu as mal, arrête et parles-en à quelqu’un.', 'fine')];
   }
+  // Avec une partition de référence : ce qui a été retrouvé, et l'évolution depuis la prise précédente.
+  function comparison(r) {
+    const a = r.alignment, c = r.comparison, out = [];
+    if (a) out.push(h('h3', {text: a.coverage < .5 ? 'Je n’arrive pas à suivre la partition' : `${a.matched} notes de la partition retrouvées sur ${a.expected}`}), text(a.coverage < .5 ? 'La vitesse ou le départ ne correspondent sans doute pas. Pour un morceau entier, utilise plutôt « Jouer en entier » : DÉCLIC s’y adapte à ta vitesse.' : a.missing.length ? `Pas retrouvées : ${[...new Set(a.missing.slice(0, 8).map(n => nameOf(n.pitch)))].join(', ')}.` : 'Toutes les notes y sont.'));
+    if (c?.state === 'compared') out.push(text(c.after_ms < c.before_ms - 5 ? 'Tu es plus proche du tempo que la dernière fois.' : c.after_ms > c.before_ms + 5 ? 'La dernière fois, tu étais un peu plus dans le tempo.' : 'Aussi précis que la dernière fois.'));
+    return out;
+  }
+  // Les chiffres, pour qui sait les lire. Fermé au départ.
+  function musician(r) {
+    const pc = x => Math.round(x * 100) + ' %', ms = x => x == null ? 'non mesuré' : Math.round(x) + ' ms', rows = [];
+    if (r.alignment) rows.push(['Décalage médian', ms(r.alignment.median_ms)], ['Dispersion médiane', ms(r.alignment.mad_ms)], ['Notes en plus', r.alignment.extra.length]);
+    if (r.comparison?.state === 'compared') rows.push(['Écart médian, avant puis maintenant', `${ms(r.comparison.before_ms)}, ${ms(r.comparison.after_ms)}`]);
+    if (r.coordination) rows.push(['Attaques évaluées par GraphNet', r.coordination.summary.notes], ['Décalage médian GraphNet', ms(r.coordination.summary.median_offset_ms)], [`Attaques à moins de ${r.coordination.summary.tolerance_ms} ms`, pc(r.coordination.summary.within_tolerance)]);
+    if (r.notation) rows.push(['Tempo écrit', `${Math.round(r.notation.bpm)} à la noire`], ['Mesure', r.notation.meter]);
+    if (r.piano) rows.push(['Notes avec main visible', pc(r.piano.coverage)], ['Doigtés retenus', r.piano.confident]);
+    if (r.guitar) rows.push(['Images analysées', r.guitar.frames], ['Positions stables', r.guitar.positions.length]);
+    if (r.posture) rows.push(['Corps détecté', pc(r.posture.coverage)], ['Calibration', r.posture.calibrated ? 'faite' : 'incomplète']);
+    if (r.posture?.samples.some(s => s.neural)) rows.push(['Avis du réseau, indicatif', [...new Set(r.posture.samples.filter(s => s.neural).map(s => s.neural))].slice(0, 3).join(', ')]);
+    if (r.elapsed_s) rows.push(['Temps de calcul', `${Math.round(r.elapsed_s)} s`]);
+    if (r.models) rows.push(['Modèles', Object.values(r.models).join(', ')]);
+    const labels = {not_visible: 'main masquée', uncertain: 'incertain', likely_appropriate: 'usuel', review_recommended: 'peu courant'};
+    const table = r.notes?.length ? h('div', {class: 'at-scroll', tabindex: '0', style: 'max-height:340px;overflow:auto', role: 'group', 'aria-label': 'Note par note'}, h('table', {}, h('thead', {}, h('tr', {}, ['Début', 'Note', 'Durée', r.alignment ? 'Écart' : null, r.piano ? 'Doigt' : null, r.piano ? 'Confiance' : null].filter(Boolean).map(x => h('th', {scope: 'col', text: x})))),
+      h('tbody', {}, r.notes.slice(0, 400).map(n => h('tr', {}, h('td', {text: `${n.start.toFixed(2)} s`}), h('td', {text: `${nameOf(n.pitch)}${Math.floor(n.pitch / 12) - 1}`}), h('td', {text: `${(n.end - n.start).toFixed(2)} s`}), r.alignment ? h('td', {text: n.delta_ms == null ? 'en plus' : ms(n.delta_ms)}) : null, r.piano ? h('td', {text: n.detector >= .5 ? `${n.finger.replace('L', 'G').replace('R', 'D')}, ${labels[n.verdict] || ''}` : 'non vu'}) : null, r.piano ? h('td', {text: n.detector == null ? '' : pc(n.detector)}) : null))))) : null;
+    const extra = (r.missing || []).filter(m => !/Confiance|partition de référence/.test(m));
+    return h('details', {}, h('summary', {text: 'Détails pour musiciens'}), h('div', {class: 'stack'}, h('table', {}, h('tbody', {}, rows.map(([k, v]) => h('tr', {}, h('th', {scope: 'row', text: k}), h('td', {text: String(v)}))))), ...extra.map(m => text(m, 'fine')), table));
+  }
   function report(r, url, media, save, remove) {
     const item = panel(h('h2', {text: r.title}));
     if (r.piano) item.append(...hands(r).filter(Boolean));
@@ -144,18 +170,24 @@
       const file = (ext, label) => h('a', {class: 'btn', download: 'declic.' + ext, href: url + '/export/' + ext, text: label});
       if (r.notes.length) item.append(h('details', {}, h('summary', {text: 'Télécharger pour un logiciel de musique'}), cluster(file('mid', 'Fichier MIDI'), file('musicxml', 'Partition MusicXML'))));
     }
+    item.append(...comparison(r), musician(r));
     item.append(save ? cluster(button('Garder dans mes progrès', save, 'btn btn-primary')) : cluster(button('Supprimer', remove)));
     return item;
   }
 
   let dispose = () => {};
   window.addEventListener('pagehide', () => dispose());
-  DS.boot({page: 'play', title: 'Atelier', needsProfile: true, load});
+  DS.boot({page: 'workshop', title: 'Atelier', needsProfile: true, load});
   async function load(ctx) {
     dispose();
     const base = '/api/atelier/' + encodeURIComponent(ctx.id), query = new URLSearchParams(location.search);
     const config = await request('/api/atelier/status?warm=true');
     if (ctx.stale()) return null;
+    if (!query.get('mode') && !query.get('prise') && !query.get('instrument')) {
+      const rows = await request(base + '/history').catch(() => []);
+      return h('div', {class: 'page'}, h('header', {class: 'page-head'}, h('h1', {text: 'L’atelier'}), h('p', {text: 'Montre ou fais écouter ce que tu joues. DÉCLIC regarde, écoute, et te dit quoi améliorer.'})), DS.toolList(),
+        rows.length ? h('section', {class: 'block'}, h('h2', {text: 'Tes prises gardées'}), h('ul', {class: 'log'}, rows.slice(0, 10).map(r => h('li', {}, h('a', {href: '/web/atelier.html?prise=' + r.id}, h('h3', {text: r.title}), h('span', {class: 'fine', text: fmt.dateShort(r.created_at)})))))) : null);
+    }
     let gen = 0, job = null, blob = null, stream = null, media = null, take = null, closeReader = null, instrumentName = query.get('instrument') === 'violon' ? 'violon' : 'piano';
     const title = h('h1'), lead = h('p'), content = h('div', {class: 'at-main'}), out = h('div', {class: 'at-result', 'aria-live': 'polite', tabindex: -1}), msg = h('div', {class: 'at-message', role: 'status'});
     const past = h('section', {class: 'block', hidden: true, 'aria-labelledby': 'past'});
@@ -181,7 +213,7 @@
       reset(); const url = base + '/history/' + encodeURIComponent(id), current = gen;
       try {
         const r = await request(url); if (ctx.stale() || gen !== current) return;
-        face(r.mode); content.replaceChildren(cluster(button('Nouvelle prise', () => choose(r.mode), 'btn btn-primary')));
+        face(r.mode); content.replaceChildren(cluster(button('Nouvelle prise', () => choose(r.mode), 'btn btn-primary'), r.targets ? button('Rejouer le même passage', () => choose(r.mode, r)) : null));
         out.replaceChildren(report(r, url, null, null, async () => {
           if (!await DS.confirmDialog({title: 'Supprimer cette prise ?', body: 'Tes autres progrès ne changent pas.', confirm: 'Supprimer', danger: true})) return;
           try { await request(url, {method: 'DELETE'}); choose(r.mode); } catch (e) { say(e.message, true); }
@@ -267,18 +299,26 @@
     const keep = (path, mode) => async e => { const b = e.currentTarget; b.disabled = true;
       try { await request(path + '/archive', {method: 'POST'}); b.textContent = 'Gardé dans tes progrès'; await refresh(mode); } catch (err) { b.disabled = false; say(err.message, true); } };
 
-    function choose(mode) {
-      reset(); face(mode); const current = gen;
+    function choose(mode, previous = null) {
+      reset(); face(mode); if (previous) instrumentName = previous.instrument; const current = gen;
       history.replaceState(null, '', location.pathname + '?mode=' + mode + (mode === 'audio' && instrumentName === 'violon' ? '&instrument=violon' : ''));
       refresh(mode).catch(() => {});
       if (mode === 'scan') return scanPage(current);
       const audio = mode === 'audio', pose = mode === 'posture', gtr = mode === 'guitar', hand = mode === 'piano', violin = audio && instrumentName === 'violon';
       const missing = config.missing[violin ? 'violin' : mode];
-      if (missing.length) { content.replaceChildren(panel(h('h2', {text: 'Pas disponible sur cet ordinateur'}), text('Il manque une ressource pour cette activité. Les autres fonctionnent normalement.'), h('a', {class: 'btn', href: '/web/jouer.html', text: 'Revenir'}))); return; }
+      if (missing.length) { content.replaceChildren(panel(h('h2', {text: 'Pas disponible sur cet ordinateur'}), text('Il manque une ressource pour cette activité. Les autres fonctionnent normalement.'), h('a', {class: 'btn', href: '/web/atelier.html', text: 'Revenir'}))); return; }
       const card = panel(), preview = h('div', {class: 'stack', hidden: true}), go = button(audio ? 'Écrire les notes' : 'Regarder ma vidéo', run, 'btn btn-primary btn-big'), cancel = button('Annuler', () => choose(mode)); go.hidden = cancel.hidden = true;
       const chips = (values, get, set, label) => { const box = h('div', {class: 'chips', role: 'group', 'aria-label': label}, values.map(([v, t]) => h('button', {type: 'button', class: 'chip', 'aria-pressed': String(get() === v), text: t, onclick: e => { set(v); [...box.children].forEach(b => b.setAttribute('aria-pressed', String(b === e.currentTarget))); }}))); return box; };
       let chord = 'observe', who = 'piano', file = null, cal = null;
-      const written = h('input', {type: 'checkbox'});
+      const written = h('input', {type: 'checkbox'}), number = (min, max, value) => h('input', {type: 'number', min, max, step: 'any', value: value ?? null});
+      const adv = {ref: h('input', {type: 'file', accept: '.mid,.midi,.xml,.musicxml,.mxl'}), perf: h('input', {type: 'file', accept: '.mid,.midi'}), part: h('input', {maxlength: 80}), bpm: number(20, 320), first: number(0, 30, previous ? previous.alignment?.first_s ?? 0 : 0),
+        tempo: number(20, 320, previous?.notation?.bpm), meter: h('select', {}, ['4/4', '3/4', '2/4', '6/8'].map(v => h('option', {value: v, text: v, selected: previous?.notation?.meter === v}))), graph: h('input', {type: 'checkbox', checked: !!previous?.coordination}), pose: h('input', {type: 'checkbox'})};
+      const advanced = () => pose ? null : h('details', {open: !!previous}, h('summary', {text: 'Réglages pour musiciens'}), h('div', {class: 'stack', style: 'padding-bottom:12px'},
+        previous ? text(`Même passage que « ${previous.title} » : ${previous.targets.length} notes.`) : null,
+        (audio || hand) && !previous ? h('div', {class: 'at-fields'}, field('Partition à comparer (MusicXML ou MIDI)', adv.ref), field('Partie, s’il y en a plusieurs', adv.part), field('Vitesse, en noires par minute', adv.bpm)) : null,
+        audio || hand ? field('Première note attendue à (secondes)', adv.first) : null,
+        violin ? h('div', {class: 'at-fields'}, field('Tempo à écrire', adv.tempo), field('Mesure à écrire', adv.meter)) : null, violin ? h('label', {}, adv.graph, ' Mesurer aussi les avances et les retards') : null,
+        hand ? field('MIDI enregistré en même temps que la vidéo', adv.perf) : null, (hand || gtr) && !config.missing.posture.length ? h('label', {}, adv.pose, ' Regarder aussi la posture') : null));
       if (audio) card.append(h('h2', {text: 'Tu joues de quoi ?'}), chips([['piano', 'Piano'], ['violon', 'Violon']], () => instrumentName, v => { instrumentName = v; choose('audio'); }, 'Instrument'));
       if (gtr) card.append(h('h2', {text: 'Quel accord tiens-tu ?'}), chips([['observe', 'Je ne sais pas'], ...config.chords.map(c => [c, CHORD[c] || c])], () => chord, v => { chord = v; }, 'Accord'));
       if (pose) card.append(h('h2', {text: 'Quel est ton instrument ?'}), chips([['piano', 'Piano'], ['guitare', 'Guitare'], ['violon', 'Violon'], ['batterie', 'Batterie']], () => who, v => { who = v; }, 'Instrument'));
@@ -307,10 +347,10 @@
         card.append(cluster(start), live);
       }
       if (pose && navigator.mediaDevices) card.append(cluster(camera()), text('La caméra s’allume seulement quand tu appuies. Rien n’est enregistré.', 'fine'));
-      if (hand) card.append(h('ul', {class: 'start-list'}, ['Pose le téléphone au-dessus du clavier, sans le bouger.', 'Les notes graves sont à gauche de l’image.', 'Joue un petit passage de quinze secondes.'].map((t, i) => h('li', {}, h('strong', {text: String(i + 1)}), h('span', {text: t})))));
+      if (hand) card.append(h('ol', {class: 'start-list'}, ['Pose le téléphone au-dessus du clavier, sans le bouger.', 'Les notes graves sont à gauche de l’image.', 'Joue un petit passage de quinze secondes.'].map((t, i) => h('li', {}, h('strong', {text: String(i + 1)}), h('span', {text: t})))));
       card.append(drop, preview);
       if (audio && !violin && config.engraving) card.append(h('label', {class: 'fine'}, written, ' Dessiner aussi la partition (un peu plus long)'));
-      card.append(cluster(go, cancel)); content.replaceChildren(card);
+      card.append(...[advanced(), cluster(go, cancel)].filter(Boolean)); content.replaceChildren(card);
 
       function camera() {
         const camera = button('Allumer la caméra', async () => {
@@ -371,8 +411,10 @@
         if (!file || stream) return say(audio ? 'Enregistre-toi d’abord.' : 'Choisis d’abord une vidéo.', true);
         if (cal && cal.points.length !== 4) return say('Place les quatre repères sur l’image.', true);
         const name = modes[mode][0] + ', ' + new Date().toLocaleDateString('fr-FR', {day: 'numeric', month: 'long'});
-        const options = {title: name, mode, written: written.checked, instrument: audio ? instrumentName : pose ? who : gtr ? 'guitare' : 'piano', points: cal?.points || [], chord: gtr ? chord : null};
-        const data = new FormData(); data.append('options', JSON.stringify(options)); data.append('clip', file);
+        const options = {title: name, mode, written: written.checked, instrument: audio ? instrumentName : pose ? who : gtr ? 'guitare' : 'piano', points: cal?.points || [], chord: gtr ? chord : null, repeat_id: previous?.id || null, reference_part: adv.part.value.trim() || null, bpm: adv.bpm.value ? +adv.bpm.value : null, first: +adv.first.value || 0,
+          notation_bpm: adv.tempo.value ? +adv.tempo.value : null, meter: adv.meter.value, with_coordination: violin && adv.graph.checked, with_pose: adv.pose.checked};
+        if (options.with_coordination && !previous && !adv.ref.files.length) return say('Pour mesurer les avances et les retards, ajoute la partition.', true);
+        const data = new FormData(); data.append('options', JSON.stringify(options)); data.append('clip', file); if (adv.ref.files.length) data.append('reference', adv.ref.files[0]); if (adv.perf.files.length) data.append('performance', adv.perf.files[0]);
         if (job) fetch(job, {method: 'DELETE'}).catch(() => {});
         out.replaceChildren(); say('J’envoie ta prise…'); go.disabled = true; cancel.hidden = false; if (cal) cal.view.inert = true;
         try {
@@ -387,6 +429,6 @@
     }
     const uid = query.get('prise'), wanted = query.get('mode');
     if (uid) await open(uid); else choose(modes[wanted] ? wanted : query.get('instrument') === 'violon' ? 'audio' : 'scan');
-    return h('div', {class: 'page', style: '--tone:var(--n-sol)'}, h('p', {style: 'margin-bottom:18px'}, h('a', {class: 'fine', href: '/web/jouer.html', text: 'Retour à Jouer'})), h('header', {class: 'page-head'}, title, lead), h('div', {class: 'at-main'}, content, msg, out), past);
+    return h('div', {class: 'page'}, h('a', {class: 'back', href: '/web/atelier.html'}, icon('back'), 'L’atelier'), h('header', {class: 'page-head'}, title, lead), h('div', {class: 'at-main'}, content, msg, out), past);
   }
 })(window.DS);

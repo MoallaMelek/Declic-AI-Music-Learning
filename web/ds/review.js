@@ -12,7 +12,7 @@
     return h('div', {class: 'answers'}, box('Ta réponse', given, 'is-ko'), box('Bonne réponse', expected, 'is-ok'));
   };
   const row = (label, notes, ref) => h('div', {}, h('strong', {text: label}), h('ol', {}, notes.map((m, i) => { const diff = ref && ref[i] !== m;
-    return h('li', {class: diff ? 'is-diff' : null, style: N().dye(m)}, N().nameOf(m), diff ? h('span', {class: 'sr-only', text: ' (différente)'}) : null); })));
+    return h('li', {class: diff ? 'is-diff' : null}, N().nameOf(m), diff ? h('span', {class: 'sr-only', text: ' (différente)'}) : null); })));
   // Des sons posés sur une ligne de temps.
   function beads(rows, end, label) {
     return h('div', {class: 'beads', role: 'img', 'aria-label': label}, rows.map(r => h('div', {}, h('span', {text: r.title}), h('div', {class: 'beads-track'},
@@ -28,9 +28,10 @@
     if (!a || !b || a.midi == null || b.midi == null || Math.abs(b.midi - a.midi) !== expected) return null;
     return [h('div', {class: 'compare'}, row('Tu as entendu', [a.midi, b.midi])), say(`Sur un piano, il y a ${expected} touche${expected > 1 ? 's' : ''} d’écart, en comptant les noires.`)];
   }
-  function chord(item) {
+  function chord(item, res) {
     const notes = [...new Set(item.served.audio.map(e => e.midi).filter(m => m != null))].sort((x, y) => x - y);
-    return notes.length ? h('div', {class: 'compare'}, row('Les notes de cet accord', notes)) : null;
+    const feel = {maj: 'joyeux et stable', min: 'plutôt triste', dim: 'inquiet', aug: 'étrange, en suspens', maj7: 'doux et rêveur', dom7: 'pressé d’avancer', min7: 'doux et mélancolique', hdim7: 'sombre', dim7: 'très tendu'};
+    return notes.length ? [h('div', {class: 'compare'}, row('Les notes de cet accord', notes)), feel[res.details.expected] && !res.correct ? say(`Celui-ci sonne ${feel[res.details.expected]}${feel[res.details.given] ? `. Tu as choisi un accord qui sonnerait ${feel[res.details.given]}` : ''}.`) : null] : null;
   }
   function melodies(item, res) {
     const notes = item.served.audio.map(e => e.midi);
@@ -52,7 +53,7 @@
   function degree(item, res) {
     const expected = Number(res.details.expected), given = Number(res.details.given); if (!(expected >= 1 && expected <= 7)) return null;
     const scale = [60, 62, 64, 65, 67, 69, 71];
-    return [h('ol', {class: 'scale', 'aria-label': `C’était la place ${expected}.`}, scale.map((m, i) => h('li', {class: i + 1 === expected ? 'is-ok' : i + 1 === given ? 'is-ko' : null, style: `${N().dye(m)};--s:${i}`}, String(i + 1)))),
+    return [h('ol', {class: 'scale', 'aria-label': `C’était la place ${expected}.`}, scale.map((m, i) => h('li', {class: i + 1 === expected ? 'is-ok' : i + 1 === given ? 'is-ko' : null, style: `--s:${i}`}, String(i + 1)))),
       say(`C’était la place ${expected} de la gamme${res.correct ? '.' : `, tu as répondu la place ${given}.`}`)];
   }
   const END = {parfaite: 'La musique revient à la maison : la phrase est finie.', plagale: 'Une fin toute douce, comme le « Amen » des chants d’église.', demi: 'La phrase reste en l’air, comme une question.', rompue: 'On attend la fin, et une surprise arrive à la place.'};
@@ -82,10 +83,19 @@
     if (ex === 'pulsation') return ok ? 'Ton tempo est resté bien régulier.' : d.reason === 'arrêt prématuré' ? 'Tu t’es arrêté trop tôt. Continue jusqu’au son de fin.' : d.reason ? 'Certaines frappes manquent ou sont doublées. Une frappe par clic, tranquillement.'
       : d.tendency === 'presse' ? 'Tu es allé trop vite une fois les clics arrêtés.' : d.tendency === 'ralentit' ? 'Tu as ralenti une fois les clics arrêtés.' : 'La vitesse est bonne, mais tes frappes ne sont pas encore régulières.';
     if (ex === 'rythme-echo') return ok ? 'Le rythme est exactement le bon.' : d.taps !== d.expected ? `Il y avait ${d.expected} sons, tu en as tapé ${d.taps}.` : `${d.within} frappe${s(d.within)} bien placée${s(d.within)} sur ${d.expected}. En rouge, celles qui sont décalées.`;
-    if (item.response_type === 'keyboard') return ok ? 'Toutes les notes, dans le bon ordre.' : d.given.length !== d.expected.length ? `Tu as joué ${d.given.length} note${s(d.given.length)}, il en fallait ${d.expected.length}.` : `${d.right} note${s(d.right)} juste${s(d.right)} sur ${d.expected.length}.`;
-    if (item.response_type === 'staff') return ok ? `C’est bien ${d.expected}.` : null;
+    if (item.response_type === 'keyboard') return ok ? 'Toutes les notes, dans le bon ordre.' : d.given.length !== d.expected.length ? `Tu as joué ${d.given.length} note${s(d.given.length)}, il en fallait ${d.expected.length}.` : `${d.right} note${s(d.right)} juste${s(d.right)} sur ${d.expected.length}. ${firstWrong(d)}`;
+    if (item.response_type === 'staff') return ok ? `C’est bien ${d.expected}.` : place(item.served.staff, d.expected);
     return ok && d.expected_label ? `${d.expected_label[0].toUpperCase()}${d.expected_label.slice(1)}, c’est ça.` : null;
   };
+  const NTH = ['première', 'deuxième', 'troisième', 'quatrième', 'cinquième', 'sixième', 'septième', 'huitième'];
+  function firstWrong(d) { const i = d.given.findIndex((m, k) => m !== d.expected[k]); return i < 0 ? '' : `La ${NTH[i] || `${i + 1}ᵉ`} note était ${N().nameOf(d.expected[i])}, tu as joué ${N().nameOf(d.given[i])}${N().cls(d.given[i]) === N().cls(d.expected[i]) ? ', mais pas à la bonne hauteur' : ''}.`; }
+  // Où la note est posée : c'est tout ce qu'il faut pour la reconnaître la prochaine fois.
+  function place(spec, name) {
+    if (!spec) return null;
+    const step = spec.octave * 7 + spec.letter - (spec.clef === 'treble' ? 30 : 18), line = Math.floor(step / 2);
+    const where = step < -1 ? 'sous les cinq lignes, sur un petit trait' : step === -1 ? 'juste sous la première ligne' : step === 9 ? 'juste au-dessus de la cinquième ligne' : step > 9 ? 'au-dessus des cinq lignes, sur un petit trait' : step % 2 === 0 ? `posée sur la ${NTH[line]} ligne en partant du bas` : `entre la ${NTH[line]} et la ${NTH[line + 1]} ligne en partant du bas`;
+    return `Elle est ${where} : c’est ${name}.`;
+  }
   const BY = {'hauteur-comparaison': pitch, intervalles: interval, accords: chord, melodies, rythmes: rhythms, degres: degree, cadences: cadence};
   DS.review = function review(item, res, response) {
     try {

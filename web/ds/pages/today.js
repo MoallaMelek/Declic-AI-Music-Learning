@@ -1,65 +1,75 @@
 'use strict';
-/* Accueil : on joue tout de suite. Puis une seule chose à faire aujourd'hui, un morceau à continuer, et l'escalier des progrès. */
+/* Accueil : le piano est ouvert. À gauche, où l'on en est ; au milieu, trois notes à jouer tout de suite ; dessous, la leçon,
+   l'atelier, le répertoire et la progression. Chaque nombre vient du profil ; sans donnée, on ne montre rien. */
 (function (DS) {
-  const {h, api, call, fmt, icon, reasonFr, titleOf} = DS, {piano, xylophone, ribbon, party} = DS.notes;
-  const SESSION = '/web/seance.html';
-  const AIRS = [['Au clair de la lune', 'clair-de-lune', [60, 60, 60, 62, 64, 62, 60, 64, 62, 62, 60]], ['Ah ! vous dirai-je, maman', 'twinkle', [60, 60, 67, 67, 69, 69, 67, 65, 65, 64, 64, 62, 62, 60]],
-    ['Ode à la joie', 'ode-joie', [64, 64, 65, 67, 67, 65, 64, 62, 60, 60, 62, 64, 64, 62, 62]], ['Frère Jacques', 'frere-jacques', [60, 62, 64, 60, 60, 62, 64, 60, 64, 65, 67, 64, 65, 67]]];
+  const {h, api, call, fmt, icon, reasonFr, titleOf} = DS, {piano, melody, keys, nameOf} = DS.notes;
+  const SESSION = '/web/seance.html', narrow = () => matchMedia('(max-width:820px)').matches;
+  // Débuts d'airs connus, pour quelqu'un qui n'a encore rien choisi.
+  const FIRST = [{id: 'clair-de-lune', title: 'Au clair de la lune', meter: 4, notes: [[0, 1, 60], [1, 1, 60], [2, 1, 60], [3, 1, 62], [4, 2, 64], [6, 2, 62], [8, 1, 60], [9, 1, 64], [10, 1, 62], [11, 1, 62], [12, 4, 60]]}];
 
   DS.boot({page: 'home', title: 'Accueil', needsProfile: false, load});
 
   async function load(ctx) {
-    if (!ctx.id) return [hero(null, [h('button', {type: 'button', class: 'btn btn-primary btn-big', onclick: DS.newProfileDialog}, 'Créer mon profil')]), welcome(ctx)];
+    if (!ctx.id) return [welcome(ctx), fallboard(FIRST), h('div', {class: 'page'}, how())];
     const [p, l, t, shelf] = await Promise.all([api.progress(ctx.id), api.learner(ctx.id), api.timeline(ctx.id), call(`/api/morceaux/${encodeURIComponent(ctx.id)}`).catch(() => ({songs: [], recent: []}))]);
     if (ctx.stale()) return null;
-    const active = p.active_session, fresh = !l.initial_assessment_done;
-    const main = active ? [`${SESSION}?resume=1`, 'Reprendre ma séance'] : fresh ? [SESSION, 'Faire mon premier bilan'] : [`${SESSION}?go=1`, 'Commencer ma séance'];
-    return [hero(p.learner.name, [h('a', {class: 'btn btn-primary btn-big', href: main[0]}, icon('play'), main[1]), h('a', {class: 'btn btn-big', href: '/web/jouer.html', text: 'Jouer un morceau'})]),
-      h('div', {class: 'page'}, todo(p, active, fresh), pieces(shelf), t.attempts.length ? growth(p, t) : null)];
+    const known = shelf.songs.filter(s => s.id !== 'gamme'), played = [...new Set(shelf.recent.map(r => r.song))].map(id => known.find(s => s.id === id)).filter(Boolean);
+    const working = [...played.filter(s => DS.songState(s).state !== 'su'), ...known.filter(s => s.mine && !played.includes(s)), ...known.filter(s => !s.mine && !played.includes(s))];
+    return [opening(p, l, t, working[0], played.length), fallboard(working.length ? working.slice(0, 5) : FIRST),
+      h('div', {class: 'page'}, facts(p, t, shelf), lesson(p, l), h('section', {class: 'block', 'aria-labelledby': 'tools'}, h('h2', {id: 'tools', text: 'Avec ton instrument'}), DS.toolList(6)),
+        h('section', {class: 'block', 'aria-labelledby': 'rep'}, h('h2', {id: 'rep', text: played.length ? 'Tes morceaux du moment' : 'Un premier morceau'}), DS.songList(working.slice(0, 3)), h('p', {style: 'margin-top:18px'}, h('a', {href: '/web/jouer.html', text: 'Tout le répertoire'}))),
+        t.attempts.length ? h('section', {class: 'block', 'aria-labelledby': 'grow'}, h('h2', {id: 'grow', text: 'Le chemin parcouru'}), h('p', {text: 'Chaque note est un jour de pratique. Plus elle est haute, plus tu as franchi d’étapes.'}), DS.viz.climb(t.attempts, p.mastery), h('p', {style: 'margin-top:18px'}, h('a', {href: '/web/progression.html', text: 'Tous mes progrès'}))) : null)];
   }
 
-  function hero(name, actions) {
-    let n = 0;
-    const text = h('p', {'aria-live': 'polite'}), more = h('span', {class: 'cluster'});
-    const xy = xylophone({onStep: (i, all) => { text.textContent = i ? `${AIRS[n][0]} : ${i} note${i > 1 ? 's' : ''} sur ${all}` : 'Suis la lumière : touche la barre qui s’allume.'; }, onDone: () => {
-      const done = AIRS[n]; party(xy.node); text.textContent = `Bravo, tu viens de jouer « ${done[0]} » !`;
-      more.replaceChildren(h('button', {type: 'button', class: 'btn', text: 'Un autre air', onclick: () => { n = (n + 1) % AIRS.length; more.replaceChildren(); xy.start(AIRS[n][2]); }}), h('a', {class: 'btn', href: `/web/jouer.html#${done[1]}`, text: 'Le jouer en entier'}));
-    }});
-    xy.start(AIRS[0][2]);
-    return h('section', {class: 'hero on-stage', 'aria-labelledby': 'hello'}, h('div', {class: 'hero-in'},
-      h('h1', {id: 'hello', text: name ? `${new Date().getHours() < 18 ? 'Bonjour' : 'Bonsoir'} ${name}, on joue ?` : 'Joue ta première mélodie maintenant'}),
-      h('div', {class: 'hero-row'}, h('div', {class: 'hero-actions'}, actions), h('div', {class: 'hero-tune'}, text, more))), xy.node);
+  function opening(p, l, t, song, playedBefore) {
+    const active = p.active_session, fresh = !l.initial_assessment_done, plan = p.next_plan || [], hello = `${new Date().getHours() < 18 ? 'Bonjour' : 'Bonsoir'} ${p.learner.name}`;
+    const title = fresh && !active ? `${hello}, faisons connaissance.` : active ? `${hello}, reprenons où tu t’étais arrêté.` : `${hello}, on joue dix minutes ?`;
+    const lead = fresh && !active ? 'Dix minutes de petites questions pour savoir par où commencer. Il n’y a rien à réussir, et aucune connaissance à avoir.'
+      : active ? `Ta leçon est ouverte : ${active.answered} question${active.answered > 1 ? 's' : ''} sur ${active.total}. Tes réponses sont gardées.` : plan.length ? `Au programme : ${plan.slice(0, 2).map(b => `« ${titleOf(b.exercise)} »`).join(' puis ')}.` : 'Choisis un exercice ou un morceau.';
+    return h('section', {class: 'opening', 'aria-labelledby': 'hello'}, h('h1', {id: 'hello', text: title}), h('div', {class: 'opening-side'}, h('p', {class: 'lead', text: lead}),
+      h('div', {class: 'cluster'}, h('a', {class: 'btn btn-primary btn-big', href: active ? `${SESSION}?resume=1` : fresh ? SESSION : `${SESSION}?go=1`, text: active ? 'Reprendre la leçon' : fresh ? 'Commencer' : 'Commencer la leçon'}),
+        h('a', {class: 'btn btn-big', href: '/web/jouer.html', text: 'Choisir un morceau'}))));
   }
 
-  function todo(p, active, fresh) {
-    if (fresh && !active) return h('section', {class: 'block', style: 'margin-top:0'}, h('h2', {text: 'Pour commencer : ton premier bilan'}),
-      h('p', {text: 'Dix minutes de petites questions pour trouver par où commencer. Il n’y a rien à réussir.'}), h('a', {class: 'btn btn-primary', href: SESSION, text: 'C’est parti'}));
-    const plan = p.next_plan || [];
-    const title = active ? `Ta séance t’attend : ${active.answered} questions faites sur ${active.total}` : 'Ta séance du jour';
-    return h('section', {class: 'block', style: 'margin-top:0', 'aria-labelledby': 'todo'}, h('h2', {id: 'todo', text: title}),
-      h('p', {text: plan.length ? `Environ ${DS.minutes(plan)} minutes, choisies pour toi d’après tes dernières réponses.` : 'Tu peux commencer quand tu veux.'}),
-      h('ol', {class: 'plan'}, plan.slice(0, 4).map(b => h('li', {}, h('div', {}, h('h3', {text: titleOf(b.exercise)}), h('p', {text: reasonFr(b)})),
-        h('a', {class: 'btn', href: `${SESSION}?exercise=${encodeURIComponent(b.exercise)}&level=${b.level}`, 'aria-label': `Faire seulement : ${titleOf(b.exercise)}`, text: 'Juste celui-ci'})))));
+  // Le couvercle ouvert : une phrase d'un vrai morceau, à jouer sur les touches.
+  function fallboard(songs) {
+    let n = 0, at = 0, view = null, part = [];
+    const say = h('p', {'aria-live': 'polite'}), more = h('span', {class: 'cluster'}), slot = h('div'), cut = s => { const list = s.notes.filter(x => x[0] < 2 * (s.meter || 4)); return list.length >= 5 ? list : s.notes.slice(0, 8); };
+    const all = songs.flatMap(s => cut(s).map(x => x[2])), low = Math.min(60, ...all.filter(m => m >= 48)), high = Math.max(narrow() ? 72 : 83, ...all.filter(m => m <= 88));
+    const board = keys(low, high, m => {
+      piano.note(m, .9); const want = part[at]?.[2];
+      if (want == null) return board.flash(m);
+      board.flash(m, m !== want);
+      if (m !== want) { say.replaceChildren(`Tu as joué ${nameOf(m)}. `, h('b', {text: nameOf(want)}), ` est plus ${want > m ? 'à droite' : 'à gauche'}.`); return; }
+      view.state(at, 'played'); at++; at < part.length ? ask() : finish();
+    });
+    function ask() { view.now(at); board.next(part[at][2]); say.replaceChildren(at ? '' : 'Essaie tout de suite : ', at ? 'Puis ' : 'touche ', h('b', {text: nameOf(part[at][2])}), at ? '.' : ', la touche marquée.'); }
+    function finish() {
+      const s = songs[n]; view.now(-1); board.next(-1); say.replaceChildren(`Tu viens de jouer le début de « ${s.title} ».`);
+      more.replaceChildren(h('a', {class: 'btn btn-primary', href: `/web/jouer.html#${s.id}`, text: 'Apprendre la suite'}), songs.length > 1 ? h('button', {type: 'button', class: 'btn', text: 'Un autre air', onclick: () => { n = (n + 1) % songs.length; start(); }}) : null);
+    }
+    function start() { at = 0; part = cut(songs[n]); more.replaceChildren(h('span', {class: 'fine', text: songs[n].title})); view = melody({title: songs[n].title, meter: songs[n].meter, notes: part}, {quiet: true}); view.now = i => view.marks.forEach((b, k) => b.classList.toggle('is-now', k === i)); slot.replaceChildren(view.node); ask(); }
+    start();
+    return h('section', {class: 'on-stage', 'aria-label': 'Joue une phrase au piano'}, h('div', {class: 'fallboard'}, h('div', {class: 'fall-say'}, say, more), slot), h('span', {class: 'brass', 'aria-hidden': 'true', translate: 'no', text: 'DÉCLIC'}), h('div', {class: 'felt', 'aria-hidden': 'true'}), board.node);
   }
 
-  function pieces(shelf) {
-    if (!shelf.songs.length) return null;
-    const played = [...new Set(shelf.recent.map(r => r.song))].map(id => shelf.songs.find(s => s.id === id)).filter(Boolean);
-    const list = [...new Set([...played, ...shelf.songs.filter(s => s.mine), ...shelf.songs.filter(s => s.id !== 'gamme')])].slice(0, 3);
-    return h('section', {class: 'block', 'aria-labelledby': 'pieces'}, h('h2', {id: 'pieces', text: played.length ? 'Reprends un morceau' : 'Joue un vrai morceau'}),
-      h('p', {text: 'Sur ton instrument ou directement à l’écran. DÉCLIC t’écoute et te montre chaque note.'}), h('div', {class: 'songs'}, list.map(DS.songCard)), h('p', {style: 'margin-top:20px'}, h('a', {href: '/web/jouer.html', text: 'Voir tous les morceaux'})));
+  function facts(p, t, shelf) {
+    const steps = DS.viz.milestones(p.mastery).length, week = DS.viz.week(t.attempts, shelf.recent), su = shelf.songs.filter(s => DS.songState(s).state === 'su').length, best = shelf.recent.filter(r => r.mode === 'joue').sort((a, b) => b.heard / b.total - a.heard / a.total)[0];
+    if (!t.attempts.length && !shelf.recent.length) return null;
+    return h('section', {class: 'facts', 'aria-label': 'Où tu en es'}, h('div', {}, h('b', {text: `${week.count} jour${week.count > 1 ? 's' : ''}`}), h('span', {text: 'cette semaine'}), week.node), h('div', {}, h('b', {text: `${steps} étape${steps > 1 ? 's' : ''}`}), h('span', {text: `franchie${steps > 1 ? 's' : ''} aux exercices`})),
+      best ? h('div', {}, h('b', {text: `${best.heard} sur ${best.total}`}), h('span', {text: `notes justes, « ${best.title} »`})) : null, h('div', {}, h('b', {text: `${su} sur 3`}), h('span', {text: `morceau${su > 1 ? 'x' : ''} su${su > 1 ? 's' : ''} pour ton premier récital`})));
   }
 
-  function growth(p, t) {
-    const steps = DS.viz.milestones(p.mastery).length, days = DS.viz.practiceDays(t.attempts).length;
-    return h('section', {class: 'block', 'aria-labelledby': 'grow'}, h('h2', {id: 'grow', text: `${steps} étape${steps > 1 ? 's' : ''} réussie${steps > 1 ? 's' : ''} en ${days} jour${days > 1 ? 's' : ''} de pratique`}),
-      h('p', {text: 'Une colonne par jour. Les blocs de couleur sont les étapes que tu as réussies ce jour-là.'}), DS.viz.climb(t.attempts, p.mastery), h('p', {style: 'margin-top:20px'}, h('a', {href: '/web/progression.html', text: 'Voir tous mes progrès'})));
+  function lesson(p, l) {
+    const plan = p.next_plan || []; if (!plan.length || !l.initial_assessment_done) return null;
+    return h('section', {class: 'block', 'aria-labelledby': 'todo'}, h('h2', {id: 'todo', text: 'Ta leçon du jour'}), h('p', {text: `Environ ${DS.minutes(plan)} minutes, choisies d’après tes dernières réponses.`}),
+      h('ol', {class: 'lesson'}, plan.slice(0, 4).map(b => h('li', {}, h('div', {}, h('h3', {text: titleOf(b.exercise)}), h('p', {text: reasonFr(b)})), h('a', {class: 'btn', href: `${SESSION}?exercise=${encodeURIComponent(b.exercise)}&level=${b.level}`, 'aria-label': `Faire seulement : ${titleOf(b.exercise)}`, text: 'Faire celui-ci'})))));
   }
 
   function welcome(ctx) {
     const list = ctx.list.filter(x => !DS.isTest(x));
-    return h('div', {class: 'page'}, list.length ? h('section', {class: 'block', style: 'margin-top:0'}, h('h2', {text: 'Tu as déjà un profil ?'}), h('ul', {class: 'log'}, list.map(x => h('li', {}, h('div', {}, h('div', {}, h('h3', {text: x.name}), h('p', {class: 'fine', text: x.last_activity ? `Dernière fois ${fmt.ago(x.last_activity)}` : 'Pas encore commencé'})),
-      h('button', {type: 'button', class: 'btn btn-primary', text: 'C’est moi', onclick: () => DS.activate(x.id, false)})))))) : null,
-      h('section', {class: 'block'}, h('h2', {text: 'Comment ça marche'}), h('ol', {class: 'plan'}, [['Tu fais un petit bilan', 'Dix minutes pour savoir par où commencer. Rien à réussir.'], ['Tu t’entraînes un peu chaque jour', 'Écouter, taper un rythme, lire une note : DÉCLIC choisit ce qui t’aide le plus.'], ['Tu joues de vrais morceaux', 'À l’écran ou sur ton instrument. Chaque note jouée s’allume.']].map(([a, b]) => h('li', {}, h('div', {}, h('h3', {text: a}), h('p', {text: b})))))));
+    return h('section', {class: 'opening', 'aria-labelledby': 'hello'}, h('h1', {id: 'hello', text: 'Apprends la musique, même sans instrument.'}), h('div', {class: 'opening-side'},
+      h('p', {class: 'lead', text: 'Jamais touché un piano ? C’est fait pour toi. Joue la touche marquée, juste en dessous.'}), h('div', {class: 'cluster'}, h('button', {type: 'button', class: 'btn btn-primary btn-big', onclick: DS.newProfileDialog, text: 'Créer mon profil'}), list.slice(0, 3).map(x => h('button', {type: 'button', class: 'btn btn-big', text: `Je suis ${x.name}`, onclick: () => DS.activate(x.id, false)})))));
   }
+  const how = () => h('section', {'aria-labelledby': 'how'}, h('h2', {id: 'how', text: 'Comment ça se passe', style: 'margin-bottom:22px'}), h('ol', {class: 'lesson'}, [['Un premier bilan', 'Dix minutes pour savoir par où commencer. Il n’y a rien à réussir.'], ['Une petite leçon par jour', 'Écouter, taper un rythme, lire une note. DÉCLIC choisit ce qui t’aide le plus.'], ['De vrais morceaux', 'À l’écran ou sur ton instrument. DÉCLIC t’écoute et te dit quelle note reprendre.']].map(([a, b]) => h('li', {}, h('div', {}, h('h3', {text: a}), h('p', {text: b}))))));
 })(window.DS);

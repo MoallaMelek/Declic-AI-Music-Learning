@@ -3,7 +3,7 @@
    place chaque note, trop tôt, au bon moment ou trop tard. L'enregistrement n'est pas conservé et les niveaux ne changent pas. */
 (function (DS) {
   const {h, api, call, fmt, icon} = DS, NAMES = DS.INSTRUMENTS, field = DS.field;
-  DS.boot({page: 'play', title: 'Suis-je dans le rythme ?', needsProfile: true, load});
+  DS.boot({page: 'workshop', title: 'Jouer dans le temps', needsProfile: true, load});
 
   async function load(ctx) {
     const [st, past] = await Promise.all([api.coordinationStatus(), api.takes(ctx.id)]);
@@ -25,8 +25,8 @@
     }
     history();
     const wanted = new URLSearchParams(location.search).get('analyse'); if (wanted && takes.some(t => t.id === wanted)) setTimeout(() => open(wanted), 0);
-    return h('div', {class: 'page', style: '--tone:var(--n-sol)'}, h('p', {style: 'margin-bottom:18px'}, h('a', {class: 'fine', href: '/web/jouer.html', text: 'Retour à Jouer'})),
-      h('header', {class: 'page-head'}, h('h1', {text: 'Suis-je dans le rythme ?'}), h('p', {text: 'Pour les instruments à cordes frottées et à vent. DÉCLIC te dit quelles notes arrivent trop tôt ou trop tard.'})),
+    return h('div', {class: 'page'}, h('a', {class: 'back', href: '/web/atelier.html'}, icon('back'), 'L’atelier'),
+      h('header', {class: 'page-head'}, h('h1', {text: 'Jouer dans le temps'}), h('p', {text: 'Pour les instruments à cordes frottées et à vent. DÉCLIC te dit quelles notes arrivent trop tôt ou trop tard.'})),
       st.available ? form(ctx, st, a => { takes = [a, ...takes]; history(); show(a); }) : h('div', {class: 'empty'}, h('h2', {text: 'Pas disponible sur cet ordinateur'}), h('p', {text: 'Il manque une ressource. Les autres activités fonctionnent normalement.'})), result, list);
   }
 
@@ -72,12 +72,23 @@
 
   function report(a) {
     const s = a.summary, ok = Math.round(s.within_tolerance * s.notes), rec = a.fusion?.recommendation;
-    const head = (title, text) => h('section', {class: 'stagebox on-stage'}, h('div', {class: 'verdict-big'}, h('p', {text: a.piece}), h('h2', {text: title}), h('p', {text})));
+    const head = (title, text) => h('section', {class: 'stagebox on-stage'}, h('div', {class: 'verdict-big'}, h('h2', {text: title}), h('p', {text: `${a.piece} : ${text[0].toLowerCase()}${text.slice(1)}`})));
     if (s.alignment_suspect) return [head('Je n’arrive pas à suivre', 'La vitesse, le départ ou la partie choisie ne correspond sans doute pas à cet enregistrement.'), h('p', {text: 'Vérifie « Vitesse et départ », puis réessaie. Rien n’est compté comme une erreur.'})];
-    const share = ok / s.notes, title = share >= .9 ? 'Bien en rythme !' : share >= .7 ? 'Presque en rythme' : 'Le rythme est à revoir';
+    const share = ok / s.notes, title = share >= .9 ? 'Tu es dans le temps.' : share >= .7 ? 'Presque dans le temps.' : 'Le tempo t’échappe encore.';
     const lean = s.early > 2 * s.late && s.early > 2 ? 'Quand tu te trompes, c’est en jouant trop tôt. Respire et attends le temps.' : s.late > 2 * s.early && s.late > 2 ? 'Quand tu te trompes, c’est en jouant trop tard. Prépare la note suivante un peu avant.' : 'Tes écarts vont dans les deux sens : écoute bien la pulsation.';
     return [head(title, `${ok} notes au bon moment sur ${s.notes}.`), DS.timing(a.notes, s.tolerance_ms),
       h('ul', {class: 'advice'}, ok < s.notes ? h('li', {}, icon('rhythm'), h('p', {text: lean})) : h('li', {}, icon('check'), h('p', {text: 'Rien à corriger sur ce passage.'})), rec ? h('li', {}, icon('practice'), h('p', {}, 'Pour t’aider : ', h('a', {href: rec.href, text: DS.titleOf(rec.exercise || '') || rec.title}), '.')) : null),
-      h('p', {class: 'fine', text: 'C’est une estimation faite par un réseau de neurones : elle peut se tromper sur une note isolée.'})];
+      fixes(a), numbers(a), h('p', {class: 'fine', text: 'C’est une estimation faite par un réseau de neurones : elle peut se tromper sur une note isolée.'})].filter(Boolean);
+  }
+  const bar = m => m ? `Mesure ${m}` : 'Note';
+  function fixes(a) {
+    const off = a.notes.map((n, i) => ({...n, i})).filter(n => Math.abs(n.offset_ms) > a.summary.tolerance_ms).sort((x, y) => Math.abs(y.offset_ms) - Math.abs(x.offset_ms)).slice(0, 5).sort((x, y) => x.i - y.i);
+    return off.length ? h('section', {}, h('h2', {style: 'margin:26px 0 18px', text: 'Les plus décalées'}), h('ul', {class: 'fixes'}, off.map(n => h('li', {}, h('span', {text: n.measure ? bar(n.measure) : `à ${fmt.num(n.expected_s, 1)} s`}), h('p', {}, 'Le ', h('b', {text: DS.notes.nameOf(n.midi)}), n.offset_ms < 0 ? ' arrive trop tôt. Laisse durer la note d’avant.' : ' arrive trop tard. Prépare ton geste un peu avant.'))))) : null;
+  }
+  // Pour qui veut les chiffres : les mêmes mesures qu'avant, au complet.
+  function numbers(a) {
+    const s = a.summary, ms = v => `${v > 0 ? '+' : v < 0 ? '−' : ''}${fmt.num(Math.abs(v), 0)} ms`, row = (k, v) => h('tr', {}, h('th', {scope: 'row', text: k}), h('td', {text: String(v)}));
+    return h('details', {}, h('summary', {text: 'Détails pour musiciens'}), h('div', {class: 'stack'}, h('table', {}, h('tbody', {}, row(`Notes à moins de ${s.tolerance_ms} ms`, fmt.pct(s.within_tolerance)), row('Écart médian (négatif : en avance)', ms(s.median_offset_ms)), row('Écart moyen sans signe', `${fmt.num(s.mean_absolute_offset_ms, 0)} ms`), row('Dispersion', `${fmt.num(s.dispersion_ms, 0)} ms`), row('En avance, en retard', `${s.early}, ${s.late}`), a.fusion?.trend ? row(`Depuis l’essai ${a.fusion.trend.previous_attempt}`, DS.plain(a.fusion.trend.verdict)) : null)),
+      h('div', {class: 'at-scroll', tabindex: '0', role: 'group', 'aria-label': 'Note par note', style: 'max-height:320px;overflow:auto'}, h('table', {}, h('thead', {}, h('tr', {}, ['Note', 'Instant attendu', 'Écart'].map(x => h('th', {scope: 'col', text: x})))), h('tbody', {}, a.notes.map(n => h('tr', {}, h('td', {text: DS.notes.nameOf(n.midi)}), h('td', {text: `${fmt.num(n.expected_s, 2)} s`}), h('td', {text: ms(n.offset_ms)}))))))));
   }
 })(window.DS);

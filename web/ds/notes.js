@@ -1,7 +1,8 @@
 'use strict';
-/* Chaque note a sa couleur, partout dans DÉCLIC : Do rouge, Ré orange, Mi jaune, Fa vert, Sol turquoise, La bleu, Si rose.
-   Ce fichier donne la couleur, le nom, le son (piano échantillonné), le xylophone, la mélodie en briques, le clavier et
-   l'oreille du mode « note par note ». Aucune mesure d'exercice ne passe ici : les séances gardent leurs propres sons. */
+/* La musique à l'écran : le piano et sa voix, la ligne mélodique, le clavier, l'oreille du mode « note par note ».
+   Une note est une tête posée sur la portée ; le trait qui la suit dit combien de temps on la tient ; son nom est écrit dessous.
+   Pleine : jouée. Vide et cerclée de grenat : à reprendre. Les couleurs de notes sont une aide facultative, éteinte au départ.
+   Aucune mesure d'exercice ne passe ici : les séances gardent leurs propres sons. */
 (function (DS) {
   const {h} = DS;
   const NAMES = ['Do', 'Do♯', 'Ré', 'Mi♭', 'Mi', 'Fa', 'Fa♯', 'Sol', 'Sol♯', 'La', 'Si♭', 'Si'];
@@ -10,9 +11,12 @@
   const cls = m => ((m % 12) + 12) % 12;
   const nameOf = m => NAMES[cls(m)];
   const stepOf = m => STEP[cls(m)] + 7 * Math.floor(m / 12);
-  const paint = m => { const c = cls(m); return TOKEN[c] ? {bg: `var(--n-${TOKEN[c]})`, ink: `var(--t-${TOKEN[c]})`}
-    : {bg: `linear-gradient(115deg,var(--n-${TOKEN[c - 1]}) 50%,var(--n-${TOKEN[c + 1]}) 50%)`, ink: 'var(--t-si)'}; };
-  const dye = m => { const p = paint(m); return `--note:${p.bg};--note-ink:${p.ink}`; };
+  // Couleur d'aide d'une note (utilisée seulement si l'apprenant l'allume) ; entre deux notes, le mélange des voisines.
+  const dye = m => { const c = cls(m); return `--note:${TOKEN[c] ? `var(--n-${TOKEN[c]})` : `color-mix(in srgb,var(--n-${TOKEN[c - 1]}),var(--n-${TOKEN[c + 1]}))`}`; };
+  const HELP = 'declic-couleurs';
+  const colors = {on: () => document.documentElement.hasAttribute('data-couleurs'), set(v) { document.documentElement.toggleAttribute('data-couleurs', v); try { v ? localStorage.setItem(HELP, '1') : localStorage.removeItem(HELP); } catch (e) { /* mode privé */ } },
+    control: () => { const b = h('button', {type: 'button', class: 'chip', 'aria-pressed': String(colors.on()), text: 'Couleurs des notes', onclick: () => { colors.set(!colors.on()); b.setAttribute('aria-pressed', String(colors.on())); }}); return b; }};
+  try { if (localStorage.getItem(HELP)) colors.set(true); } catch (e) { /* mode privé */ }
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ---------------------------------------------------------------- piano
@@ -64,88 +68,63 @@
     };
   })();
 
-  // ---------------------------------------------------------------- xylophone jouable
-  /* `lead` : une petite mélodie à suivre. La barre à toucher s'allume ; quand l'air est fini, onDone. */
-  function xylophone({notes = [60, 62, 64, 65, 67, 69, 71, 72], label = 'Xylophone : touche une barre pour l’entendre', lead = null, onHit = () => {}, onStep = () => {}, onDone = () => {}} = {}) {
-    let at = -1;
-    const bars = notes.map((m, i) => h('button', {type: 'button', class: 'xy-bar', style: `${dye(m)};--i:${i};--h:${100 - i * 5.4}%`, 'data-midi': m, 'aria-label': nameOf(m),
-      onpointerdown: e => { if (e.button) return; e.preventDefault(); hit(m); }, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) hit(m); } }},
-      h('span', {class: 'xy-name', text: nameOf(m)}), h('i', {'aria-hidden': 'true'})));
-    const box = h('div', {class: 'xy', role: 'group', 'aria-label': label}, bars);
-    const barOf = m => bars[notes.indexOf(m)];
-    function ring(m) { const b = barOf(m); if (!b) return; b.classList.remove('is-hit'); void b.offsetWidth; b.classList.add('is-hit'); }
-    function mark() { bars.forEach(b => b.classList.toggle('is-next', at >= 0 && at < lead.length && Number(b.dataset.midi) === lead[at])); }
-    function hit(m) {
-      piano.note(m, .9); ring(m); onHit(m);
-      if (at < 0) return;
-      if (m === lead[at]) { at++; onStep(at, lead.length); mark(); if (at === lead.length) { at = -1; mark(); onDone(); } }
-    }
-    bars.forEach(b => b.addEventListener('animationend', () => b.classList.remove('is-hit')));
-    return {node: box, ring, hit, start(melody) { lead = melody; at = 0; mark(); onStep(0, lead.length); }, quit() { at = -1; mark(); }};
-  }
-
-  // ---------------------------------------------------------------- mélodie en briques
-  /* Une brique par note : la couleur et le nom disent laquelle, la hauteur dit aigu ou grave, la largeur dit combien de temps.
-     states[i] : '', 'played', 'unheard', 'other', 'unplayed'. */
-  function melody(song, {states = null, others = {}, label = null, onPick = null, quiet = false} = {}) {
-    const notes = song.notes, meter = song.meter || 4;
-    const steps = notes.map(n => stepOf(n[2])), low = Math.min(...steps), high = Math.max(...steps);
-    const shortest = Math.min(...notes.map(n => n[1])), end = Math.max(...notes.map(n => n[0] + n[1]));
-    const bricks = notes.map((n, i) => h(onPick ? 'button' : 'span', {class: 'brick', type: onPick ? 'button' : null, style: dye(n[2]), 'data-i': i, onclick: onPick ? () => onPick(i) : null,
-      'aria-label': onPick ? `${nameOf(n[2])}, note ${i + 1}` : null}, h('b', {text: nameOf(n[2])})));
-    const box = h('div', {class: `melody${quiet ? ' is-quiet' : ''}`, role: onPick ? 'group' : 'img', 'aria-label': label || `${song.title || 'Mélodie'} : ${notes.slice(0, 60).map(n => nameOf(n[2])).join(', ')}${notes.length > 60 ? '…' : ''}`});
+  // ---------------------------------------------------------------- la ligne mélodique
+  const BOTTOM = stepOf(64), TOP = stepOf(77);            // première et dernière ligne de la portée en clé de sol
+  /* states[i] : '', 'played', 'unheard', 'other', 'unplayed'. Une mélodie trop grave ou trop aiguë est dessinée à l'octave la plus lisible. */
+  function melody(song, {states = null, others = {}, label = null, onPick = null, quiet = false, names = true, slim = false} = {}) {
+    const notes = song.notes, meter = song.meter || 4, raw = notes.map(n => stepOf(n[2])), middle = [...raw].sort((a, b) => a - b)[raw.length >> 1];
+    const far = stepOf(69) - middle, shift = Math.abs(far) > 8 ? 7 * Math.round(far / 7) : 0, steps = raw.map(s => s + shift);
+    const low = Math.min(BOTTOM, ...steps), high = Math.max(TOP, ...steps), G = slim ? 5 : 6.5, end = Math.max(...notes.map(n => n[0] + n[1])), shortest = Math.min(...notes.map(n => n[1]));
+    const marks = notes.map((n, i) => h(onPick ? 'button' : 'span', {class: 'nt', type: onPick ? 'button' : null, style: `${dye(n[2])};--y:${(steps[i] - low) * G}px`, onclick: onPick ? () => onPick(i) : null, 'aria-label': onPick ? `${nameOf(n[2])}, note ${i + 1}` : null},
+      h('i', {class: 'nt-tail', 'aria-hidden': 'true'}), h('i', {class: 'nt-head', 'aria-hidden': 'true'}), ...ledgers(steps[i]).map(s => h('i', {class: 'nt-ledger', 'aria-hidden': 'true', style: `bottom:${(s - low) * G}px`})), names ? h('b', {text: nameOf(n[2])}) : null));
+    function ledgers(s) { const out = []; for (let k = BOTTOM - 2; k >= s; k -= 2) out.push(k); for (let k = TOP + 2; k <= s; k += 2) out.push(k); return out; }
+    const box = h('div', {class: `line${quiet ? ' is-quiet' : ''}${names ? '' : ' no-names'}${slim ? ' is-slim' : ''}`, style: `--g:${G}px`, role: onPick ? 'group' : 'img', 'aria-label': label || `${song.title || 'Mélodie'} : ${notes.slice(0, 60).map(n => nameOf(n[2])).join(', ')}${notes.length > 60 ? '…' : ''}`});
     let drawn = 0;
     function draw() {
       const width = box.clientWidth; if (!width || width === drawn) return; drawn = width;
-      const small = width < 560, unit = shortest >= 1 ? (small ? 40 : 58) : shortest >= .5 ? (small ? 50 : 66) : (small ? 54 : 74);
-      const beats = Math.max(1, Math.floor(width / (unit * meter))) * meter, rows = Math.ceil((end - 1e-6) / beats);
-      const gap = high - low > 9 ? 9 : 12, tall = small ? 30 : 34;
-      box.style.setProperty('--tall', `${tall}px`);
+      const small = width < 600, unit = slim ? 22 : shortest >= 1 ? (small ? 36 : 56) : small ? 48 : 70, bars = Math.max(1, Math.floor((width - 16) / (unit * meter))), beats = bars * meter, rows = Math.ceil((end - 1e-6) / beats);
       box.replaceChildren(...Array.from({length: rows}, (_, r) => {
-        const line = h('div', {class: 'melody-line', style: `height:${(high - low) * gap + tall + 6}px;--bars:${beats / meter}`});
+        const span = rows === 1 ? Math.min(beats, Math.max(meter, Math.ceil(end / meter) * meter)) : beats;
+        const row = h('div', {class: 'line-row', style: `--h:${(high - low) * G}px;--base:${(BOTTOM - low) * G}px`}, h('span', {class: 'line-staff', 'aria-hidden': 'true'}), Array.from({length: span / meter + 1}, (_, k) => h('span', {class: 'line-bar', 'aria-hidden': 'true', style: `left:${k * meter / span * 100}%`})));
         notes.forEach((n, i) => {
           if (n[0] < r * beats - 1e-6 || n[0] >= (r + 1) * beats - 1e-6) return;
-          const b = bricks[i], x = (n[0] - r * beats) / beats * 100, w = Math.min(n[1], (r + 1) * beats - n[0]) / beats * 100;
-          b.style.left = `${x}%`; b.style.width = `calc(${w}% - 4px)`; b.style.bottom = `${(steps[i] - low) * gap}px`;
-          b.classList.toggle('is-narrow', w / 100 * width < 27);
-          line.append(b);
+          marks[i].style.left = `${(n[0] - r * beats) / span * 100}%`; marks[i].style.width = `${Math.min(n[1], (r + 1) * beats - n[0]) / span * 100}%`; row.append(marks[i]);
         });
-        return line;
+        return row;
       }));
     }
     function state(i, name, other) {
-      const b = bricks[i]; if (!b) return;
-      b.classList.remove('is-played', 'is-unheard', 'is-other', 'is-unplayed'); b.querySelector('em')?.remove();
-      if (name) b.classList.add(`is-${name}`);
+      const b = marks[i]; if (!b) return;
+      b.classList.remove('is-played', 'is-unheard', 'is-other', 'is-unplayed'); b.querySelector('em')?.remove(); if (name) b.classList.add(`is-${name}`);
       if (name === 'other' && other != null) b.append(h('em', {text: NAMES[other]}));
     }
     if (states) states.forEach((s, i) => state(i, s, others[i]));
     new ResizeObserver(draw).observe(box);
-    return {node: box, state, now(i) { bricks.forEach((b, k) => b.classList.toggle('is-now', k === i)); const b = bricks[i], inside = box.closest('.melody-scroll'); if (b && inside) { inside.scrollTo({top: b.offsetTop + b.parentElement.offsetTop - inside.clientHeight / 2, behavior: calm() ? 'auto' : 'smooth'}); } else if (b && b.isConnected) { const r = b.getBoundingClientRect(); if (r.top < 90 || r.bottom > innerHeight - 30) b.scrollIntoView({block: 'center', behavior: calm() ? 'auto' : 'smooth'}); } },
-      pop(i) { const b = bricks[i]; if (!b) return; b.classList.remove('is-pop'); void b.offsetWidth; b.classList.add('is-pop'); }, bricks};
+    return {node: box, state, marks, now(i) {
+      marks.forEach((b, k) => b.classList.toggle('is-now', k === i)); const b = marks[i]; if (!b || !b.isConnected) return;
+      const inside = box.closest('.line-scroll');
+      if (inside) inside.scrollTo({top: b.parentElement.offsetTop - 14, behavior: calm() ? 'auto' : 'smooth'});
+      else { const r = b.parentElement.getBoundingClientRect(); if (r.top < 90 || r.bottom > innerHeight - 20) b.scrollIntoView({block: 'center', behavior: calm() ? 'auto' : 'smooth'}); }
+    }};
   }
-  // Aperçu d'un air, sans texte : on reconnaît sa forme et ses couleurs.
-  function ribbon(song, beats = 32) {
-    const notes = song.notes.filter(n => n[0] < beats), end = Math.min(beats, Math.max(...notes.map(n => n[0] + n[1])));
-    const steps = notes.map(n => stepOf(n[2])), low = Math.min(...steps), span = Math.max(1, Math.max(...steps) - low);
-    return h('span', {class: 'ribbon', 'aria-hidden': 'true'}, notes.map((n, i) => h('i', {style: `${dye(n[2])};left:${n[0] / end * 100}%;width:calc(${Math.min(n[1], end - n[0]) / end * 100}% - 2px);bottom:${(steps[i] - low) / span * 74}%`})));
-  }
+  // L'incipit : les premières mesures d'un air, comme dans un catalogue d'œuvres.
+  const incipit = (song, beats = 8) => melody({title: song.title, meter: song.meter, notes: song.notes.filter(n => n[0] < beats)}, {names: false, slim: true, label: `Début de ${song.title}`}).node;
 
-  // ---------------------------------------------------------------- clavier de piano en couleurs
+  // ---------------------------------------------------------------- le clavier
   const WHITE = new Set([0, 2, 4, 5, 7, 9, 11]);
-  function keys(low, high, onPress) {
+  function keys(low, high, onPress, {names = true} = {}) {
     while (![0, 5].includes(cls(low))) low--;
     while (![4, 11].includes(cls(high))) high++;
-    const byMidi = {}; let whites = 0; const w = [], b = [];
+    const byMidi = {}, w = [], b = []; let whites = 0;
     for (let m = low; m <= high; m++) {
       const white = WHITE.has(cls(m));
       const k = byMidi[m] = h('button', {type: 'button', class: `pk ${white ? 'is-white' : 'is-black'}`, style: `${dye(m)};--k:${whites}`, 'aria-label': nameOf(m), 'data-midi': m,
-        onpointerdown: e => { if (e.button) return; e.preventDefault(); onPress(m); }, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) onPress(m); } }}, white ? h('span', {text: nameOf(m)}) : null);
+        onpointerdown: e => { if (e.button) return; e.preventDefault(); onPress(m); }, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) onPress(m); } }}, h('span', {class: names ? null : 'is-mute', text: nameOf(m)}));
       if (white) { whites++; w.push(k); } else b.push(k);
     }
-    const box = h('div', {class: 'piano', style: `--whites:${whites}`, role: 'group', 'aria-label': 'Clavier : touche les notes'}, h('div', {class: 'piano-in'}, w, b));
-    return {node: box, next(m) { for (const k of Object.values(byMidi)) k.classList.toggle('is-next', Number(k.dataset.midi) === m); const k = byMidi[m]; if (k && box.scrollWidth > box.clientWidth + 4) box.scrollTo({left: k.offsetLeft - box.clientWidth / 2, behavior: calm() ? 'auto' : 'smooth'}); },
-      flash(m, bad) { const k = byMidi[m]; if (!k) return; k.classList.remove('is-hit', 'is-bad'); void k.offsetWidth; k.classList.add(bad ? 'is-bad' : 'is-hit'); }, has: m => !!byMidi[m]};
+    const box = h('div', {class: 'piano', style: `--whites:${whites}`, role: 'group', 'aria-label': 'Clavier de piano'}, h('div', {class: 'piano-in'}, w, b));
+    return {node: box, next(m) { for (const k of Object.values(byMidi)) k.classList.toggle('is-next', Number(k.dataset.midi) === m); const k = byMidi[m]; if (k && box.scrollWidth > box.clientWidth + 4) box.scrollTo({left: k.offsetLeft - box.clientWidth / 2 + k.offsetWidth / 2, behavior: calm() ? 'auto' : 'smooth'}); },
+      flash(m, bad) { const k = byMidi[m]; if (!k) return; k.classList.remove('is-hit', 'is-bad'); void k.offsetWidth; const c = bad ? 'is-bad' : 'is-hit'; k.classList.add(c); setTimeout(() => k.classList.remove(c), bad ? 1100 : 260); }, has: m => !!byMidi[m]};
   }
 
   // ---------------------------------------------------------------- l'oreille : quelle note joue ton instrument ?
@@ -197,20 +176,5 @@
     return {close() { if (closed) return; closed = true; clearInterval(tick); stream.getTracks().forEach(t => t.stop()); ctx.close().catch(() => {}); }};
   }
 
-  // ---------------------------------------------------------------- fête
-  function party(from) {
-    if (calm()) return;
-    const c = h('canvas', {class: 'party', 'aria-hidden': 'true', width: innerWidth, height: innerHeight}), p = c.getContext('2d');
-    const style = getComputedStyle(document.documentElement), colors = Object.values(TOKEN).map(k => style.getPropertyValue(`--n-${k}`).trim());
-    const r = from ? from.getBoundingClientRect() : {left: 0, width: innerWidth, top: innerHeight * .3};
-    const bits = Array.from({length: 110}, (_, i) => ({x: r.left + r.width * Math.random(), y: Math.min(innerHeight * .7, r.top + 20), vx: (Math.random() - .5) * 9, vy: -7 - Math.random() * 9, w: 8 + Math.random() * 22, a: Math.random() * 6, s: (Math.random() - .5) * .3, c: colors[i % 7]}));
-    document.body.append(c); let n = 0;
-    (function frame() {
-      p.clearRect(0, 0, c.width, c.height);
-      for (const b of bits) { b.vy += .34; b.x += b.vx; b.y += b.vy; b.a += b.s; p.save(); p.translate(b.x, b.y); p.rotate(b.a); p.fillStyle = b.c; p.fillRect(-b.w / 2, -5, b.w, 10); p.restore(); }
-      if (++n < 130) requestAnimationFrame(frame); else c.remove();
-    })();
-  }
-
-  DS.notes = {NAMES, nameOf, stepOf, cls, dye, piano, xylophone, melody, ribbon, keys, ear, classes, party, calm};
+  DS.notes = {NAMES, nameOf, stepOf, cls, dye, colors, piano, melody, incipit, keys, ear, classes, calm};
 })(window.DS);

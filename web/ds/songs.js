@@ -1,17 +1,32 @@
 'use strict';
-/* La carte d'un morceau, la même à l'accueil, dans la bibliothèque et dans les progrès. */
+/* Un morceau dans une liste, comme au programme d'un concert : titre, auteur, début de la mélodie, où tu en es. */
 (function (DS) {
-  const {h} = DS;
-  const LEVEL = {0: 'Ajouté par toi', 1: 'Facile', 2: 'Un peu plus long', 3: 'Pour aller plus loin'};
-  const bestOf = s => { const b = s.best || {}; return [b.joue, b.apprend].filter(Boolean).sort((x, y) => y.heard / y.total - x.heard / x.total)[0] || null; };
-  DS.songBest = bestOf;
-  DS.songCard = s => {
-    const best = bestOf(s), part = best ? best.heard / best.total : 0;
-    return h('a', {class: 'song', href: `/web/jouer.html#${s.id}`}, h('span', {class: 'song-top'}, DS.notes.ribbon(s)), h('span', {class: 'song-body'}, h('strong', {text: s.title}), h('small', {text: s.mine ? LEVEL[0] : LEVEL[s.level]}),
-      best ? h('span', {class: 'song-best'}, h('span', {class: 'meter5', 'aria-hidden': 'true'}, [0, 1, 2, 3, 4].map(i => h('i', {class: part >= (i + 1) / 5 - 1e-6 ? 'on' : null}))), best.heard === best.total ? 'Sans faute' : `${best.heard} notes sur ${best.total}`) : null));
+  const {h, icon} = DS;
+  const LEVEL = {1: 'pour débuter', 2: 'un peu plus long', 3: 'pour aller plus loin'}, KNOWN = .9;
+  // Su : joué en entier avec au moins neuf notes justes sur dix. En travail : déjà essayé.
+  const stateOf = s => { const j = s.best?.joue, a = s.best?.apprend, best = [j, a].filter(Boolean).sort((x, y) => y.heard / y.total - x.heard / x.total)[0] || null;
+    return {best, full: j || null, state: j && j.heard / j.total >= KNOWN ? 'su' : best ? 'travail' : 'nouveau'}; };
+  const WORD = {su: 'Tu le sais', travail: 'En travail', nouveau: 'À découvrir'};
+  DS.songState = s => ({...stateOf(s), word: WORD[stateOf(s).state]});
+  DS.songRow = s => {
+    const {best, state} = stateOf(s), part = best ? best.heard / best.total : 0;
+    return h('li', {}, h('a', {href: `/web/jouer.html#${s.id}`}, h('span', {}, h('strong', {text: s.title}), h('small', {text: s.mine ? 'Ajouté par toi' : `${s.source}, ${LEVEL[s.level]}`})), DS.notes.incipit(s),
+      h('span', {class: 'mastery'}, h('b', {class: `is-${state}`, text: WORD[state]}), best ? [h('span', {class: 'gauge', 'aria-hidden': 'true'}, h('i', {class: `is-${state}`, style: `width:${part * 100}%`})), h('small', {text: `${best.heard} notes justes sur ${best.total}`})] : null)));
   };
-})(window.DS);
-(function (DS) {
+  DS.songList = list => h('ul', {class: 'rep'}, list.map(DS.songRow));
+  // Le récital : trois morceaux sus. Un vrai but, compté sur de vraies prises.
+  DS.recital = songs => {
+    const rank = {su: 0, travail: 1, nouveau: 2}, own = songs.filter(s => s.id !== 'gamme').map(s => ({s, ...stateOf(s)})).sort((a, b) => rank[a.state] - rank[b.state] || (b.best ? b.best.heard / b.best.total : 0) - (a.best ? a.best.heard / a.best.total : 0) || a.s.level - b.s.level);
+    const ready = own.filter(x => x.state === 'su').length, target = Math.max(3, Math.ceil(ready / 3) * 3), three = own.slice(Math.max(0, target - 3), target);
+    return {ready, target, node: h('div', {class: 'recital'}, h('div', {class: 'stack'}, h('h2', {text: ready >= target ? 'Ton programme de récital est prêt' : target > 3 ? 'Ton prochain récital' : 'Ton premier récital'}),
+      h('p', {class: 'muted', text: ready >= target ? 'Trois morceaux que tu sais jouer en entier. Il ne manque plus que le public.' : `Trois morceaux joués en entier avec presque toutes les notes, et tu as un vrai programme. ${ready % 3 === 0 ? 'Voici par lesquels commencer.' : `Plus que ${target - ready}.`}`})),
+      h('ol', {}, three.map(x => h('li', {class: `is-${x.state}`}, h('a', {href: `/web/jouer.html#${x.s.id}`, text: x.s.title}), h('em', {text: x.full ? `${x.full.heard} sur ${x.full.total}` : WORD[x.state]})))))};
+  };
+  // Les outils de l'atelier, avec les mêmes mots partout.
+  DS.TOOLS = [['camera', 'Scanner une partition', 'Une photo, et la page devient un morceau à apprendre.', '/web/atelier.html?mode=scan'], ['pen', 'Transcrire ce que tu joues', 'Enregistre-toi : DÉCLIC écrit les notes.', '/web/atelier.html?mode=audio'],
+    ['user', 'Vérifier ta posture', 'Devant la caméra, des conseils pour jouer sans tension.', '/web/atelier.html?mode=posture'], ['hand', 'Regarder tes mains au piano', 'Quel doigt joue quelle note, et lequel changer.', '/web/atelier.html?mode=piano'],
+    ['guitar', 'Vérifier un accord de guitare', 'Tes doigts sont-ils sur les bonnes cordes ?', '/web/atelier.html?mode=guitar'], ['rhythm', 'Jouer dans le temps', 'Trop tôt, trop tard ou juste, note par note.', '/web/coordination.html'], ['group', 'Jouer à plusieurs', 'Du duo au quatuor : êtes-vous vraiment ensemble ?', '/web/ensemble.html']];
+  DS.toolList = (n = 9) => h('div', {class: 'tools'}, DS.TOOLS.slice(0, n).map(([ic, t, d, href]) => h('a', {href}, icon(ic), h('span', {}, h('strong', {text: t}), h('small', {text: d})))));
   // Une partition relue, un MusicXML ou un MIDI devient un morceau du profil.
   DS.addSong = async (learner, file, title, bpm) => {
     const r = await fetch(`/api/morceaux/${encodeURIComponent(learner)}?titre=${encodeURIComponent((title || 'Mon morceau').slice(0, 80))}${bpm ? `&tempo=${bpm}` : ''}`, {method: 'POST', body: file}), d = await r.json().catch(() => ({}));
