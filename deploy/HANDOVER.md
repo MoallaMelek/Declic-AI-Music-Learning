@@ -1,3 +1,8 @@
+# État au 23 décembre 2026
+Actif : branche `evaluation/omr-recovery`, `../RESUME.md`, `../JOURNAL.md`, `RUNBOOK.md`. L'application est en ligne depuis le PC de Melek par un tunnel gratuit, derrière un code. Le reste de ce fichier est l'historique des 21 et 22 décembre. Ses consignes de déploiement sont périmées.
+
+---
+
 # Active transfer · 22 December 2026
 
 Melek paused implementation for Claude. See ../CLAUDE_HANDOVER.md, the active RUNBOOK.md and EVIDENCE.md. Current source checkout is the independent 2026-12-21 new-chat/jury, branch evaluation/omr-recovery based on deployment/jury 2bae69a. Nine experimental source files remain uncommitted. Snapshot in ../transfer-20261222 relative to the repository root. Git history in the 2026-12-14 tree is separate. The original release and the working stage are preserved.

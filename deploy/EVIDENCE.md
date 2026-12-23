@@ -63,3 +63,15 @@ The original three optical inputs produced 8, 7 and 10 staves and 4, 3 and 5 reg
 The original project also has a notehead draft path. The pending review helper reduced pooled letter-and-octave edit distance from 27 to 2 over 136 reference pitches across nine controlled renders. This is a preliminary pitch-only result. It ignores accidentals, rests, timing and duration. No automatic MusicXML accuracy, physical-scan performance or pedagogical validity follows. The additional six excerpts were generated before their scores were tabulated, but the development process was exploratory. Treat them as a secondary check. No independent blind validation. One handwritten input string passed a native XML timeline round trip. Compressed import, UI and endpoint integration are unverified. Details and exact per-piece counts are in CLAUDE_HANDOVER.md. No new runs at transfer.
 
 Historic cloud experiments are evidence only. Self-hosting is now the only deployment target. Official interviews, risk ratings, peer review and individual work remain uncompleted by this agent.
+
+## Evidence added on 23 December
+
+| Claim the team can defend | Evidence | Limit to state |
+| --- | --- | --- |
+| Printed scores are read | 98.7% of 1,574 notes exact on 60 unseen pages, 0 of 92 regions with the original decoder | Clean engraving, mostly Bach. No real photographs measured |
+| The app knows when it is unsure | Bars it calls correct were exact 96.9% of the time (one voice), 99.3% (four voices) | 82% on published piano, 66% on a handwriting-style font |
+| Access is controlled | Six anonymous addresses refused, wrong code 401, foreign origin 403, checked through the public address at each update | Same author wrote and tested it. No external penetration test |
+| A green dashboard is not enough | Duo and ensemble analysis were silently off online because Git changed line endings in a sealed proof. Every deployment check now fails if an analysis is missing | Found by comparing answers with the original, not by a user |
+| Regression control | 867 tests passed, 5 skipped for missing external files, 0 failed | Linux run on the same computer |
+
+Useful for C1 to C8: each row is a before, an after and a limit. The ratings, interviews, votes, peer review and reflections must come from the team. None are written here.

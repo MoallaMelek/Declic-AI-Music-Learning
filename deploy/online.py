@@ -153,8 +153,11 @@ def tie_to_this_process(proc):
     limits.basic.LimitFlags = 0x2000 | 0x100  # kill on job close, and no single process may exhaust the computer
     limits.w = 8*1024**3
     proc.job = job                            # the handle lives as long as this process
-    return bool(job and k.SetInformationJobObject(job, 9, ctypes.byref(limits), ctypes.sizeof(limits))
-                and k.AssignProcessToJobObject(job, int(proc._handle)))
+    ready = job and k.SetInformationJobObject(job, 9, ctypes.byref(limits), ctypes.sizeof(limits))
+    if job and not ready:                     # an old Windows may refuse the memory ceiling: closing together matters more
+        limits.basic.LimitFlags = 0x2000
+        ready = k.SetInformationJobObject(job, 9, ctypes.byref(limits), ctypes.sizeof(limits))
+    return bool(ready and k.AssignProcessToJobObject(job, int(proc._handle)))
 
 
 def tunnel(run, binary, port, stop):

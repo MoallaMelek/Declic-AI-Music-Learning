@@ -27,3 +27,31 @@ Voir la suite du journal pour le jeu de test tenu à l'écart (découpage par em
 
 ## Défauts trouvés et corrigés
 1. `mxl.py` refusait 20 % des partitions courantes (limite de 500 ko décompressés) et tout fichier UTF-16.
+
+## Suite, nuit du 22 au 23 décembre
+
+### Demandes de Melek pendant la nuit
+- Plus aucune demande d'autorisation.
+- Pas d'application « jury » vide : l'application d'origine, avec son profil et ses courbes. Fait par une copie protégée, l'original ouvert en lecture seule.
+
+### Mise en ligne
+Hébergement sur le PC, tunnel gratuit `trycloudflare`, page de connexion, contrôle automatique. L'application se met à jour sans changer d'adresse.
+
+### Défauts sérieux trouvés après la première mise en ligne
+1. La connexion échouait dans un vrai navigateur, alors que mes contrôles sans navigateur passaient.
+2. Les écritures (réponses, séances, scanner) étaient refusées en ligne jusqu'à 04 h 22.
+3. Les analyses de duo et d'ensemble étaient indisponibles en ligne jusqu'à 04 h 41, sans aucune erreur visible. Trouvé en comparant 36 routes avec l'original. Cause : fin de lignes d'une preuve scellée.
+Leçon : vérifier ce que l'application offre, pas seulement qu'elle répond.
+
+### Lecture de partitions
+- Deux voix par portée, séparées par le sens des hampes. Une voix doit remplir la mesure, et deux notes imprimées ensemble doivent commencer ensemble.
+- Portées de piano rapprochées : une tête vue des deux côtés va à la portée dont les lignes supplémentaires l'expliquent.
+- Changements de clé en cours de ligne. Altération gardée par une liaison.
+- Développement sur œuvres « dev » seulement, mesure finale sur œuvres « test ». Voir `docs/OMR_EVALUATION.md`.
+- homr n'a jamais été exécuté.
+
+### Sécurité, performance, interface
+Voir `docs/SECURITY_AUDIT.md`, `docs/PERFORMANCE.md`, `docs/QUALITE.md`. Ajout visible : la courbe de progression s'écoute.
+
+### Preuves de fin
+867 tests réussis, 5 sautés, 0 échec. 8 941 empreintes de l'original identiques. Aucune dépense, aucun entraînement, aucun envoi vers un dépôt extérieur.
