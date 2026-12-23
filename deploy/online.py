@@ -115,7 +115,7 @@ def bring_profile(run, data):
     try:
         origin.backup(copy)
         kept = [r[0] for r in copy.execute('SELECT id FROM learners')]
-        answers = copy.execute('SELECT COUNT(*) FROM items').fetchone()[0]
+        answers = copy.execute('SELECT COUNT(*) FROM items WHERE answered_at IS NOT NULL').fetchone()[0]
     finally:
         copy.close()
         origin.close()

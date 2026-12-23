@@ -36,7 +36,7 @@ PREPROCESSING = {'singpad': 'singpad-datetime-v2', 'amme': 'amme-block-v1',
 SOURCE_HASHES = {name: hashlib.sha256((Path(__file__).parent/name).read_text(encoding='utf-8').replace('\r\n', '\n').encode('utf-8')).hexdigest()
                  for name in ('cloud_training.py', 'models.py', 'models_v2.py')}
 try:
-    LOADED_REVISION = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True,
+    LOADED_REVISION = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True, stderr=subprocess.DEVNULL,
                                              cwd=Path(__file__).resolve().parents[1]).strip()
 except (OSError, subprocess.SubprocessError):
     LOADED_REVISION = None

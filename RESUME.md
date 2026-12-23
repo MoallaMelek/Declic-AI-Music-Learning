@@ -8,8 +8,8 @@ Phrase à donner : « Lis jury/RESUME.md et continue la mission. » Rien ne repr
 4. Mettre à jour la version en ligne : `deploy/RUNBOOK.md`.
 
 ## À faire ensuite, par ordre d'utilité
-1. Melek : ouvrir l'adresse sur un téléphone sans Wi-Fi, essayer `Jury-Local.cmd`, photographier une vraie partition.
-2. Corriger d'après ces vraies photos.
+1. Melek : ouvrir l'adresse sur un téléphone sans Wi-Fi, double-cliquer `DECLIC.cmd` et `DECLIC-Labo.cmd`, refaire l'essai avec la vidéo de « Twinkle », photographier une vraie partition, essayer le micro et la caméra.
+2. Corriger d'après ces vrais essais.
 3. Piano publié : portées mal regroupées, trois voix, triolets, liaisons.
 4. Après la soutenance : Pillow ≥ 13.
 

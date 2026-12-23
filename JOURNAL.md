@@ -55,3 +55,19 @@ Voir `docs/SECURITY_AUDIT.md`, `docs/PERFORMANCE.md`, `docs/QUALITE.md`. Ajout v
 
 ### Preuves de fin
 867 tests réussis, 5 sautés, 0 échec. 8 941 empreintes de l'original identiques. Aucune dépense, aucun entraînement, aucun envoi vers un dépôt extérieur.
+
+## 23 décembre, journée : écoute, refonte, labo séparé
+
+### Demandes de Melek
+Une vidéo parfaite de « Twinkle » jugée 0 sur 35. Tout pour débutants. Labo retiré de l'application. Refonte complète. Puis, sur captures : textes trop petits, menu qui chevauche, progrès à enrichir, page trop longue, vérifier que les nombres viennent des données.
+
+### Précision
+1. Écoute d'un morceau connu, refaite : départ, vitesse, pauses et octave acceptés, et aucun verdict si le morceau n'est pas reconnu.
+2. « Jouer dans le temps » comparait à un métronome fixe : un vrai violoniste obtenait 17 notes sur 50. La dérive lente de vitesse est maintenant séparée des notes mal placées : 45 sur 50. Les écarts au métronome restent affichables. Un jeu nerveux reste sanctionné (test).
+3. Transcription d'une mélodie au piano : les résonances (octave du dessus, chocs graves) ne sont plus comptées par défaut. Sur deux prises de synthèse nettes, 28 notes en trop deviennent 0 sans en perdre une. En son de téléphone simulé, il reste 2 à 11 notes en trop, et une prise n'a que 21 notes sur 32. La liste complète reste à un geste.
+
+### Données
+Les nombres de Progrès, recomptés à part dans la base : identiques. Les leçons proposées changent quand on change les réponses (vérifié sur des copies).
+
+### Erreurs à moi
+Première version trop enfantine, refaite entièrement. Une fausse alerte sur la transcription due à un essai mal réglé (bruit aussi fort que la musique).
