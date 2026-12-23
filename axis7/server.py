@@ -66,7 +66,13 @@ def _json_safe(value):
     if isinstance(value,float) and not math.isfinite(value):return str(value)
     if isinstance(value,dict):return {k:_json_safe(v) for k,v in value.items()}
     if isinstance(value,list):return [_json_safe(v) for v in value]
+    if isinstance(value,str):return value[:400].encode('utf-8','replace').decode('utf-8')
     return value
+
+@app.exception_handler(UnicodeEncodeError)
+async def unreadable_text(request,exc):
+    # JSON may carry half of a character pair. It cannot be stored or displayed, so it is the sender's error.
+    return JSONResponse(status_code=422,content={'detail':'Texte illisible : un caractère est incomplet.'})
 
 @app.exception_handler(RequestValidationError)
 async def invalid_request(request,exc:RequestValidationError):

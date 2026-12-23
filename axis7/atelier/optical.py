@@ -53,21 +53,64 @@ def embedded_ocr(gray, staves=(), **kwargs):
     return sorted(lines,key=lambda line:(line.box[1],line.box[0]))
 
 
-def open_page():
-    from PIL import Image, ImageOps
-    Image.MAX_IMAGE_PIXELS = 24_000_000
-    with Image.open('clip', formats=['PNG', 'JPEG']) as img:
-        if max(img.size) > 6500 or img.width*img.height > 24_000_000 or min(img.size) < 80:
-            raise ValueError('Recadre une seule page lisible, 24 mégapixels maximum.')
+def jpeg_facts(data):
+    """Compression process and orientation, read by hand from bounded segments: no general EXIF parser on a stranger's file."""
+    process, turn, at = None, 1, 2
+    while at+4 <= len(data):
+        if data[at] != 0xFF:
+            break
+        mark = data[at+1]
+        if mark == 0xFF:
+            at += 1
+            continue
+        if mark in (0x01, *range(0xD0, 0xD9)):
+            at += 2
+            continue
+        if mark in (0xD9, 0xDA):
+            break
+        size = int.from_bytes(data[at+2:at+4], 'big')
+        part = data[at+4:at+2+size]
+        if mark in range(0xC0, 0xD0) and mark not in (0xC4, 0xC8, 0xCC):
+            process = mark
+        elif mark == 0xE1 and part[:6] == b'Exif\0\0' and part[6:8] in (b'II', b'MM'):
+            order = 'little' if part[6:8] == b'II' else 'big'
+            whole = lambda i, n: int.from_bytes(part[6+i:6+i+n], order)
+            first = whole(4, 4)
+            for k in range(min(whole(first, 2), 64)):
+                entry = first+2+12*k
+                if whole(entry, 2) == 274:
+                    turn = whole(entry+8, 2)
+                    break
+        at += 2+max(size, 2)
+    return process, turn if 1 <= turn <= 8 else 1
+
+
+TURNS = {2: 'FLIP_LEFT_RIGHT', 3: 'ROTATE_180', 4: 'FLIP_TOP_BOTTOM', 5: 'TRANSPOSE', 6: 'ROTATE_270', 7: 'TRANSVERSE', 8: 'ROTATE_90'}
+
+
+def open_page(longest=6500, pixels=24_000_000, reach=2600):
+    from PIL import Image
+    Image.MAX_IMAGE_PIXELS = pixels
+    raw = Path('clip').read_bytes()
+    turn = 1
+    if raw[:2] == b'\xff\xd8':
+        process, turn = jpeg_facts(raw)
+        # Baseline, extended and progressive only. Lossless JPEG has no use here and overflows some decoders when scaled.
+        if process not in (0xC0, 0xC1, 0xC2):
+            raise ValueError('Format JPEG inhabituel. Refais une photo ou une capture d’écran de la page.')
+    with Image.open(io.BytesIO(raw), formats=['PNG', 'JPEG']) as img:
+        if max(img.size) > longest or img.width*img.height > pixels or min(img.size) < 80:
+            raise ValueError(f'Recadre une seule page lisible, {pixels//1_000_000} mégapixels maximum.')
         # A phone picture is far larger than needed: let the decoder skip pixels before anything is allocated.
-        if img.format == 'JPEG':
-            img.draft('RGB', (2600, 2600))
-        page = ImageOps.exif_transpose(img)
+        if img.format == 'JPEG' and reach:
+            img.draft('RGB', (reach, reach))
+        page = img.transpose(getattr(Image.Transpose, TURNS[turn])) if turn in TURNS else img
         if page.mode in ('RGBA', 'LA', 'P'):
             page = page.convert('RGBA')
             page = Image.alpha_composite(Image.new('RGBA', page.size, 'white'), page)
         page = page.convert('RGB')
-        page.thumbnail((3000, 3000))
+        if reach:
+            page.thumbnail((3000, 3000))
         return page
 
 
@@ -108,17 +151,14 @@ def read(progress):
 
 
 def analyze(progress):
-    from PIL import Image, ImageOps
+    from PIL import Image
     from axis7.multimodal import omr_adapter
     for name,digest in WEIGHTS.items():
         verify(checkpoint(name),digest)
     os.environ['DECLIC_OMR_ROOT']=str(PRODUCER)
     _,xml,_=omr_adapter.native_modules()
     from omr.recognition import visual_pipeline as vp
-    with Image.open('clip',formats=['PNG','JPEG']) as img:
-        if max(img.size)>5200 or img.width*img.height>10_000_000 or min(img.size)<80:
-            raise ValueError('Recadre une seule page lisible, 10 mégapixels maximum.')
-        ImageOps.exif_transpose(img).convert('RGB').save('page.png')
+    open_page(5200,10_000_000,0).save('page.png')
     if (OCR/'eng.traineddata').exists():
         verify(OCR/'eng.traineddata',ENGLISH)
         sys.path.insert(0,str(OCR/'packages'))

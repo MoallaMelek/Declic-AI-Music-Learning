@@ -195,7 +195,7 @@ class JurySession:
                 return PlainTextResponse('Formulaire illisible', 400, headers=LOGIN_HEADERS)
         if not hmac.compare_digest(normalise(form.get('code', [''])[0]).encode(), self.code):
             self.log['refused'] += 1
-            for name in [k for k, v in self.errors.items() if v and now-v[-1] >= 60]:
+            for name in [k for k, v in self.errors.items() if not v or now-v[-1] >= 60]:
                 del self.errors[name]
             who = self._visitor(req)
             for window in (self.errors[who], self.errors['*']):

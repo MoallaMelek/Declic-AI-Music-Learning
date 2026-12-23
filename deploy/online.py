@@ -150,7 +150,8 @@ def tie_to_this_process(proc):
     k.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
     job = k.CreateJobObjectW(None, None)
     limits = Extended()
-    limits.basic.LimitFlags = 0x2000          # kill on job close
+    limits.basic.LimitFlags = 0x2000 | 0x100  # kill on job close, and no single process may exhaust the computer
+    limits.w = 8*1024**3
     proc.job = job                            # the handle lives as long as this process
     return bool(job and k.SetInformationJobObject(job, 9, ctypes.byref(limits), ctypes.sizeof(limits))
                 and k.AssignProcessToJobObject(job, int(proc._handle)))

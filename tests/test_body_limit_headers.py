@@ -18,3 +18,17 @@ def test_chunked_body_is_bounded_without_content_length():
     async def send(message):sent.append(message)
     asyncio.run(O08BodyLimit(app,max_bytes=5)({'type':'http','path':'/api/v7/o08/test','headers':[]},receive,send))
     assert sent[0]['status']==413
+
+
+def test_half_a_character_is_a_client_error_everywhere(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from axis7 import learning
+    from axis7.server import app
+    monkeypatch.setattr(learning, 'DB', tmp_path/'l.sqlite', raising=False)
+    client = TestClient(app, base_url='http://127.0.0.1:8007', raise_server_exceptions=False)
+    head = {'content-type': 'application/json'}
+    for path in ('/api/learn/learners', '/api/coordination/analyses', '/api/v2/events', '/api/practice/profiles', '/api/v4/forecast'):
+        for body in (b'{"name":"\\ud83d","x":"\\ud800"}', b'{"name":1e999}', b'['*3000, b'\xff{'):
+            r = client.post(path, content=body, headers=head)
+            assert 400 <= r.status_code < 500, (path, body[:20], r.status_code)
+            r.json()
