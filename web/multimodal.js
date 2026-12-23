@@ -171,9 +171,11 @@
         row.append(text('b', `T${i + 1} · ${letter}`));
         step[key].forEach((v, j) => {
           const cell = text('span', num(v, 2));
-          const alpha = Math.min(.8, Math.abs(v) * .7 + .06);
-          cell.style.backgroundColor = v >= 0 ? `rgba(49,88,130,${alpha})` : `rgba(184,108,50,${alpha})`;
-          cell.style.color = Math.abs(v) > .65 ? 'white' : '#17202d';
+          // Mélange opaque sur blanc : le texte reste lisible dans les deux thèmes, quelle que soit la valeur.
+          const alpha = Math.min(1, Math.abs(v) * .85 + .06), tint = (v >= 0 ? [36, 78, 124] : [138, 70, 20]).map(c => Math.round(255 + (c - 255) * alpha));
+          const light = tint.map(c => (c /= 255) <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4).reduce((a, c, k) => a + c * [.2126, .7152, .0722][k], 0);
+          cell.style.backgroundColor = `rgb(${tint})`;
+          cell.style.color = light > .18 ? '#0c1118' : 'white';
           cell.title = `Dimension ${j + 1}, ${letter} = ${v}`;
           row.append(cell);
         });

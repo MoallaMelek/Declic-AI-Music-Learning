@@ -95,7 +95,7 @@ h2 { letter-spacing: -.018em; }
   .app-bar { padding-top: calc(var(--safe-t) + 8px); }
   .app-bar-in { width: calc(100% - 24px); min-height: 54px; padding: 5px 5px 5px 16px; }
   .bottom-nav { left: 10px; right: 10px; bottom: calc(10px + var(--safe-b)); padding: 5px; border-radius: 30px; gap: 2px; }
-  .bottom-nav a { min-width: 0; min-height: 54px; padding-inline: 1px; border-radius: 24px; font-size: 10.5px; letter-spacing: -.035em; gap: 2px; overflow: hidden; text-overflow: ellipsis; transition: color var(--d-ui) ease; }
+  .bottom-nav a { min-width: 0; min-height: 54px; padding-inline: 1px; border-radius: 24px; font-size: 10.5px; letter-spacing: -.035em; gap: 2px; overflow: visible; white-space: nowrap; transition: color var(--d-ui) ease; }
   .bottom-nav a[aria-current='page'] { background: var(--lens); color: var(--text); box-shadow: var(--specular), 0 0 0 1px var(--hair); view-transition-name: tab-lens; }
   .bottom-nav a[aria-current='page']::before { top: auto; bottom: 5px; width: 12px; height: 3px; }
   .bottom-nav a[aria-current='page'] .ico { color: var(--link); }

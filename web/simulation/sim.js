@@ -134,7 +134,7 @@
       const fams = Object.entries(c.families);
       const weeks = c.weekly.map(w => w.week);
       const famLabel = f => overview.family_labels[f] || f;
-      const palette = ['#1F4A72', '#A27C12', '#1E7A50', '#6A55AE', '#B45A12', '#A3304E', '#237F86'];
+      const palette = ['#1F4A72', '#80610A', '#1E7A50', '#6A55AE', '#B45A12', '#A3304E', '#237F86'];
       const famSeries = fams.map(([f, v], i) => ({name: famLabel(f), values: v.weekly_ability_mean, color: palette[i % palette.length]}));
       const nWeeks = Math.max(...famSeries.map(x => x.values.length));
       put(body, 
@@ -211,7 +211,7 @@
         Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([k, n]) => h('option', {value: k, text: `${SKILL_LABEL[k]} (${n})`})));
       skillPick.value = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] || 'toutes';
       const days = x.days.map(d => d[0]);
-      const skillSeries = x.skills.map((k, i) => ({name: SKILL_LABEL[k], values: x.days.map(d => d[3][i]), color: ['#1F4A72', '#A27C12', '#1E7A50', '#6A55AE', '#B45A12', '#A3304E', '#237F86', '#5C677C', '#8A93A3'][i]}));
+      const skillSeries = x.skills.map((k, i) => ({name: SKILL_LABEL[k], values: x.days.map(d => d[3][i]), color: ['#1F4A72', '#80610A', '#1E7A50', '#6A55AE', '#B45A12', '#A3304E', '#237F86', '#5C677C', '#8A93A3'][i]}));
       const sessions = x.events.filter(e => e.event === 'session_end');
       const breaks = x.events.filter(e => e.event === 'break' || e.event === 'dropped' || e.event === 'returned');
       put(body, 

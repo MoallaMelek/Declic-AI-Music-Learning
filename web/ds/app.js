@@ -5,18 +5,20 @@
   const DS = root.DS = root.DS || {};
 
   // ---------------------------------------------------------------- DOM
+  // Typographie française : pas de « ? » ou de « : » seul au début d’une ligne.
+  const fr = s => String(s).replace(/ ([?!;:»%])/g, '\u00a0$1').replace(/« /g, '«\u00a0');
   function h(tag, attrs, ...children) {
     const el = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs || {})) {
       if (v == null || v === false) continue;
-      if (k === 'text') el.textContent = v;
+      if (k === 'text') el.textContent = fr(v);
       else if (k === 'class') el.className = v;
       else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
       else el.setAttribute(k, v === true ? '' : v);
     }
     for (const c of children.flat(Infinity)) {
       if (c == null || c === false) continue;
-      el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+      el.append(c instanceof Node ? c : document.createTextNode(fr(c)));
     }
     return el;
   }
@@ -286,6 +288,7 @@
     const av = document.getElementById('avatar'), pn = document.getElementById('pname');
     if (av) av.textContent = name ? name.trim().charAt(0).toUpperCase() : '?';
     if (pn) pn.textContent = name || 'Choisir un profil';
+    document.getElementById('profile-btn')?.setAttribute('aria-label', (name || 'Choisir un profil') + ', profil et paramètres');
     const btn = document.getElementById('profile-btn');
     if (btn) btn.setAttribute('aria-label', name ? `Profil actif : ${name}. Changer de profil, paramètres` : 'Aucun profil actif. Choisir ou créer un profil');
   }

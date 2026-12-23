@@ -106,3 +106,13 @@ body::before {
   :root:not([data-theme]) .fc-notes { background: var(--paper-2); }
   :root:not([data-theme]) .dust-dot, :root:not([data-theme]) .day.future { fill: #4A5363; }
 }
+
+/* Laboratoire en thème sombre : textes d’état lisibles sur leurs fonds */
+:root[data-theme='dark'] .status-moderate { background: #1E3145; color: #B9D6F2; }
+:root[data-theme='dark'] .note-caveat h4 { color: #F2B277; }
+:root[data-theme='dark'] .concept-state { color: color-mix(in srgb, var(--c) 45%, #FFFFFF); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .status-moderate { background: #1E3145; color: #B9D6F2; }
+  :root:not([data-theme]) .note-caveat h4 { color: #F2B277; }
+  :root:not([data-theme]) .concept-state { color: color-mix(in srgb, var(--c) 45%, #FFFFFF); }
+}

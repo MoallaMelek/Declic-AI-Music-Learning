@@ -30,7 +30,7 @@
     const span = viz.dayGap(viz.dayKey(t.attempts[0].at), viz.todayKey());
     const body = h('div', {class: 'prog-body'});
     const estimates = estimatesSection(ctx.id);
-    const periods = [['all', 'Depuis le début', null], ['30', '30 derniers jours', 30], ['7', '7 derniers jours', 7]];
+    const periods = [['all', 'Depuis le début', null], ['30', '30 jours', 30], ['7', '7 jours', 7]];
     let buttons = [];
     const pick = (id, n) => {
       buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(periods[i][0] === id)));
@@ -39,7 +39,7 @@
     buttons = periods.map(([id, label, n]) => h('button', {type: 'button', class: 'chip', 'aria-pressed': 'false', disabled: n != null && span < n,
       title: n != null && span < n ? 'Ta pratique ne remonte pas assez loin' : null, onclick: () => pick(id, n)}, label));
     pick('all', null);
-    return h('div', {class: 'page'}, head, h('div', {class: 'chips', role: 'group', 'aria-label': 'Période affichée'}, buttons), body, atelier, estimates);
+    return h('div', {class: 'page'}, head, h('div', {class: 'chips is-period', role: 'group', 'aria-label': 'Période affichée'}, buttons), body, atelier, estimates);
   }
 
   // ------------------------------------------------------------ estimations enregistrées avant les réponses

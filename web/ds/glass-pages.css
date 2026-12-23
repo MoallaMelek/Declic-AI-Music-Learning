@@ -277,3 +277,13 @@ dialog.fig-viewer img { display: block; width: 100%; height: auto; max-height: c
 .scan-hero p { margin: 0 0 18px; max-width: 52ch; }
 .scan-hero img { width: 100%; height: auto; aspect-ratio: 5 / 3; object-fit: cover; object-position: 18% 40%; border-radius: 16px; }
 @media (max-width: 760px) { .scan-hero { grid-template-columns: 1fr; } .scan-hero img { order: -1; aspect-ratio: 5 / 2; } }
+
+/* Un seul exercice au programme : une ligne, pas une grande bande vide */
+.next-up:not(.is-single) .why-row:only-child { grid-template-columns: 64px minmax(0, 1fr); align-items: center; }
+.next-up:not(.is-single) .why-row:only-child .fam-chip { width: 64px; height: 64px; }
+@media (max-width: 520px) {
+  .page .chips.is-period { display: grid; grid-template-columns: repeat(3, auto); width: 100%; }
+  .chips.is-period .chip { padding-inline: 8px; font-size: 14px; }
+  .lv-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 2px; }
+  .lv-tabs button { flex: none; }
+}

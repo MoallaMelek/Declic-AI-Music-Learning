@@ -481,7 +481,7 @@
             }
           }
         });
-        card.append(camera,text('Sans micro. Les images sont traitées sur cet ordinateur pendant une minute maximum. Termine la prise pour voir le bilan.'));
+        card.append(camera,text('Sans micro. Les images sont traitées par DÉCLIC, sans service extérieur, pendant une minute maximum, puis effacées. Termine la prise pour voir le bilan.'));
       }
       if(piano)card.append(h('details',{},h('summary',{text:'J’ai déjà le MIDI de cette prise'}),field('MIDI joué, synchronisé au début de la vidéo',perf),text('Il remplace la détection audio. N’utilise pas ici la partition attendue.')));
       if(previous){
@@ -493,7 +493,7 @@
           violin?h('label',{},graph,' Comparer aussi avec GraphNet'):null,
           text('Rejoue le même extrait, au même tempo. Ajuste le départ à ton nouvel enregistrement.'),
           button('Changer de référence',()=>choose(mode))));
-      }else if(audio||piano)card.append(score?text('Partition prête : '+score.file.name.replace(/\.musicxml$/,'')+'. Enregistre-toi ou choisis une prise, ta lecture servira de référence.'):null,h('details',{open:score?true:null},h('summary',{text:'Comparer avec une partition'}),h('div',{class:'stack'},
+      }else if(audio||piano)card.append(score?text('Partition prête : '+score.file.name.replace(/\.musicxml$/,'')+'. Enregistre-toi ou choisis une prise, ta lecture servira de référence.'):'',h('details',{open:score?true:null},h('summary',{text:'Comparer avec une partition'}),h('div',{class:'stack'},
         field('Référence · MIDI ou MusicXML (.xml, .musicxml, .mxl), 500 ko max',ref),
         field('Partie si plusieurs instruments',part),
         violin?h('label',{},graph,' Comparer aussi avec GraphNet (prise monodique WAV ou FLAC, 4 à 30 s, 12 Mo max)'):null,
@@ -517,7 +517,7 @@
         card.append(cluster(example,text('URMP · 30 s avec partition et GraphNet')));
       }
       if((piano||guitar)&&!config.missing.posture.length)card.append(h('label',{},withPose,' Inclure la posture si le corps est visible'));
-      card.append(cluster(submit,cancel),text('Traitement sur cet ordinateur. Le fichier temporaire est supprimé après analyse. Seules les observations que tu gardes rejoignent ton profil.'));
+      card.append(cluster(submit,cancel),text('Traitement par DÉCLIC, sans service extérieur. Le fichier temporaire est supprimé après analyse. Seules les observations que tu gardes rejoignent ton profil.'));
       content.replaceChildren(card);
       async function run() {
         if(!file||stream)return say('Choisis un enregistrement terminé.',true);

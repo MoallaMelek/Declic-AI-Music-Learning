@@ -103,7 +103,7 @@
           svg('svg', {viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true'},
             [0, 50, 100].map(v => svg('line', {x1: 0, x2: 100, y1: v, y2: v, class: 'tl-gridline', 'vector-effect': 'non-scaling-stroke'})),
             svg('path', {d: path, class: 'tl-line', fill: 'none', 'vector-effect': 'non-scaling-stroke'})),
-          marks.map(m => h('span', {class: 'tl-mark', 'aria-hidden': 'true', style: `--x:${m.at};bottom:${m.n / top * 100}%`}, `+${m.gain}`))),
+          marks.map((m, i) => h('span', {class: 'tl-mark' + (marks[i + 1]?.at - m.at < .07 ? ' is-before' : m.at - marks[i - 1]?.at < .07 ? ' is-after' : ''), 'aria-hidden': 'true', style: `--x:${m.at};bottom:${m.n / top * 100}%`}, `+${m.gain}`))),
         h('div', {class: 'tl-ylab', 'aria-hidden': 'true'}, h('span', {text: String(most)}), h('span', {text: 'rép.'})),
         h('div', {class: 'tl-days', role: 'group', 'aria-label': 'Jours pratiqués : choisis un jour pour le détail'}, bars),
         h('span', {}),
@@ -118,7 +118,40 @@
         : null);
     if (days.length) show(days[days.length - 1]);
     else readout.textContent = 'Aucune pratique sur cette période.';
+    if (days.length > 1 && (window.AudioContext || window.webkitAudioContext)) readout.after(listenButton(days, gained, before, show));
     return node;
+  }
+
+  /* La courbe s'écoute : une note par jour pratiqué, plus haute à chaque niveau franchi, plus forte quand la séance était longue.
+     Utile aussi sans voir le graphique. Rien n'est enregistré ni envoyé. */
+  function listenButton(days, gained, before, show) {
+    const label = 'Écouter la courbe', most = Math.max(...days.map(d => d.answers), 1);
+    let audio = null, timers = [];
+    const stop = () => { timers.forEach(clearTimeout); timers = []; audio?.close(); audio = null; b.textContent = label; b.setAttribute('aria-pressed', 'false'); };
+    const b = h('button', {type: 'button', class: 'btn tl-listen', 'aria-pressed': 'false', title: 'Une note par jour pratiqué. Elle monte quand un niveau est franchi.', onclick: async () => {
+      if (audio) return stop();
+      audio = new (window.AudioContext || window.webkitAudioContext)();
+      const mine = audio; await mine.resume(); if (audio !== mine) return;
+      b.textContent = 'Arrêter'; b.setAttribute('aria-pressed', 'true');
+      const out = audio.createGain(); out.gain.value = .2; out.connect(audio.destination);
+      // Gamme pentatonique : chaque niveau franchi monte d'un degré, l'ensemble reste consonant.
+      const pitch = n => 60 + 12 * Math.floor(n / 5) + [0, 2, 4, 7, 9][n % 5];
+      const ring = (note, at, hold, level) => [[1, 1], [2, .3], [3, .1]].forEach(([k, a]) => {
+        const o = audio.createOscillator(), g = audio.createGain();
+        o.frequency.value = k * 440 * 2 ** ((note - 69) / 12);
+        g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(a * level, at + .012); g.gain.exponentialRampToValueAtTime(.0008, at + hold);
+        o.connect(g).connect(out); o.start(at); o.stop(at + hold + .05);
+      });
+      let count = before, at = audio.currentTime + .06, wait = 60;
+      for (const d of days) {
+        const steps = gained(d.key).length, level = .35 + .65 * d.answers / most;
+        timers.push(setTimeout(() => show(d), wait));
+        for (let i = 0; i < Math.max(1, steps); i++) { if (i < steps) count++; ring(pitch(count), at, i === Math.max(1, steps) - 1 ? .9 : .35, level); at += .13; wait += 130; }
+        at += .34; wait += 340;
+      }
+      timers.push(setTimeout(stop, wait + 700));
+    }}, label);
+    return b;
   }
 
   // ---------------------------------------------------------------- niveaux
