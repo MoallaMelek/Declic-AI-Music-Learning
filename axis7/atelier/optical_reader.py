@@ -1,0 +1,767 @@
+"""Classical, untrained score reader that checks its own arithmetic.
+
+It complements the team's OMR contribution (staff detection, U-Net observations, native Score and
+MusicXML types stay theirs). Each staff is straightened to a fixed scale, fixed music-font outlines are
+correlated at the only heights where a symbol can sit, then stems, beams, flags and dots give durations.
+A bar is `complete` only when what was read fills the time signature exactly. A bar that needed one
+alternative reading is `deduced`; every other bar is `to_review` and is never presented as recognised.
+No score is a calibrated probability.
+"""
+from dataclasses import dataclass, field
+from fractions import Fraction
+from functools import lru_cache
+from itertools import combinations
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+S = 16                    # pixels per staff space after rectification
+PAD = 7                   # spaces kept above and below the staff
+TOP = PAD*S               # row of the top line
+H = (2*PAD+4)*S
+CLEFS = {'G': (2, 30), 'F': (6, 22), 'C': (4, 26)}  # reference step, diatonic index of step 0 for that placement
+LETTERS = 'CDEFGAB'
+SHARPS, FLATS = 'FCGDAEB', 'BEADGCF'
+VALUES = {'whole': Fraction(4), 'half': Fraction(2), 'quarter': Fraction(1), '8': Fraction(1, 2),
+          '16': Fraction(1, 4), '32': Fraction(1, 8)}
+SHORT = ['quarter', '8', '16', '32']
+
+
+def row(step):
+    return TOP+(8-step)*S/2
+
+
+@dataclass
+class Strip:
+    ink: np.ndarray                   # float32 0..1, staff lines on fixed rows
+    binary: np.ndarray
+    thickness: int
+    to_image: callable
+    rows: list = field(default_factory=list)
+
+
+@dataclass
+class Note:
+    x: float
+    step: int
+    kind: str                         # black, half, whole
+    score: float
+    stem: str | None = None           # up, down
+    stem_x: int = 0
+    tip: int = 0
+    flags: int = 0
+    flag_margin: float = 1.
+    dots: int = 0
+    dot_margin: float = 1.
+    alter: int | None = None
+
+
+@lru_cache(1)
+def glyphs():
+    data = np.load(Path(__file__).with_name('optical_glyphs.npz'))
+    out = {}
+    for key in data.files:
+        if key.endswith('|o'):
+            continue
+        name, font = key.split('|')
+        out.setdefault(name, []).append((data[key].astype(np.float32)/255, tuple(int(round(v)) for v in data[key+'|o'])))
+    return out
+
+
+# ---------------------------------------------------------------- page and staves
+def clean(gray):
+    """Even out the lighting of a photograph, keep a clean render unchanged."""
+    size = max(31, int(max(gray.shape)/28) | 1)
+    small = cv2.resize(gray, None, fx=.25, fy=.25, interpolation=cv2.INTER_AREA)
+    ground = cv2.medianBlur(cv2.dilate(small, np.ones((5, 5), np.uint8)), min(size//4 | 1, 63))
+    ground = cv2.resize(ground, gray.shape[::-1], interpolation=cv2.INTER_LINEAR)
+    return np.clip(gray.astype(np.float32)*255/np.maximum(ground, 24), 0, 255).astype(np.uint8)
+
+
+def short_staves(gray, staves):
+    """A last line of music can be too short for the page-wide detector. Same spacing, five regular rows."""
+    if not staves:
+        return staves
+    sp = float(np.median([s.spacing for s in staves]))
+    _, ink = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV | cv2.THRESH_OTSU)
+    lines = cv2.morphologyEx(ink, cv2.MORPH_OPEN, np.ones((1, max(8, int(3*sp))), np.uint8)) > 0
+    support = lines.sum(1).astype(float)
+    free = np.ones(len(support), bool)
+    for s in staves:
+        free[max(0, int(s.lines_y[0]-2*sp)):int(s.lines_y[-1]+2*sp)+1] = False
+    thick = np.maximum(support, np.maximum(np.roll(support, 1), np.roll(support, -1)))
+    found = []
+    for y in range(int(len(support)-4*sp-2)):
+        rows = [int(round(y+i*sp)) for i in range(5)]
+        if not free[rows[0]] or not free[rows[-1]] or support[rows[0]] < 6*sp:
+            continue
+        found.append((min(thick[r] for r in rows), y))
+    for value, y in sorted(found, reverse=True):
+        if value < 6*sp or any(abs(y-s.lines_y[0]) < 6*sp for s in staves):
+            continue
+        rows = [y+i*sp for i in range(5)]
+        columns = np.flatnonzero(sum(lines[max(0, int(round(r))-1):int(round(r))+2].any(0).astype(int) for r in rows) >= 4)
+        if len(columns) >= 6*sp:
+            staves = staves+[type(staves[0])(tuple(float(r) for r in rows), sp, int(columns[0]), int(columns[-1])+1)]
+    return sorted(staves, key=lambda s: s.lines_y[0])
+
+
+def track(gray, staff):
+    """Follow the five lines along the page: offset and spacing for each half-space column."""
+    s = staff.spacing
+    dark = 255.-gray
+    step = max(2, int(round(s*.75)))
+    width = max(3, int(round(s*2.2))) | 1
+    smooth = cv2.blur(dark, (width, 1))
+    # A line is darker than what lies just above and below it.
+    ridge = np.maximum(0, smooth-(np.roll(smooth, max(2, int(s*.3)), 0)+np.roll(smooth, -max(2, int(s*.3)), 0))/2)
+    ridge = cv2.GaussianBlur(ridge, (1, 3), 0)
+    xs = np.arange(staff.x_start, staff.x_end, step)
+    offsets = np.arange(-s*.8, s*.81, max(.25, s/40))
+    centre = staff.lines_y[0]
+    scales = [staff.spacing*f for f in (.97, 1., 1.03)]
+    h = gray.shape[0]
+    cost = np.zeros((len(xs), len(offsets), len(scales)), np.float32)
+    for k, sp in enumerate(scales):
+        for line in range(5):
+            ys = np.clip(centre+offsets+line*sp, 0, h-1)
+            cost[:, :, k] += ridge[np.round(ys).astype(int)][:, np.minimum(xs, gray.shape[1]-1)].T
+    best_k = cost.max(1).sum(0).argmax()
+    c = cost[:, :, best_k]
+    c = c/(c.max()+1e-6)
+    # Viterbi with a smoothness penalty: a page bends, it does not jump.
+    jump = 3
+    total, back = c[0].copy(), []
+    for i in range(1, len(xs)):
+        options = np.stack([np.pad(total, (max(j, 0), max(-j, 0)), constant_values=-1e9)[max(-j, 0):][:len(total)]
+                            - .06*abs(j) for j in range(-jump, jump+1)])
+        choice = options.argmax(0)
+        back.append(choice-jump)
+        total = options.max(0)+c[i]
+    path = [int(total.argmax())]
+    for b in reversed(back):
+        path.append(int(np.clip(path[-1]-b[path[-1]], 0, len(offsets)-1)))
+    off = offsets[np.array(path[::-1])]
+    k = 7
+    off = np.convolve(np.pad(off, k//2, mode='edge'), np.ones(k)/k, 'valid')
+    return xs, centre+off, scales[best_k]
+
+
+def rectify(gray, staff, above, below):
+    xs, tops, sp = track(gray, staff)
+    ratio = sp/S
+    start = staff.x_start-1.2*sp
+    width = int((staff.x_end+1.2*sp-start)/ratio)
+    columns = start+np.arange(width)*ratio
+    top = np.interp(columns, xs, tops)
+    ys = top[None]+(np.arange(H, dtype=np.float32)[:, None]-TOP)*ratio
+    mapx = np.repeat(columns[None], H, 0).astype(np.float32)
+    source = cv2.GaussianBlur(gray, (0, 0), ratio*.35) if ratio > 1.4 else gray
+    out = cv2.remap(source, mapx, ys.astype(np.float32), cv2.INTER_CUBIC if ratio < 1 else cv2.INTER_LINEAR, borderValue=255)
+    ink = 1-out.astype(np.float32)/255
+    ink[(ys < above) | (ys > below)] = 0
+    dark = np.percentile(ink[TOP-2:TOP+4*S+3], 99.3)
+    ink = np.clip((ink-.06)/max(.25, dark-.06), 0, 1)
+    binary = ink > .45
+    # Line thickness: median vertical run through the line rows.
+    runs = []
+    for line in range(5):
+        y = TOP+line*S
+        for x in range(4, width-4, 7):
+            column = binary[y-4:y+5, x]
+            if column[3:6].any() and not column[0] and not column[-1]:
+                runs.append(int(column.sum()))
+    thickness = int(np.clip(np.median(runs) if runs else 2, 1, 4))
+
+    def to_image(x, y):
+        x = float(np.clip(x, 0, width-1))
+        return float(np.interp(x, np.arange(width), columns)), float(np.interp(x, np.arange(width), top)+(y-TOP)*ratio)
+    return Strip(ink, binary, thickness, to_image)
+
+
+# ---------------------------------------------------------------- glyph correlation
+def compose(image, y0, thickness, ledgers=()):
+    """The glyph as it is printed: over the staff lines that cross its box."""
+    out = image.copy()
+    for y in [TOP+i*S for i in range(5)]+list(ledgers):
+        a = int(round(y-y0-thickness/2))
+        for r in range(a, a+thickness):
+            if 0 <= r < out.shape[0]:
+                out[r] = np.maximum(out[r], .95)
+    return out
+
+
+def correlate(strip, name, y, x0=0, x1=None, slack=2, ledgers=()):
+    """Best normalised correlation of a glyph whose origin sits at row y, indexed by its left edge."""
+    x1 = strip.ink.shape[1] if x1 is None else min(x1, strip.ink.shape[1])
+    x0 = max(0, int(x0))
+    best = np.full(max(0, int(x1)-x0), -1., np.float32)
+    width = np.zeros_like(best)
+    for image, (_, oy) in glyphs()[name]:
+        h, w = image.shape
+        top = int(round(y))+oy
+        a, b = max(0, top-slack), min(H, top+h+slack)
+        area = strip.ink[a:b, x0:int(x1)]
+        if area.shape[0] < h or area.shape[1] < w:
+            continue
+        template = compose(image, top, strip.thickness, ledgers)
+        if template.std() < 1e-3:
+            continue
+        result = cv2.matchTemplate(area, template, cv2.TM_CCOEFF_NORMED)
+        result = np.where(np.isfinite(result), result, -1).max(0)
+        n = len(result)
+        better = result > best[:n]
+        best[:n][better] = result[better]
+        width[:n][better] = w
+    return best, width
+
+
+def best_in(strip, name, y, x0, x1, slack=2, ledgers=()):
+    score, width = correlate(strip, name, y, x0, x1, slack, ledgers)
+    if not len(score):
+        return -1., 0, 0
+    i = int(score.argmax())
+    return float(score[i]), max(0, int(x0))+i, int(width[i])
+
+
+# ---------------------------------------------------------------- header
+def key_steps(fifths, clef, line_step):
+    """Written steps of a key signature for a clef: standard engraving order, folded into the staff."""
+    names = SHARPS[:fifths] if fifths > 0 else FLATS[:-fifths]
+    treble = [8, 5, 9, 6, 3, 7, 4] if fifths > 0 else [4, 7, 3, 6, 2, 5, 1]
+    shift = {('G', 2): 0, ('F', 6): -2, ('C', 4): -1, ('C', 6): 1, ('C', 0): 2, ('C', 2): -3}.get((clef, line_step), 0)
+    steps = [t+shift for t in treble[:len(names)]]
+    if (clef, line_step) == ('C', 6) and fifths > 0:
+        steps = [2, 6, 3, 7, 4, 8, 5][:len(names)]
+    return steps
+
+
+def clef_octave(strip, sign, step, x):
+    """The small 8 printed below (or above) a clef, compared with the same empty place."""
+    for name, shift in (('clef_%s8b' % sign, -1), ('clef_%s8a' % sign, 1)):
+        for image, (ox, oy) in glyphs().get(name, ()):
+            plain = next(iter(glyphs()['clef_'+sign]))
+            top, bottom = int(row(step))+plain[1][1], int(row(step))+plain[1][1]+plain[0].shape[0]
+            y0 = int(row(step))+oy
+            y1 = y0+image.shape[0]
+            a, b = (bottom+1, y1) if shift < 0 else (y0, top-1)
+            if b-a < .6*S:
+                continue
+            part = compose(image, y0, strip.thickness)[a-y0:b-y0]
+            cols = np.flatnonzero(part.max(0) > .4)
+            if not len(cols):
+                continue
+            part = part[:, cols[0]:cols[-1]+1]
+            area = strip.ink[max(0, a-3):min(H, b+3), max(0, x+cols[0]-5):x+cols[-1]+6]
+            if area.shape[0] >= part.shape[0] and area.shape[1] >= part.shape[1]:
+                if float(cv2.matchTemplate(area, part, cv2.TM_CCOEFF_NORMED).max()) > .7:
+                    return shift
+    return 0
+
+
+def read_header(strip, first):
+    """Clef, key signature and time signature at the start of a staff."""
+    start = 0
+    limit = int(8*S)
+    found = []
+    for sign, steps in (('G', (2,)), ('F', (6,)), ('C', (4, 6, 2, 0))):
+        for st in steps:
+            score, x, w = best_in(strip, 'clef_'+sign, row(st), start, limit, 3)
+            found.append((score, sign, st, x, w))
+    found.sort(reverse=True)
+    score, sign, st, x, w = found[0]
+    clef = dict(sign=sign, step=st, score=score, margin=score-found[1][0], x=x, end=x+w) if score > .45 else \
+        dict(sign='G', step=2, score=score, margin=0, x=0, end=int(3.2*S), assumed=True)
+    if 'assumed' not in clef:
+        clef['octave'] = clef_octave(strip, sign, st, x)
+    cursor = clef['end']
+    best_key, end = 0, cursor
+    for sharp in (True, False):
+        at, count = cursor, 0
+        steps = key_steps(7 if sharp else -7, sign, st)
+        for s in steps:
+            value, kx, kw = best_in(strip, 'acc_sharp' if sharp else 'acc_flat', row(s), at-2, at+int((2.3 if not count else 1.5)*S)+S, 2)
+            other = best_in(strip, 'acc_flat' if sharp else 'acc_sharp', row(s), kx-3, kx+S+6, 2)[0]
+            if value < .62 or value < other or kx-at > (2.2 if not count else 1.)*S:
+                break
+            count, at = count+1, kx+kw
+        if count > abs(best_key):
+            best_key, end = count if sharp else -count, at
+    meter, meter_end = None, end
+    if first:
+        meter, meter_end = read_meter(strip, end)
+    return clef, best_key, meter, max(end, meter_end)
+
+
+def read_meter(strip, start):
+    limit = start+int(4.2*S)
+    options = []
+    for name, value in (('time_C', (4, 4)), ('time_cut', (2, 2))):
+        score, x, w = best_in(strip, name, row(4), start-2, limit+S, 2)
+        options.append((score, value, x+w))
+    tops, bottoms = [], []
+    for d in range(1, 10):
+        tops.append((*best_in(strip, f'digit_{d}', row(6), start-2, limit+2*S, 2), d))
+        bottoms.append((*best_in(strip, f'digit_{d}', row(2), start-2, limit+2*S, 2), d))
+    tops.sort(reverse=True)
+    lower = sorted((b for b in bottoms if b[3] in (2, 4, 8)), reverse=True)
+    top, low = tops[0], lower[0]
+    if abs((top[1]+top[2]/2)-(low[1]+low[2]/2)) < 1.2*S:
+        options.append(((top[0]+low[0])/2, (top[3], low[3]), max(top[1]+top[2], low[1]+low[2])))
+    # Two-digit numerators: 12/8 and 9/8 are the usual ones, 1 then 2 over 8.
+    one = best_in(strip, 'digit_1', row(6), start-2, limit+S, 2)
+    two = best_in(strip, 'digit_2', row(6), one[1]+one[2]-3, one[1]+one[2]+int(1.8*S), 2)
+    if one[0] > .7 and two[0] > .7:
+        options.append(((one[0]+two[0]+low[0])/3+.05, (12, low[3]), two[1]+two[2]))
+    score, value, end = max(options)
+    return (value, end) if score > .6 else (None, start)
+
+
+# ---------------------------------------------------------------- symbols
+def ledger_rows(step):
+    if step > 9:
+        return [row(k) for k in range(10, step+1, 2)]
+    if step < -1:
+        return [row(k) for k in range(-2, step-1, -2)]
+    return []
+
+
+def own_ink(strip, kind, x, step):
+    """Ink where only the head can print: a bare ledger line is not a hollow head."""
+    image, (_, oy) = glyphs()['head_'+kind][0]
+    y0, x0 = int(round(row(step)))+oy, int(round(x-image.shape[1]/2))
+    shape = image > .7
+    for y in [TOP+i*S for i in range(5)]+ledger_rows(step):
+        a = int(round(y-y0-strip.thickness/2))
+        shape[max(0, a-1):max(0, a+strip.thickness+1)] = False
+    area = strip.ink[max(0, y0):y0+shape.shape[0], max(0, x0):x0+shape.shape[1]]
+    if area.shape != shape.shape or not shape.any():
+        return 0.
+    return float(area[shape].mean())
+
+
+def find_heads(strip, x0, x1):
+    peaks = []
+    for step in range(-9, 18):
+        y = row(step)
+        a, b = int(y-.45*S), int(y+.45*S)
+        if a < 2 or b > H-2:
+            continue
+        mass = cv2.blur(strip.ink[a:b].mean(0)[None], (S, 1))[0]
+        if mass[x0:x1].max(initial=0) < .2:
+            continue
+        for kind in ('black', 'half', 'whole'):
+            score, width = correlate(strip, 'head_'+kind, y, x0, x1, 1, ledger_rows(step))
+            peak = (score > .66) & (score >= cv2.dilate(score[None], np.ones((1, 9), np.uint8))[0])
+            for i in np.flatnonzero(peak):
+                peaks.append((float(score[i]), x0+i+width[i]/2, step, kind))
+    peaks.sort(reverse=True)
+    kept = []
+    for score, x, step, kind in peaks:
+        if all(abs(x-n.x) > .85*S or abs(step-n.step) > 1 for n in kept):
+            a, b = int(row(step)-.2*S), int(row(step)+.2*S)+1
+            fill = strip.ink[a:b, max(0, int(x-.22*S)):int(x+.22*S)+1].mean()
+            if kind != 'whole':
+                kind = 'black' if fill > .8 else 'half'
+            if own_ink(strip, kind, x, step) < .6:
+                continue
+            kept.append(Note(float(x), step, kind, score))
+    return kept
+
+
+def runs_up_down(binary):
+    wide = cv2.dilate(binary.astype(np.uint8), np.ones((1, 3), np.uint8)).astype(bool)
+    wide |= np.roll(wide, 1, 0) & np.roll(wide, -1, 0)
+    up = np.zeros(wide.shape, np.int32)
+    down = np.zeros(wide.shape, np.int32)
+    for y in range(1, H):
+        up[y] = np.where(wide[y], up[y-1]+1, 0)
+    for y in range(H-2, -1, -1):
+        down[y] = np.where(wide[y], down[y+1]+1, 0)
+    return up, down
+
+
+def attach_stems(strip, notes):
+    up, down = runs_up_down(strip.binary)
+    width = strip.binary.shape[1]
+    for n in notes:
+        y = int(row(n.step))
+        options = []
+        for side, direction, table, bonus in ((1, 'up', up, .3), (-1, 'down', down, .3), (-1, 'up', up, 0), (1, 'down', down, 0)):
+            a, b = sorted((int(n.x+side*.35*S), int(n.x+side*.85*S)))
+            a, b = max(0, a), min(width-1, b)
+            if b <= a:
+                continue
+            start = y-int(.15*S)*(1 if direction == 'up' else -1)
+            length = table[start, a:b+1]
+            i = int(length.argmax())
+            columns = np.flatnonzero(length >= length[i]-1)
+            x = a+int(np.median(columns))
+            options.append((length[i]/S+bonus, direction, x, y-int(length[i]) if direction == 'up' else y+int(length[i])))
+        if not options:
+            continue
+        length, direction, x, tip = max(options)
+        if length >= 2.2:
+            n.stem, n.stem_x, n.tip = direction, x, tip
+    return notes
+
+
+def slab_count(strip, column, a, b, upward=True):
+    """Beams crossed by a vertical probe from the stem tip: thick runs in a row, a staff line is thinner."""
+    if not 0 <= column < strip.binary.shape[1]:
+        return 0
+    segment = strip.binary[max(0, a):min(H, b), column].astype(np.int8)
+    if not upward:
+        segment = segment[::-1]
+    edges = np.flatnonzero(np.diff(np.concatenate([[0], segment, [0]])))
+    count, last = 0, None
+    for s, e in zip(edges[::2], edges[1::2]):
+        length = e-s
+        if length < max(.3*S, strip.thickness+2):
+            continue
+        if s > (.95*S if last is None else last+.55*S):
+            break
+        count, last = count+max(1, int(round((length+.2*S)/(.75*S)))), e
+    return count
+
+
+def read_flags(strip, notes):
+    for n in notes:
+        if n.kind != 'black' or not n.stem:
+            continue
+        sign = 1 if n.stem == 'up' else -1
+        reach = max(1.*S, min(abs(row(n.step)-n.tip)-1.1*S, 2.5*S))
+        a, b = sorted((int(n.tip-sign*.4*S), int(n.tip+sign*reach)))
+        sides = {}
+        for side in (-1, 1):
+            counts = [slab_count(strip, int(n.stem_x+side*o*S), a, b, n.stem == 'up') for o in (.45, .6, .75, .9)]
+            sides[side] = sorted(counts)[1]
+        beams = max(sides.values())
+        flags = []
+        for k in (1, 2, 3):
+            name = f'flag_{n.stem}_{k}'
+            score = max(best_in(strip, name, n.tip+d, n.stem_x-3, n.stem_x+int(1.9*S), 3)[0] for d in (0,))
+            flags.append((score, k))
+        flags.sort(reverse=True)
+        if sides[-1] == 0 and flags[0][0] > .6:
+            n.flags, n.flag_margin = flags[0][1], flags[0][0]-flags[1][0]
+        else:
+            n.flags = min(3, beams)
+            spread = [slab_count(strip, int(n.stem_x+s*o*S), a, b, n.stem == 'up') for s in (-1, 1) for o in (.45, .75) if sides[s] == beams]
+            n.flag_margin = 1. if spread and all(v == beams for v in spread) else .1
+    return notes
+
+
+def without_lines(strip):
+    out = strip.binary.copy()
+    limit = strip.thickness+2
+    for line in range(-PAD+1, PAD+4):
+        y = TOP+line*S
+        for x in np.flatnonzero(out[y-1:y+2].any(0)):
+            column = out[max(0, y-6):y+7, x]
+            c = 6
+            if not column[c]:
+                near = [i for i in (c-1, c+1) if column[i]]
+                if not near:
+                    continue
+                c = near[0]
+            a = b = c
+            while a > 0 and column[a-1]:
+                a -= 1
+            while b < len(column)-1 and column[b+1]:
+                b += 1
+            if b-a+1 <= limit:
+                out[max(0, y-6)+a:max(0, y-6)+b+1, x] = False
+    return out
+
+
+def small_dots(bare):
+    count, _, stats, centres = cv2.connectedComponentsWithStats(bare.astype(np.uint8), connectivity=8)
+    dots = []
+    for (x, y, w, h, area), (cx, cy) in zip(stats[1:], centres[1:]):
+        if .2*S <= w <= .62*S and .2*S <= h <= .62*S and area >= .55*w*h:
+            dots.append((float(cx), float(cy)))
+    return dots
+
+
+def attach_dots(notes, rests, dots, bars):
+    used = set()
+    repeat = {i for i, (x, y) in enumerate(dots) for b in bars if abs(x-b) < 1.3*S and abs(y-row(5)) < .3*S or
+              abs(x-b) < 1.3*S and abs(y-row(3)) < .3*S}
+    # A repeat sign always has both of its dots.
+    repeat = {i for i in repeat if any(j != i and abs(dots[j][0]-dots[i][0]) < .3*S and abs(abs(dots[j][1]-dots[i][1])-S) < .3*S for j in repeat)}
+    for n in sorted(notes, key=lambda n: -n.x):
+        edge = n.x+.62*S
+        wanted = [n.step] if n.step % 2 else [n.step+1, n.step-1]
+        for number in range(2):
+            hit = next((i for i, (x, y) in enumerate(dots) if i not in repeat and (i, n.step) not in used and
+                        edge+.05*S < x < edge+(1.15 if not number else .8)*S and any(abs(y-row(w)) < .28*S for w in wanted)), None)
+            if hit is None:
+                break
+            used.add((hit, n.step))
+            n.dots += 1
+            edge = dots[hit][0]
+    for r in rests:
+        hit = [i for i, (x, y) in enumerate(dots) if i not in repeat and r['x1']+.05*S < x < r['x1']+1.1*S and abs(y-row(5)) < .3*S]
+        r['dots'] = min(1, len(hit))
+
+
+def attach_accidentals(strip, notes, left, bars):
+    """An accidental stands just before its head, after any earlier head or bar line."""
+    fences = sorted([b['end']+3 for b in bars]+[left])
+    for n in notes:
+        x1 = n.x-.55*S
+        left = max([f for f in fences if f < n.x-.9*S], default=left)
+        left = max([left]+[o.x+.55*S for o in notes if o.x < n.x-1.1*S and abs(o.step-n.step) < 5])
+        if x1-left < .5*S:
+            continue
+        best = (0, None)
+        for name, value in (('acc_sharp', 1), ('acc_flat', -1), ('acc_natural', 0), ('acc_dsharp', 2), ('acc_dflat', -2)):
+            score, x, w = best_in(strip, name, row(n.step), max(left, x1-2.6*S), x1+3, 2, ledger_rows(n.step))
+            gap = x1-(x+w)
+            if gap > 1.5*S:
+                score -= .1
+            if score > best[0]:
+                best = (score, value)
+        if best[0] > .68:
+            n.alter = best[1]
+
+
+def is_stem(strip, note, x):
+    """A stem leaves its head on one side only, a bar line also runs past it on the other."""
+    if not note.stem or abs(note.stem_x-x) > .35*S:
+        return False
+    y = row(note.step)
+    a, b = (y+.65*S, TOP+4*S) if note.stem == 'up' else (TOP, y-.65*S)
+    if b-a < .8*S:
+        return True
+    columns = strip.binary[int(a):int(b)+1, max(0, int(x)-1):int(x)+2]
+    return columns.any(1).mean() < .9
+
+
+def find_bars(strip, notes, x0):
+    solid = strip.binary[TOP:TOP+4*S+1]
+    cover = solid.mean(0)
+    above = strip.binary[TOP-int(.7*S):TOP-int(.3*S)].mean(0)
+    below = strip.binary[TOP+4*S+int(.3*S):TOP+4*S+int(.7*S)].mean(0)
+    columns = np.flatnonzero(cover > .94)
+    groups = np.split(columns, np.flatnonzero(np.diff(columns) > 2)+1) if len(columns) else []
+    bars = []
+    for g in groups:
+        x = float(g.mean())
+        if x < x0 or len(g) > .8*S:
+            continue
+        if any(is_stem(strip, n, x) for n in notes):
+            continue
+        connected = above[g].mean() > .8 or below[g].mean() > .8
+        bars.append(dict(x=x, width=len(g), connected=bool(connected)))
+    merged = []
+    for b in bars:
+        if merged and b['x']-merged[-1]['x'] < 1.1*S:
+            merged[-1]['end'] = b['x']
+        else:
+            merged.append(dict(b, end=b['x']))
+    return merged
+
+
+def find_rests(strip, notes, bars, x0):
+    x1 = strip.ink.shape[1]
+    busy = np.zeros(x1, bool)
+    for n in notes:
+        busy[max(0, int(n.x-.7*S)):int(n.x+.7*S)] = True
+        if n.stem:
+            busy[max(0, n.stem_x-2):n.stem_x+3] = True
+    found = []
+    for name, value, step, threshold in (('rest_quarter', 'quarter', 4, .6), ('rest_8', '8', 4, .66), ('rest_16', '16', 4, .66),
+                                         ('rest_32', '32', 4, .7), ('rest_half', 'half', 4, .74), ('rest_whole', 'whole', 6, .74)):
+        score, width = correlate(strip, name, row(step), x0, None, 2)
+        peak = (score > threshold) & (score >= cv2.dilate(score[None], np.ones((1, 9), np.uint8))[0])
+        for i in np.flatnonzero(peak):
+            a, b = x0+int(i), x0+int(i)+int(width[i])
+            if busy[a:b].any() or any(a-2 <= m['x'] <= b+2 for m in bars):
+                continue
+            if name in ('rest_half', 'rest_whole'):
+                y = int(row(step)-.27*S if name == 'rest_half' else row(step)+.27*S)
+                inside = strip.ink[y-2:y+3, a+3:b-3].mean()
+                other = int(row(step)+.27*S if name == 'rest_half' else row(step)-.27*S)
+                if inside < .85 or strip.ink[other-1:other+2, a+3:b-3].mean() > .5:
+                    continue
+            found.append(dict(score=float(score[i]), kind=value, x=(a+b)/2, x0=a, x1=b, dots=0))
+    found.sort(key=lambda r: -r['score'])
+    kept = []
+    for r in found:
+        if all(r['x1'] < o['x0'] or r['x0'] > o['x1'] for o in kept):
+            kept.append(r)
+    return sorted(kept, key=lambda r: r['x'])
+
+
+# ---------------------------------------------------------------- music
+def spell(step, clef):
+    """Letter and octave of a staff step (0 is the bottom line)."""
+    base = {'G': 4*7+4-2, 'F': 3*7+3-6, 'C': 4*7-clef['step']}[clef['sign']]
+    index = base+step+7*clef.get('octave', 0)
+    return LETTERS[index % 7], index//7
+
+
+def dotted(value, dots):
+    return value*(2-Fraction(1, 2**dots))
+
+
+def group_chords(notes):
+    groups = []
+    for n in sorted(notes, key=lambda n: n.x):
+        for g in reversed(groups[-3:]):
+            same_stem = n.stem and g[0].stem == n.stem and abs(n.stem_x-g[0].stem_x) <= .35*S
+            stacked = not n.stem and not g[0].stem and abs(n.x-g[0].x) < .5*S and n.kind == g[0].kind
+            if same_stem or stacked:
+                g.append(n)
+                break
+        else:
+            groups.append([n])
+    return groups
+
+
+def choices(symbol):
+    """Reading and its plausible alternatives with a cost: only what the evidence leaves open."""
+    out = [(0., symbol['base'], symbol['dots'])]
+    if symbol['rest']:
+        if symbol['kind'] in ('8', '16'):
+            out.append((1.2, VALUES['16' if symbol['kind'] == '8' else '8'], symbol['dots']))
+        out.append((1.3, symbol['base'], 1-min(1, symbol['dots'])))
+        return out
+    if symbol['kind'] == 'black':
+        now = symbol['flags']
+        for k in (now-1, now+1):
+            if 0 <= k <= 3:
+                out.append((.8 if symbol['flag_margin'] < .15 else 1.5, VALUES[SHORT[k]], symbol['dots']))
+    if symbol['kind'] == 'half' and symbol['stem'] is None:
+        out.append((.8, VALUES['whole'], symbol['dots']))
+    if symbol['kind'] == 'whole':
+        out.append((1., VALUES['half'], symbol['dots']))
+    out.append((1.1, symbol['base'], 1-min(1, symbol['dots'])))
+    return out
+
+
+def balance(symbols, target, edge=False):
+    """Durations filling the bar. At most two alternative readings, and only a clearly cheapest one.
+
+    A pickup or a final bar may be short on purpose, so it is never stretched to fit."""
+    lists = [choices(s) for s in symbols]
+    first = [o[0] for o in lists]
+    total = sum((dotted(v, d) for _, v, d in first), Fraction())
+    if total == target:
+        return [dotted(v, d) for _, v, d in first], [], 'complete'
+    if edge and total < target:
+        return [dotted(v, d) for _, v, d in first], [], 'partial'
+    results = []
+    for size in (1, 2):
+        for places in combinations(range(len(symbols)), size):
+            def walk(i, cost, total, picked):
+                if i == len(places):
+                    if total == target:
+                        results.append((cost, dict(picked)))
+                    return
+                p = places[i]
+                base = dotted(*first[p][1:])
+                for c, v, d in lists[p][1:]:
+                    walk(i+1, cost+c, total-base+dotted(v, d), picked+[(p, dotted(v, d))])
+            walk(0, 0., total, [])
+        if results:
+            break
+    results.sort(key=lambda r: r[0])
+    if results and (len(results) == 1 or results[1][0]-results[0][0] > .45):
+        chosen = results[0][1]
+        return [chosen.get(i, dotted(*first[i][1:])) for i in range(len(symbols))], sorted(chosen), 'deduced'
+    return [dotted(v, d) for _, v, d in first], [], 'to_review'
+
+
+def read_staff(gray, staff, above, below, first):
+    strip = rectify(gray, staff, above, below)
+    clef, fifths, meter, header = read_header(strip, first)
+    left = header+int(.25*S)
+    notes = find_heads(strip, left, strip.ink.shape[1])
+    attach_stems(strip, notes)
+    notes = [n for n in notes if n.stem or n.kind != 'black' and (n.kind == 'whole' or n.score > .8)]
+    for n in notes:
+        if n.kind == 'half' and not n.stem:
+            n.kind = 'whole'
+        elif n.kind == 'whole' and n.stem:
+            n.kind = 'half'
+    bars = find_bars(strip, notes, left)
+    notes = [n for n in notes if all(abs(n.x-b['x']) > .35*S for b in bars)]
+    read_flags(strip, notes)
+    rests = find_rests(strip, notes, bars, left)
+    attach_dots(notes, rests, small_dots(without_lines(strip)), [b[k] for b in bars for k in ('x', 'end')])
+    attach_accidentals(strip, notes, header, bars)
+    return dict(strip=strip, clef=clef, fifths=fifths, meter=meter, notes=notes, rests=rests, bars=bars, header=header)
+
+
+def to_symbols(read):
+    items = []
+    for g in group_chords(read['notes']):
+        lead = g[0]
+        base = VALUES[SHORT[lead.flags]] if lead.kind == 'black' else VALUES[lead.kind]
+        items.append(dict(x=float(np.mean([n.x for n in g])), rest=False, kind=lead.kind, flags=lead.flags, stem=lead.stem,
+                          flag_margin=lead.flag_margin, base=base, dots=max(n.dots for n in g), notes=sorted(g, key=lambda n: n.step)))
+    for r in read['rests']:
+        items.append(dict(x=r['x'], rest=True, kind=r['kind'], base=VALUES[r['kind']], dots=r['dots'], stem=None, flags=0, flag_margin=1.))
+    return sorted(items, key=lambda i: i['x'])
+
+
+def read_measures(read, meter, opening=True, closing=True):
+    """Split one staff at its bar lines and check each bar against the meter."""
+    clef, fifths = read['clef'], read['fifths']
+    signature = dict.fromkeys(SHARPS[:fifths], 1) if fifths > 0 else dict.fromkeys(FLATS[:-fifths], -1)
+    target = Fraction(4*meter[0], meter[1])
+    items = to_symbols(read)
+    edges = [-1]+[b['x'] for b in read['bars']]+[10**9]
+    out = []
+    spans = [(a, b, [i for i in items if a < i['x'] < b]) for a, b in zip(edges, edges[1:])]
+    spans = [s for s in spans if s[2]]
+    for number, (a, b, inside) in enumerate(spans):
+        # Two stems pointing apart at the same place: two voices. Not read here, sent to review.
+        voices = any(q['x']-p['x'] < .9*S and not p['rest'] and not q['rest'] and p['stem'] != q['stem'] for p, q in zip(inside, inside[1:]))
+        if len(inside) == 1 and inside[0]['rest'] and inside[0]['kind'] == 'whole':
+            durations, changed, status = [target], [], 'complete'
+        else:
+            edge = number == 0 and opening or number == len(spans)-1 and closing
+            durations, changed, status = balance(inside, target, edge)
+        if voices:
+            status = 'to_review'
+        accidentals, events, t = {}, [], Fraction()
+        for index, (item, duration) in enumerate(zip(inside, durations)):
+            pitches = []
+            for n in item.get('notes', ()):
+                letter, octave = spell(n.step, clef)
+                if n.alter is not None:
+                    accidentals[letter, octave] = n.alter
+                pitches.append(dict(step=letter, octave=octave, alter=accidentals.get((letter, octave), signature.get(letter, 0)),
+                                    written=n.alter is not None))
+            x, y = read['strip'].to_image(item['x'], row(item['notes'][0].step) if item.get('notes') else row(4))
+            events.append(dict(start=t, duration=duration, pitches=pitches, x=round(x, 1), y=round(y, 1), deduced=index in changed))
+            t += duration
+        out.append(dict(events=events, total=t, status=status, end=read['strip'].to_image(min(b, read['strip'].ink.shape[1]-1), 0)[0]))
+    return out
+
+
+def read_page(gray, staves, systems=None):
+    """Read every staff. `systems` groups staff indices that sound together."""
+    gray = clean(gray)
+    systems = systems or [[i] for i in range(len(staves))]
+    edges = [-1e9]+[(a.lines_y[-1]+b.lines_y[0])/2 for a, b in zip(staves, staves[1:])]+[1e9]
+    lines, meter = {}, None
+    for number, system in enumerate(systems):
+        for place, index in enumerate(system):
+            read = read_staff(gray, staves[index], edges[index], edges[index+1], number == 0)
+            meter = meter or read['meter']
+            lines.setdefault(place, []).append((index, read))
+    known = meter or (4, 4)
+    parts = []
+    for place in sorted(lines):
+        measures, headers = [], []
+        for number, (index, read) in enumerate(lines[place]):
+            headers.append(dict(staff=index, clef={k: v for k, v in read['clef'].items() if k in ('sign', 'step', 'octave', 'assumed')}, fifths=read['fifths']))
+            measures.extend(dict(m, staff=index) for m in read_measures(read, known, number == 0, number == len(lines[place])-1))
+        parts.append(dict(headers=headers, measures=measures))
+    return dict(meter=known, meter_read=meter is not None, parts=parts)

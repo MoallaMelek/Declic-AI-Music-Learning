@@ -1,0 +1,29 @@
+# Journal d'ingénierie · mission autonome du 22 décembre 2026
+
+Rédigé par Claude. Un seul auteur, aucun sous-agent, aucune dépense, aucun entraînement.
+
+## État de départ vérifié
+- 114/114 empreintes de `transfer-20261222` valides (le manifeste est en CRLF, à normaliser avant `sha256sum -c`).
+- Neuf fichiers OMR en attente identiques entre `transfer-20261222/pending` et ce dépôt.
+- Original `pupitre` propre à 82b57a8, bases `learning.sqlite` 28814117… et `events.sqlite` c3ada678… inchangées.
+- `cf18.exe` est octet pour octet le cloudflared officiel 2026.12.2 (empreinte publiée par GitHub).
+
+## Environnement de travail
+- Le terminal disponible est une VM Linux sur ce PC (4 CPU, 4 Go). Pas de terminal Windows : saisie clavier bloquée par l'outil, clics autorisés.
+- Clone de travail dans la VM, poids lus depuis `stage/runtime`, rien n'est envoyé hors du PC. Les pages de test Bach ont été affichées pour contrôle visuel.
+
+## Décisions
+- **homr** (AGPL avec permission application, poids CC BY-SA 4.0) : code et poids téléchargés dans la VM, jamais exécuté. Le mode automatique a refusé l'exécution deux fois. En attente d'un accord explicite de Melek.
+- **Lecteur classique DÉCLIC** (`axis7/atelier/optical_reader.py`) : complète le travail OMR de l'équipe, ne le remplace pas. Gabarits fixes issus de polices musicales libres, aucune valeur ajustée par apprentissage.
+
+## Mesures OMR (développement, pas une évaluation finale)
+Voir la suite du journal pour le jeu de test tenu à l'écart (découpage par empreinte du nom d'œuvre, `scripts/omr_corpus.py`).
+
+| Étape | Notes hauteur + durée | Pages parfaites |
+|---|---:|---:|
+| Décodeur d'origine | 0 région acceptée | 0 |
+| Premier passage du lecteur, 40 œuvres | 91,6 % | 14/40 |
+| Corrections géométriques | 98,2 % | 33/40 |
+
+## Défauts trouvés et corrigés
+1. `mxl.py` refusait 20 % des partitions courantes (limite de 500 ko décompressés) et tout fichier UTF-16.
