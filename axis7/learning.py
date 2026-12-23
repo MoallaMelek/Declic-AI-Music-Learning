@@ -107,6 +107,13 @@ def _prepare(conn, path):
       CREATE INDEX IF NOT EXISTS coordination_learner ON coordination_analyses(learner, created_at);
       CREATE TABLE IF NOT EXISTS fusion_reports(analysis_id TEXT PRIMARY KEY REFERENCES coordination_analyses(id) ON DELETE CASCADE,
         learner TEXT NOT NULL, computed_at TEXT NOT NULL, cutoff TEXT NOT NULL, version TEXT NOT NULL, report TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS songs(id TEXT PRIMARY KEY, learner TEXT NOT NULL REFERENCES learners(id) ON DELETE CASCADE,
+        created_at TEXT NOT NULL, title TEXT NOT NULL, meter INTEGER NOT NULL, bpm REAL NOT NULL, notes TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS songs_learner ON songs(learner, created_at);
+      CREATE TABLE IF NOT EXISTS plays(id TEXT PRIMARY KEY, learner TEXT NOT NULL REFERENCES learners(id) ON DELETE CASCADE,
+        created_at TEXT NOT NULL, song TEXT NOT NULL, title TEXT NOT NULL, mode TEXT NOT NULL, heard INTEGER NOT NULL,
+        total INTEGER NOT NULL, report TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS plays_learner ON plays(learner, created_at);
     ''')
     # Whether the neural estimate was on screen before the answer (exposed vs unexposed observations).
     conn.execute('''CREATE TABLE IF NOT EXISTS mm_predictions(item_id TEXT PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
@@ -1013,6 +1020,8 @@ def export(learner_id: str):
                  for r in conn.execute('SELECT * FROM coordination_analyses WHERE learner=? ORDER BY created_at', (learner_id,))]
         atelier = [json.loads(r['report']) for r in conn.execute(
             'SELECT report FROM atelier WHERE learner=? ORDER BY created_at', (learner_id,))]
+        from .morceaux.api import export as export_songs
+        songs = export_songs(conn, learner_id)
         fusion = [json.loads(r['report']) for r in
                   conn.execute('SELECT report FROM fusion_reports WHERE learner=? ORDER BY cutoff', (learner_id,))]
     vocab = [s['id'] for s in cat.SKILLS]
@@ -1023,7 +1032,7 @@ def export(learner_id: str):
     return {'schema': 'declic-learner-export-v1', 'learner': {'id': learner_id, 'name': learner['name']},
             'skill_vocabulary': vocab, 'item_vocabulary': items,
             'attempts': [{k: h[k] for k in ('exercise', 'level', 'skill', 'correct', 'score', 'answered_at', 'created_at', 'response_ms')} | {'prediction': h['prediction'], 'neural_shadow': neural.get(h['id']), 'multimodal': multimodal.get(h['id'])} for h in history],
-            'atelier': atelier,
+            'atelier': atelier, 'morceaux': songs,
               'o08_prepared_rows': rows, 'encode_check': check, 'neural_model': dl_shadow.model_card(),
             'coordination_features': {'status': 'enregistrées, non utilisées par un modèle de progression : aucune validation longitudinale',
                                       'takes': takes},

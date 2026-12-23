@@ -290,6 +290,9 @@ app.add_middleware(O08BodyLimit,max_bytes=66_000_000,prefixes=('/api/ensemble',)
 from .atelier.api import router as _atelier_router
 app.include_router(_atelier_router)
 app.add_middleware(O08BodyLimit,max_bytes=49_100_000,prefixes=('/api/atelier',),label='Atelier')
+from .morceaux.api import router as _songs_router
+app.include_router(_songs_router)
+app.add_middleware(O08BodyLimit,max_bytes=8_200_000,prefixes=('/api/morceaux',),label='Morceaux')
 app.mount('/web',StaticFiles(directory=ROOT/'web'),name='web')
 # Outermost layer: loopback Host only, and no write from another site's page (axis7/local_guard.py).
 from .local_guard import LocalOnly

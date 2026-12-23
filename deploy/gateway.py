@@ -131,7 +131,7 @@ class Gate:
             return await run()
         admission=method=='POST' and (
             path.rstrip('/') in ('/api/coordination/analyses','/api/ensemble/analyses')
-            or re.fullmatch(r'/api/atelier/[^/]+/(jobs|scan|live)/?',path))
+            or re.fullmatch(r'/api/atelier/[^/]+/(jobs|scan|live)/?|/api/morceaux/[^/]+/[^/]+/ecoute/?',path))
         if admission and self.busy and self.busy():
             return await refuse(429)
         limit=self.heavy if admission or path.startswith(('/api/coordination','/api/ensemble')) else self.uploads
@@ -139,7 +139,7 @@ class Gate:
             return await refuse(429)
         async with limit:
             # O08BodyLimit consumes these uploads before dispatching the route.
-            if not path.startswith(('/api/atelier','/api/coordination','/api/ensemble')):
+            if not path.startswith(('/api/atelier','/api/morceaux','/api/coordination','/api/ensemble')):
                 return await run()
             deadline=time.monotonic()+self.upload_seconds
             expired=False

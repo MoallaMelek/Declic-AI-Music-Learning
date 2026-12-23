@@ -217,6 +217,24 @@ def compare_coordination(output, reference):
         output['missing'].append('GraphNet indisponible. La transcription reste exploitable.')
 
 
+def follow_song(options):
+    import numpy as np
+    import soundfile as sf
+    from axis7.atelier import follow
+    try:
+        x, rate = sf.read('clip', dtype='float32', always_2d=True)
+    except (RuntimeError, ValueError) as exc:
+        raise Refusal('Enregistrement illisible. Recommence la prise.') from exc
+    if not 8000 <= rate <= 96000 or len(x) > 185*rate:
+        raise Refusal('Enregistrement trop long : trois minutes au maximum.')
+    progress('Écoute de ton morceau')
+    try:
+        found = follow.follow(np.nan_to_num(x.mean(1)), rate, options['notes'])
+    except ValueError as exc:
+        raise Refusal(str(exc)) from exc
+    return dict(found, mode='follow', source_sha256=hashlib.sha256(Path('clip').read_bytes()).hexdigest())
+
+
 def analyse(options):
     if options['mode']=='optical':
         from axis7.atelier import optical
@@ -326,9 +344,9 @@ def main():
     progress('Préparation des modèles')
     os.environ.setdefault('OPENCV_IO_MAX_IMAGE_PIXELS','2073600')
     options=json.loads(Path('options.json').read_text(encoding='utf8'))
-    if options['mode']=='optical' and not options.get('detail'):
-        # The page reader needs no neural network: do not pay for loading one.
-        output=analyse(options)
+    if options['mode']=='follow' or options['mode']=='optical' and not options.get('detail'):
+        # Neither the page reader nor the song listener needs a neural network: do not pay for loading one.
+        output=follow_song(options) if options['mode']=='follow' else analyse(options)
         output['elapsed_s']=round(time.monotonic()-started,2)
         Path('result.json').write_text(json.dumps(output,allow_nan=False),encoding='utf8')
         return

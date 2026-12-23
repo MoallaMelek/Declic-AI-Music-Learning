@@ -188,6 +188,8 @@ def run(token,job,files,options):
                 result['demonstration']=True
             result.update(learner_id=job['learner'],id=job['id'],created_at=job['created_at'],title=job['title'],
                           schema='declic-atelier-v1',session=job['id'],attempt=1,graded=False)
+            if 'after' in job:
+                job['after'](result)
             job.update(result=result,state='ready')
     except Exception as exc:
         logger.warning('Atelier failure %s',type(exc).__name__)
@@ -420,7 +422,7 @@ def archive(learner:str,token:str):
     if job['state']!='ready':
         raise HTTPException(409,'Analyse non terminée.')
     report=job['result']
-    if report['mode']=='optical':
+    if report['mode'] in ('optical','follow'):
         raise HTTPException(422,'Cette lecture provisoire reste temporaire.')
     with learning.connect(write=True) as db:
         learning._learner(db,learner)
@@ -496,7 +498,7 @@ def remove(learner:str,uid:str):
 def export(learner:str,source:Literal['history','jobs'],uid:str,ext:Literal['mid','musicxml','json']):
     check_profile(learner)
     report=stored(learner,uid) if source=='history' else owned(learner,uid).get('result')
-    if not report or report.get('mode')=='optical' or (ext!='json' and not report.get('notes')):
+    if not report or report.get('mode') in ('optical','follow') or (ext!='json' and not report.get('notes')):
         raise HTTPException(404,'Export indisponible.')
     payload={'mid':lambda:score.midi(report['notes'],report.get('instrument')),
              'musicxml':lambda:report['engraving']['xml'].encode('utf8') if 'engraving' in report else
