@@ -412,7 +412,7 @@
               }
               await new Promise(resolve=>setTimeout(resolve,110));
             }
-          } catch (e) { if (gen === current) say('La caméra s’est arrêtée. Vérifie qu’elle est autorisée, puis réessaie.', true); }
+          } catch (e) { if (gen === current) say(({NotAllowedError: 'La caméra n’est pas autorisée. Touche le cadenas à côté de l’adresse de la page, autorise-la, puis réessaie.', NotFoundError: 'Je ne trouve pas de caméra sur cet appareil. Tu peux choisir une vidéo.', NotReadableError: 'La caméra est déjà utilisée par une autre application. Ferme-la, puis réessaie.'})[e.name] || (/fetch|network/i.test(e.message) ? 'La connexion s’est coupée. Réessaie.' : e.message), true); }
           finally { if (gen === current) { stopCamera(); camera.disabled = clip.disabled = false; camera.textContent = 'Allumer la caméra'; preview.replaceChildren(); preview.hidden = true; } }
         }, 'btn btn-primary btn-big');
         return camera;
