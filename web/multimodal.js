@@ -5,6 +5,7 @@
 (() => {
   const $ = id => document.getElementById(id);
   let generation = 0;      // incrémenté à chaque nouvelle sélection : les réponses périmées sont ignorées
+  let recordings = true;   // les enregistrements de l'étude ne sont pas dans toutes les copies
   let current = null;      // dernière réponse valide /learner, utilisée par « Révéler »
   const previewInfo = {};  // infos d'aperçu de partition, par fragment
 
@@ -208,8 +209,7 @@
 
   async function showScore(fragment, version) {
     $('score-title').textContent = `${fragment} · partition publiée`;
-    $('score-link').href = `/api/multimodal/score/${fragment}`;
-    $('score-preview').src = `/api/multimodal/score-preview/${fragment}`;
+    $('score-preview').hidden = true; $('score-link').hidden = true;
     $('score-caption').textContent = 'Chargement de l’aperçu…';
     try {
       previewInfo[fragment] ??= await get(`/api/multimodal/score-preview-info/${fragment}`);
@@ -217,7 +217,8 @@
       const info = previewInfo[fragment];
       $('score-caption').textContent = info.available
         ? `Page 1/${info.page_count} · image PNG rendue depuis le PDF original (${info.renderer}). Aperçu visuel : ce n’est pas une sortie OMR.`
-        : 'Aperçu indisponible : ouvrir le PDF original.';
+        : 'La partition publiée n’est pas incluse dans cette version.';
+      if (info.available) { $('score-preview').src = `/api/multimodal/score-preview/${fragment}`; $('score-link').href = `/api/multimodal/score/${fragment}`; $('score-preview').hidden = $('score-link').hidden = false; }
     } catch (e) {
       if (version === generation) $('score-caption').textContent = `Aperçu indisponible (${e.message}).`;
     }
@@ -268,10 +269,10 @@
       trace(f);
       const last = d.profile.history.at(-1);
       $('audio-title').textContent = `${last.key} · dernier essai visible`;
-      $('audio').src = `/api/multimodal/audio/${encodeURIComponent(last.key)}`;
+      if (recordings) $('audio').src = `/api/multimodal/audio/${encodeURIComponent(last.key)}`; else { $('audio').hidden = true; $('audio-duration').textContent = 'Enregistrement d’étude non inclus dans cette version.'; }
       const expert = `${Number(d.fragment.slice(1)) <= 2 ? 'First' : 'Second'}_Violin_${d.fragment}_Audio`;
       $('expert-title').textContent = `${expert} · enregistrement expert, pas un apprenant`;
-      $('expert-audio').src = `/api/multimodal/audio/${expert}`;
+      if (recordings) $('expert-audio').src = `/api/multimodal/audio/${expert}`; else { $('expert-audio').hidden = true; $('expert-duration').textContent = 'Enregistrement d’étude non inclus dans cette version.'; }
       $('score-features').replaceChildren(tab(['Contexte initial vérifié (PDF)', 'Valeur'], [
         ['Mesure', d.reference.initial_meter.join('/')], ['Armure (quintes)', d.reference.initial_key_fifths],
         ['Partie de violon', d.reference.part_rank], ['Pages', d.reference.pages],
@@ -302,7 +303,7 @@
   ['learner', 'condition', 'information', 'cutoff'].forEach(id => $(id).addEventListener('change', update));
   for (const [audio, label] of [['audio', 'audio-duration'], ['expert-audio', 'expert-duration']]) {
     $(audio).addEventListener('loadedmetadata', () => { $(label).textContent = `Durée : ${minutes($(audio).duration)}`; });
-    $(audio).addEventListener('error', () => { if ($(audio).getAttribute('src')) $(label).textContent = 'Audio illisible dans ce navigateur.'; });
+    $(audio).addEventListener('error', () => { if ($(audio).getAttribute('src')) $(label).textContent = 'Enregistrement d’étude non inclus dans cette version.'; });
   }
 
   // ---------- états des producteurs, lus depuis les données actives ----------
@@ -384,6 +385,7 @@
   (async () => {
     try {
       const d = await get('/api/multimodal/overview');
+      recordings = d.recordings_included !== false;
       $('overview').replaceChildren();
       [[d.participants.length, 'participants réels'], [d.attempts, 'essais / audios décodés'], [d.transitions, 'transitions futures'],
        [d.invalid_PD_roi, 'ROI non finies masquées']].forEach(([n, label]) => {

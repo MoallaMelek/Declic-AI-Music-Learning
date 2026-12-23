@@ -74,7 +74,7 @@ def overview():
     results=json.loads(p.read_text()) if p.exists() else {'status':'not_complete','primary':[]}
     return {'dataset':d['dataset'],'participants':sorted({s['learner'] for s in d['sequences']}),
             'attempts':d['attempts'],'sequences':len(d['sequences']),'transitions':d['transitions'],
-            'audio_fully_decoded':sum(r['audio']['fully_decoded'] for s in d['sequences'] for r in s['rows']),
+            'recordings_included':(paths()[0]/'audio').is_dir(),'audio_fully_decoded':sum(r['audio']['fully_decoded'] for s in d['sequences'] for r in s['rows']),
             'expert_recordings':len(d['experts']),'invalid_PD_roi':d['invalid_PD_roi'],
             'references':d['references'],'results':results,'limits':d['limitations'],
             'producers':producer_states(d),'active':active_state(),
@@ -108,6 +108,7 @@ def audio(key:str):
     allowed={r['key']:r['audio']['file'] for s in d['sequences'] for r in s['rows']}
     allowed.update({Path(x['file']).stem:x['file'] for x in d['experts']})
     if key not in allowed:raise HTTPException(404,'Unknown recording identity')
+    if not (root/'audio'/allowed[key]).is_file():raise HTTPException(404,'Recording not included in this copy')
     return FileResponse(root/'audio'/allowed[key],media_type='audio/wav',headers={'Cache-Control':'private, max-age=3600'})
 
 

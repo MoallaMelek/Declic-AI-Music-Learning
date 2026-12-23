@@ -129,7 +129,7 @@
         v.g.classList.toggle('is-selected', selected === n.k);
         const from = v.r, to = n.r; v.cancel();
         v.cancel = tween(created ? 700 : 450, t => {
-          const r = from + (to - from) * t; v.r = r;
+          const r = Math.max(0, from + (to - from) * t); v.r = r;
           v.core.setAttribute('r', r.toFixed(2)); v.glow.setAttribute('r', (r * 1.9 + 4).toFixed(2));
           v.halo.setAttribute('r', (r + 7).toFixed(2)); v.ring.setAttribute('r', (r + 5).toFixed(2));
           v.sel.setAttribute('r', (r + 11).toFixed(2));

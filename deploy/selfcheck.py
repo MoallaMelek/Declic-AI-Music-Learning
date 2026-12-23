@@ -63,15 +63,26 @@ def examine(run, root, probe=None):
         steps['reactivite_ms'] = dict(mediane=round(statistics.median(times), 1), max=round(max(times), 1))
         c.headers.update(origin)
         c.post('/api/learn/learners', json={'name': 'Test de contrôle'}).raise_for_status()
+        # Chromium leaves Origin out of some same-origin writes and only states the relation; both forms must pass, a foreign one must not.
+        bare = {k: v for k, v in c.headers.items() if k.lower() != 'origin'}
+        with httpx.Client(base_url=address, timeout=30, trust_env=False, cookies=c.cookies, headers=bare) as b:
+            probe_write = lambda site: b.post('/api/learn/learners', json={}, headers={'sec-fetch-site': site}).status_code
+            assert (probe_write('same-origin'), probe_write('cross-site')) == (422, 403)
+        # An analysis that silently switches itself off is a failure, even when every page still answers 200.
+        workshop = c.get('/api/atelier/status').json()
+        offers = dict(duo=c.get('/api/coordination/status').json()['available'], ensemble=c.get('/api/ensemble/status').json()['coordination']['available'],
+                      ateliers=not any(workshop['missing'].values()), partition=not workshop['optical_missing'], gravure=workshop['engraving'])
+        assert all(offers.values()), offers
+        steps['analyses_disponibles'] = offers
         learner = next(l['id'] for l in c.get('/api/learn/learners').json()['learners'] if l['name'] == 'Test de contrôle')
         base = '/api/atelier/'+learner
         try:
-            page = root/'web/assets/omr/exemple.png'
+            page = root/'web/assets/omr/exemple.jpg'
             if page.is_file():
                 r = c.post(base+'/scan', content=page.read_bytes())
                 r.raise_for_status()
                 result, seconds = wait_job(c, base+'/jobs/'+r.json()['token'])
-                steps['partition'] = dict(secondes=seconds, portees=result['review']['staves'])
+                steps['partition'] = dict(secondes=seconds, mesures=max(len(p['measures']) for p in result['reading']['parts']))
             if probe and probe.is_file():
                 r = c.post(base+'/jobs', data={'options': json.dumps(dict(mode='audio', instrument='piano', title='Contrôle'))},
                            files={'clip': ('controle.wav', probe.read_bytes(), 'audio/wav')})

@@ -75,7 +75,7 @@ STYLE = base64.b64encode(hashlib.sha256(re.search(r'<style>(.*?)</style>', PAGE,
 # `same-origin`, not `no-referrer`: with the latter, browsers send `Origin: null` with the login form.
 LOGIN_HEADERS = {'Cache-Control': 'no-store', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'DENY',
                  'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex, nofollow',
-                 'Content-Security-Policy': f"default-src 'none'; style-src 'sha256-{STYLE}'; form-action 'self'; "
+                 'Content-Security-Policy': f"default-src 'none'; style-src 'sha256-{STYLE}'; font-src data:; form-action 'self'; "
                                             "frame-ancestors 'none'; base-uri 'none'"}
 
 

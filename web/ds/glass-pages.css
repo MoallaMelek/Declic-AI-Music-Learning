@@ -270,3 +270,10 @@ dialog.fig-viewer img { display: block; width: 100%; height: auto; max-height: c
   .mode-card { padding-top: 104px; }
   .mode-icon { width: 60px; height: 60px; border-radius: 18px; }
 }
+
+/* Partition : entrée par la photo */
+.scan-hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(220px, 1fr); gap: clamp(18px, 3vw, 40px); align-items: center; margin-bottom: 24px; }
+.scan-hero h2 { margin: 0 0 8px; }
+.scan-hero p { margin: 0 0 18px; max-width: 52ch; }
+.scan-hero img { width: 100%; height: auto; aspect-ratio: 5 / 3; object-fit: cover; object-position: 18% 40%; border-radius: 16px; }
+@media (max-width: 760px) { .scan-hero { grid-template-columns: 1fr; } .scan-hero img { order: -1; aspect-ratio: 5 / 2; } }

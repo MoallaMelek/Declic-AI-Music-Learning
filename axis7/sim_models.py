@@ -138,7 +138,7 @@ def train_gru(data, splits, out_dir, *, seed=42, hidden=48, context=64, batch_si
 
 
 def load_gru(folder):
-    saved = torch.load(Path(folder) / 'model.pt', map_location='cpu', weights_only=False)
+    saved = torch.load(Path(folder) / 'model.pt', map_location='cpu', weights_only=True)
     cfg = {**saved['config'], 'model_sha256': hashlib.sha256((Path(folder) / 'model.pt').read_bytes()).hexdigest()}
     model = ct.model_for('enhanced_gru', cfg['K'], cfg['items'], cfg['hidden'], cfg['context'])
     model.load_state_dict(saved['state_dict']); model.eval()
