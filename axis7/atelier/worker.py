@@ -350,7 +350,26 @@ def main():
     Path('result.json').write_text(json.dumps(output,allow_nan=False),encoding='utf8')
 
 
+def wait_for_folder():
+    """Load the heavy libraries first, then receive one folder. A closed pipe means nobody needs us."""
+    import numpy, cv2, torch, torchaudio, scipy.signal  # noqa: F401
+    torch.set_num_threads(2)
+    line=sys.stdin.readline()
+    if not line.strip():
+        sys.exit(0)
+    os.chdir(json.loads(line))
+
+
 if __name__=='__main__':
+    if sys.argv[1:]==['--wait']:
+        os.environ.setdefault('OPENCV_IO_MAX_IMAGE_PIXELS','2073600')
+        try:
+            wait_for_folder()
+        except ImportError:
+            line=sys.stdin.readline()
+            if not line.strip():
+                sys.exit(0)
+            os.chdir(json.loads(line))
     try:
         main()
     except Refusal as exc:

@@ -12,6 +12,15 @@ import time
 from starlette.responses import PlainTextResponse
 
 
+def same_site_write(values,origin):
+    """A write must come from our own page. Recent browsers may omit Origin on same-origin requests, and then
+    state Sec-Fetch-Site instead, a header no other site can set. A wrong or `null` Origin is always refused."""
+    stated=values(b'origin')
+    if stated:
+        return stated==[origin.encode()]
+    return values(b'sec-fetch-site')==[b'same-origin']
+
+
 class Gate:
     def __init__(self, app, host, password):
         if not re.fullmatch(r'[a-z0-9.-]+(:[0-9]+)?',host) or len(password)<32:
@@ -42,8 +51,17 @@ class Gate:
             return await send({'type':'websocket.close','code':1008})
         async def safe(event):
             if event['type']=='http.response.start':
+                keep=b'private, no-store'
+                # Program files only. Pages, API answers, exports and recordings are never kept by a browser.
+                if (event['status'] in (200,206,304) and scope['path'].startswith('/web/')
+                        and scope['path'].rsplit('.',1)[-1] in ('js','css','woff2','svg','png','jpg','ico')):
+                    query=scope.get('query_string',b'')
+                    keep=(b'private, max-age=31536000, immutable' if re.fullmatch(rb'v=[0-9a-f]{12}',query)
+                          else b'private, max-age=604800' if scope['path'].endswith('.woff2') else b'private, no-cache')
+                elif scope['path'].startswith('/web/') and scope['path'].endswith('.html'):
+                    keep=b'private, no-cache'
                 event['headers']=[(k,v) for k,v in event.get('headers',[]) if k.lower()!=b'cache-control']+[
-                    (b'cache-control',b'private, no-store'),(b'x-content-type-options',b'nosniff'),
+                    (b'cache-control',keep),(b'x-content-type-options',b'nosniff'),
                     (b'referrer-policy',b'same-origin'),(b'x-frame-options',b'DENY'),
                     (b'permissions-policy',b'camera=(self), microphone=(self)'),
                     (b'content-security-policy',b"frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'")]
@@ -77,7 +95,7 @@ class Gate:
         if values(b'sec-fetch-site')==[b'cross-site'] and path!='/':
             return await refuse(403)
         if method not in ('GET','HEAD'):
-            if values(b'origin')!=[self.origin.encode()]:
+            if not same_site_write(values,self.origin):
                 return await refuse(403)
             frames=method=='PUT' and path.startswith('/api/atelier/') and path.endswith('/frame')
             window=self.frames if frames else self.writes

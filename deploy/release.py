@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import time
@@ -53,8 +54,18 @@ def sources():
         yield name
 
 
+def fingerprint(match):
+    """Address each script and style by its content: a browser may keep it for ever, an update is seen at once."""
+    path = ROOT/match[1].lstrip('/')
+    if not path.is_file():
+        return match[0]
+    return f'{match[1]}?v={hashlib.sha256(path.read_bytes()).hexdigest()[:12]}"'
+
+
 def content(name):
     raw = (ROOT/name).read_bytes()
+    if name.startswith('web/') and name.endswith('.html'):
+        return re.sub(r'(/web/[\w./-]+\.(?:js|css))(?:\?v=[\w.]*)?"', fingerprint, raw.decode('utf8')).encode('utf8')
     if name in REDACT:
         return json.dumps(redact(json.loads(raw.decode('utf8'))), ensure_ascii=False, indent=2).encode('utf8')
     return raw

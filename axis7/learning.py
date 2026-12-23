@@ -70,13 +70,15 @@ def db_path():
     return Path(os.environ.get('DECLIC_LEARNING_DB', ROOT / 'runtime/learning.sqlite'))
 
 
-@contextmanager
-def connect(write=False):
-    path = db_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(path, timeout=10)
-    conn.row_factory = sqlite3.Row
-    conn.execute('PRAGMA foreign_keys=ON')
+_prepared = {}
+
+
+def _prepare(conn, path):
+    """Create or upgrade the tables once for each database file, not at every request."""
+    stat = path.stat()
+    key = (stat.st_ino, stat.st_ctime_ns if os.name == 'nt' else stat.st_dev)
+    if _prepared.get(str(path)) == key and stat.st_size:
+        return
     conn.executescript('''
       CREATE TABLE IF NOT EXISTS learners(id TEXT PRIMARY KEY, name TEXT NOT NULL, instrument TEXT NOT NULL,
         created_at TEXT NOT NULL, schema TEXT NOT NULL);
@@ -113,6 +115,17 @@ def connect(write=False):
     if 'shown_before' not in {r[1] for r in conn.execute('PRAGMA table_info(dl_predictions)')}:
         conn.execute('ALTER TABLE dl_predictions ADD COLUMN shown_before INTEGER')
         conn.commit()
+    _prepared[str(path)] = key
+
+
+@contextmanager
+def connect(write=False):
+    path = db_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path, timeout=10)
+    conn.row_factory = sqlite3.Row
+    conn.execute('PRAGMA foreign_keys=ON')
+    _prepare(conn, path)
     try:
         if write:
             conn.execute('BEGIN IMMEDIATE')

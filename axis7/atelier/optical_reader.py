@@ -955,11 +955,12 @@ def read_page(gray, staves, systems=None):
         a, b = staves[i], staves[i+1]
         return lambda x: (a.top_at(x)+4*a.spacing+b.top_at(x))/2
     lines, meter = {}, None
-    for number, system in enumerate(systems):
-        for place, index in enumerate(system):
-            read = read_staff(gray, staves[index], between(index-1), between(index), number == 0)
-            meter = meter or read['meter']
-            lines.setdefault(place, []).append((index, read))
+    tasks = [(number, place, index) for number, system in enumerate(systems) for place, index in enumerate(system)]
+    # Thousands of tiny correlations: threads were measured three times slower, one after the other is best.
+    reads = [read_staff(gray, staves[index], between(index-1), between(index), number == 0) for number, _, index in tasks]
+    for (number, place, index), read in zip(tasks, reads):
+        meter = meter or read['meter']
+        lines.setdefault(place, []).append((index, read))
     # The key of a part rarely changes between lines: a lone dissenting line is a misreading, not a modulation.
     for rows in lines.values():
         keys = [read['fifths'] for _, read in rows]

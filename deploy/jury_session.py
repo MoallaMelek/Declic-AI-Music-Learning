@@ -16,6 +16,8 @@ import time
 from urllib.parse import parse_qs
 
 from starlette.requests import Request
+
+from deploy.gateway import same_site_write
 from starlette.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 
 LIFETIME, IDLE, MAX_SESSIONS = 6*3600, 90*60, 24
@@ -150,7 +152,7 @@ class JurySession:
                 return await give(self._page())
             return await give(JSONResponse({'detail': 'Session fermée ou expirée. Recharge la page pour te reconnecter.'}, 401, headers=LOGIN_HEADERS))
         if path == '/deconnexion' and req.method == 'POST':
-            if req.headers.getlist('origin') != [self.gate.origin]:
+            if not same_site_write(lambda name: [v for k, v in req.scope['headers'] if k == name], self.gate.origin):
                 return await give(PlainTextResponse('Origine refusée', 403, headers=LOGIN_HEADERS))
             self.sessions.pop(key, None)
             response = RedirectResponse('/connexion', 303, headers={**LOGIN_HEADERS, 'Clear-Site-Data': '"cookies", "storage"'})
@@ -174,7 +176,7 @@ class JurySession:
         await self.gate(dict(scope, headers=headers+[(b'authorization', self.gate.auth)]), receive, secured)
 
     async def _login(self, req, now):
-        if req.headers.getlist('origin') != [self.gate.origin]:
+        if not same_site_write(lambda name: [v for k, v in req.scope['headers'] if k == name], self.gate.origin):
             return PlainTextResponse('Origine refusée', 403, headers=LOGIN_HEADERS)
         if req.headers.get('content-type', '').split(';')[0] != 'application/x-www-form-urlencoded':
             return PlainTextResponse('Formulaire attendu', 415, headers=LOGIN_HEADERS)

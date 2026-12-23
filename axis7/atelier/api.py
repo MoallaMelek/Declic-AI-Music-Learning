@@ -64,7 +64,9 @@ class Options(BaseModel):
 
 
 @router.get('/status')
-def status():
+def status(warm:bool=False):
+    if warm:
+        spare.prepare()      # the page is open: have a process ready before the first recording
     return {'engraving':engraving.available(),'chords': CHORDS,'optical_missing':optical.missing(),'missing': {
         k:[p.split('/')[-1] for p in paths if not (assets/p).is_file()] +
           [m for m in MODULES[k]+['multipart'] if importlib.util.find_spec(m) is None]
@@ -79,6 +81,58 @@ def check_profile(learner):
 def expire(token):
     with lock:
         jobs.pop(token,None)
+
+
+def _worker_environment():
+    return {**os.environ,'OMP_NUM_THREADS':'2','MKL_NUM_THREADS':'2','OPENBLAS_NUM_THREADS':'1','DO_NOT_TRACK':'1'}
+
+
+def _launch(cwd,*wait):
+    """One disposable process per job. With --wait it loads its libraries, then waits for the folder to work in."""
+    return subprocess.Popen([sys.executable,'-I','-B','-X','utf8',str(Path(__file__).with_name('worker.py')),*wait],
+                            cwd=cwd,stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
+                            creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0),env=_worker_environment())
+
+
+class Spare:
+    """A single process kept ready. It never sees two jobs: it is used once, then replaced."""
+    def __init__(self):
+        self.lock,self.proc,self.closed=threading.Lock(),None,False
+
+    def prepare(self):
+        with self.lock:
+            if not self.closed and (self.proc is None or self.proc.poll() is not None):
+                try:
+                    self.proc=_launch(ROOT,'--wait')
+                except OSError:
+                    self.proc=None
+
+    def take(self,folder):
+        with self.lock:
+            proc,self.proc=self.proc,None
+        if proc:
+            try:
+                if proc.poll() is None:
+                    proc.stdin.write((json.dumps(str(folder))+'\n').encode('utf8'))
+                    proc.stdin.close()
+                    return proc
+            except OSError:
+                pass
+            proc.kill()
+            proc.wait()
+        return _launch(folder)
+
+    def close(self):
+        with self.lock:
+            proc,self.proc,self.closed=self.proc,None,True
+        if proc:
+            proc.kill()
+            proc.wait()
+
+
+spare=Spare()
+import atexit
+atexit.register(spare.close)
 
 
 def run(token,job,files,options):
@@ -98,13 +152,9 @@ def run(token,job,files,options):
             # Async jobs are polled independently. Keep live sessions on the original budget.
             slow_cpu = os.environ.get('DECLIC_JURY_CPU_BASIC') == '1' and not options.get('live')
             deadline_seconds = 300 if options.get('written') or slow_cpu else 180
-            with subprocess.Popen([sys.executable,'-I','-B','-X','utf8',str(Path(__file__).with_name('worker.py'))],
-                                  cwd=base,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
-                                  stderr=subprocess.DEVNULL,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0),
-                                  env={**os.environ,'OMP_NUM_THREADS':'2','MKL_NUM_THREADS':'2',
-                                       'OPENBLAS_NUM_THREADS':'1','DO_NOT_TRACK':'1'}) as proc:
+            with spare.take(base) as proc:
                 while proc.poll() is None:
-                    if job['cancel'].wait(.2) or time.monotonic()-start>deadline_seconds:
+                    if job['cancel'].wait(.08) or time.monotonic()-start>deadline_seconds:
                         proc.kill()
                         proc.wait()
                         if (base/'fallback.json').exists() and not job['cancel'].is_set():
@@ -145,6 +195,7 @@ def run(token,job,files,options):
     finally:
         job.pop('directory',None)
         job.pop('progress',None)
+        spare.prepare()
         timer=threading.Timer(TTL,expire,args=(token,))
         timer.daemon=True
         timer.start()

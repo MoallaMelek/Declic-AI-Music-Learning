@@ -210,7 +210,7 @@
   async function load(ctx) {
     dispose();
     const base='/api/atelier/'+encodeURIComponent(ctx.id);
-    const config=await request('/api/atelier/status');
+    const config=await request('/api/atelier/status?warm=true');
     if(ctx.stale())return null;
     let audioInstrument=new URLSearchParams(location.search).get('instrument')==='violon'?'violon':'piano';
     let mic=null;
