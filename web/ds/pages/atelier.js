@@ -52,7 +52,6 @@
           points.push(coords.map(x=>+x.value/100));draw();
         }
       })));
-    let overlay=[];
     function draw() {
       const W=grid.width=1200,H=grid.height=Math.round(W*(video.videoHeight||9)/(video.videoWidth||16));
       const c=grid.getContext('2d');
@@ -84,8 +83,6 @@
         for(let i=0;i<=k;i++)line(at(0,i/k),at(1,i/k));
       }
       points.forEach((pt,i)=>dot(pt,i+1,'#6df8e3'));
-      const sample=overlay.find(x=>Math.abs(x[0]-video.currentTime)<.065);
-      if(sample)sample[1].forEach((pt,i)=>dot(pt,i+1,'#ffc15a'));
     }
     grid.onclick=e=>{
       if(points.length>=4)return;
@@ -94,12 +91,14 @@
       points.push([(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]);draw();
     };
     draw();
-    return {points,view:h('div',{class:'stack'},guide,frame,seek,controls,manual),overlay:o=>{overlay=o;draw();}};
+    const view=h('div',{class:'stack'},guide,frame,seek,controls,manual);
+    // Après l'analyse la vidéo passe dans le résultat ; on peut la reprendre pour replacer les repères.
+    return {points,view,back:()=>{video.pause();video.controls=false;const box=video.closest('.pose-box');frame.replaceChildren(video,grid);view.insertBefore(frame,seek);if(box)box.remove();view.hidden=false;draw();view.scrollIntoView({block:'center'});}};
   }
 
 
   // ------------------------------------------------------------ résultats, en images et en mots simples
-  const CHORD = {C: 'Do', G: 'Sol', D: 'Ré', A: 'La', E: 'Mi', Am: 'La mineur', Em: 'Mi mineur', Dm: 'Ré mineur', E7: 'Mi 7', A7: 'La 7', D7: 'Ré 7', G7: 'Sol 7', Cmaj7: 'Do majeur 7'};
+  const CHORD = {C: 'Do', G: 'Sol', D: 'Ré', A: 'La', E: 'Mi', Am: 'La mineur', Em: 'Mi mineur', Dm: 'Ré mineur', E7: 'Mi 7', A7: 'La 7', D7: 'Ré 7', G7: 'Sol 7', Cmaj7: 'Do majeur 7', Fmaj7: 'Fa majeur 7', Cadd9: 'Do add 9'};
   const FINGER = {1: 'pouce', 2: 'index', 3: 'majeur', 4: 'annulaire', 5: 'petit doigt', index: 'index', middle: 'majeur', ring: 'annulaire', pinky: 'petit doigt'};
   // Les noms du détecteur, de la corde la plus grave à la plus aiguë.
   const STRINGS = ['E6 (low E)', 'A5', 'D4', 'G3', 'B2', 'e1 (high e)'], STRING = {'E6 (low E)': 'grosse corde de Mi', A5: 'corde de La', D4: 'corde de Ré', G3: 'corde de Sol', B2: 'corde de Si', 'e1 (high e)': 'petite corde de Mi'};
@@ -137,36 +136,99 @@
       keys.play(song.notes, 120, {onNote: i => view.now(i), onEnd: () => { on = false; view.now(-1); listen.textContent = 'Écouter les notes'; }}); }, 'btn btn-primary');
     return {stop: () => { on = false; }, node: h('section', {class: 'stagebox on-stage stack'}, r.notes.length > 60 ? h('div', {class: 'line-scroll', style: 'max-height:420px', tabindex: '0', role: 'group', 'aria-label': 'Notes entendues'}, view.node) : view.node, cluster(listen, media ? button('Écouter ma prise', () => { keys.stop(); media.paused ? (media.currentTime = 0, media.play()) : media.pause(); }) : null))};
   }
-  // Un constat, pas un jugement : comparé à de vrais pianistes, l'avis « doigt à revoir » s'est montré trop sévère. Il reste dans les détails.
-  function hands(r) {
-    const seen = r.notes.filter(n => n.detector >= .5 && /^[LR][1-5]$/.test(n.finger || ''));
-    if (!seen.length) return [h('p', {class: 'big-fact', text: 'Je n’ai pas bien vu tes doigts'}), text('Vérifie la lumière et les quatre repères, et garde les deux mains dans l’image.')];
-    const side = (k, label) => { const list = seen.filter(n => n.finger[0] === k); return h('div', {class: 'stack'}, h('h3', {text: label}), list.length ? h('ol', {class: 'finger-list'}, list.slice(0, 60).map(n => h('li', {}, nameOf(n.pitch), h('small', {text: FINGER[n.finger[1]]})))) : text('Je ne l’ai pas vue jouer.')); };
-    return [h('p', {class: 'big-fact', text: `J’ai vu le doigt de ${some(seen.length, 'note', 'notes')}`}), text('Voilà quel doigt a joué chaque note. Si ta partition porte des petits chiffres, compare : 1 est le pouce, 5 le petit doigt.'),
-      h('div', {class: 'hands'}, side('L', 'Main gauche'), side('R', 'Main droite')), seen.length < r.notes.length ? text(`${some(r.notes.length - seen.length, 'note jouée hors de ma vue', 'notes jouées hors de ma vue')}.`, 'fine') : null];
+  /* Le doigté, comme un professeur : ce qui est bon, ce qu'il faut changer, à quel moment, et quel doigt prendre à la place.
+     Rouge : une règle de doigté n'est pas suivie. Ambre : le réseau, qui a appris les doigtés habituels, en attend un autre. */
+  const THE = {1: 'le pouce', 2: 'l’index', 3: 'le majeur', 4: 'l’annulaire', 5: 'le petit doigt'}, WITH = d => `${THE[d]} (${d})`, sec = t => `${t.toLocaleString('fr-FR', {minimumFractionDigits: 1, maximumFractionDigits: 1})} s`;
+  const WHY = {same: n => `Ce doigt ${n.with.start < n.start ? 'vient de jouer' : 'doit jouer juste après'} ${nameOf(n.with.pitch)}. Pour passer d’une touche à l’autre sans couper le son, change de doigt.`, crossed: () => 'Tes doigts se croisent. Au piano, seul le pouce passe sous les autres.', thumb_five: () => 'Le pouce passe mal sous le petit doigt. Passe-le plus tôt, après le majeur ou l’annulaire.',
+    wide: () => 'L’écart est très grand pour ces deux doigts : la main se crispe.', thumb_black: () => 'Le pouce est court : sur une touche noire, il fait reculer toute la main.'};
+  const RULES = [['Un doigt par touche', 'Deux touches différentes à la suite, deux doigts différents.'], ['Pas de doigts croisés', 'Seul le pouce passe sous les autres, ou les autres au-dessus de lui.'], ['Le pouce passe tôt', 'Après l’index, le majeur ou l’annulaire. Jamais après le petit doigt.'], ['Pouce sur les touches blanches', 'Quand un autre doigt peut prendre la touche noire.'], ['Pas d’écart forcé', 'La main reste ouverte sans tirer.']];
+  const kindOf = n => n.rule ? 'bad' : n.usual_fingers ? 'soft' : n.sound ? 'ok' : null;
+  const CHAINS = [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [0, 9, 10, 11, 12], [0, 13, 14, 15, 16], [0, 17, 18, 19, 20]];
+  function hand(pen, W, H, pts, playing) {
+    const at = i => [pts[i][0] * W, pts[i][1] * H], unit = Math.max(2, W / 420), path = (list, color, w) => { for (const [c, k] of [['rgba(10,8,12,.6)', w + unit], [color, w]]) { pen.strokeStyle = c; pen.lineWidth = k; pen.lineCap = pen.lineJoin = 'round'; pen.beginPath(); list.forEach((i, n) => n ? pen.lineTo(...at(i)) : pen.moveTo(...at(i))); pen.stroke(); } };
+    path([5, 9, 13, 17], 'rgba(255,255,255,.75)', unit); CHAINS.forEach((c, f) => { if (!playing[f + 1]) path(c, 'rgba(255,255,255,.75)', unit); });
+    CHAINS.forEach((c, f) => { const k = playing[f + 1]; if (!k) return; const color = TINT[k] || '#fff'; path(c, color, unit * 3); const [x, y] = at(c[4]), R = unit * 6.5; pen.beginPath(); pen.arc(x, y, R, 0, 7); pen.fillStyle = color; pen.fill(); pen.lineWidth = unit; pen.strokeStyle = '#141014'; pen.stroke(); pen.fillStyle = '#141014'; pen.font = `700 ${R * 1.35}px sans-serif`; pen.textAlign = 'center'; pen.textBaseline = 'middle'; pen.fillText(String(f + 1), x, y + R * .06); });
   }
-  // Le manche vu de face, comme dans une méthode : grosse corde à gauche, un point par doigt.
-  function neck(p) {
-    const dots = p.fingers.map(f => ({s: STRINGS.indexOf(f.string), f: f.fret, who: FINGER[f.finger] || f.finger})).filter(d => d.s >= 0); if (!dots.length) return null;
-    const first = Math.max(1, Math.min(...dots.map(d => d.f)) - 1), rows = Math.max(4, Math.max(...dots.map(d => d.f)) - first + 1), W = 236, X = i => 62 + i * 30, Y = f => 34 + (f - first) * 40, {svg, svgText} = DS;
-    return svg('svg', {viewBox: `0 0 ${W} ${Y(first + rows) + 14}`, width: W, class: 'neck', role: 'img', 'aria-label': dots.map(d => `${d.who} : ${STRING[STRINGS[d.s]]}, case ${d.f}`).join(' ; ')},
+  function hands(r, media) {
+    const seen = r.notes.filter(n => /^[LR][1-5]$/.test(n.finger || '') && n.detector >= .5), T = r.piano.technique, judged = seen.filter(kindOf), good = judged.filter(n => kindOf(n) === 'ok').length, red = judged.filter(n => n.rule), soft = judged.filter(n => !n.rule && n.usual_fingers);
+    if (!seen.length) return [h('p', {class: 'big-fact', text: 'Je n’ai pas bien vu tes doigts'}), text('Vérifie la lumière et les quatre repères, et garde les deux mains dans l’image. Seules les quinze premières secondes sont regardées : commence à jouer tout de suite.')];
+    const instead = n => n.better ? `Prends plutôt ${WITH(+n.better[1])}` : n.rule === 'crossed' ? 'Garde tes doigts dans l’ordre des touches' : 'Prends un autre doigt';
+    const f = n => +n.finger[1], list = r.piano.overlay || [], view = media && list.length ? onVideo(media, [['ok', 'bon doigt'], ['bad', 'à corriger'], ['soft', 'un autre doigt est plus courant'], ['none', 'ne joue pas, ou pas sûr']], (pen, W, H, t) => {
+      const on = seen.filter(n => t >= n.start - .06 && t <= Math.max(n.end, n.start + .38)), pos = between(list, t, x => [...(x[1] || Array(21).fill(null)), ...(x[2] || Array(21).fill(null))], .3);
+      if (pos) for (const [k, side] of [[0, 'L'], [21, 'R']]) { const pts = pos.pts.slice(k, k + 21); if (pts.every(Boolean)) hand(pen, W, H, pts, Object.fromEntries(on.filter(n => n.finger[0] === side).map(n => [f(n), kindOf(n) || 'none']))); }
+      const n = on.find(x => x.rule) || on.find(x => x.usual_fingers) || on.find(x => x.sound) || on[0]; if (!n) return [null, 'Aucune note en ce moment'];
+      return [kindOf(n), `${nameOf(n.pitch)} avec ${THE[f(n)]}`, n.rule ? instead(n) : n.usual_fingers ? `Plus courant ici : ${n.usual_fingers.map(x => WITH(+x[1])).join(' ou ')}` : n.sound ? 'Bon doigt' : 'Je ne suis pas sûr d’avoir bien vu'];
+    }) : null;
+    const see = n => view ? button('Voir ce moment', () => view.go(n.start + .06)) : null;
+    const way = n => n.try && n.try.length > 2 ? h('p', {class: 'way'}, h('span', {text: 'Ce passage, doigt par doigt : '}), n.try.map(([m, d]) => h('span', {class: `way-note${m === n.pitch ? ' is-it' : ''}`}, nameOf(m), h('b', {text: String(d)})))) : null;
+    const card = n => h('li', {class: n.rule ? 'is-bad' : 'is-soft'}, h('span', {class: 'when', text: `À ${sec(n.start)}`}), h('div', {class: 'stack', style: 'gap:8px'}, h('p', {}, 'Tu as joué ', h('b', {text: nameOf(n.pitch)}), ` avec ${WITH(f(n))}, main ${n.finger[0] === 'L' ? 'gauche' : 'droite'}. `,
+      h('strong', {text: n.rule ? `${instead(n)}.` : `Les pianistes prennent plutôt ${n.usual_fingers.map(x => WITH(+x[1])).join(' ou ')}.`})), n.rule ? text(WHY[n.rule](n)) : null, n.rule ? way(n) : null, see(n)));
+    const more = (items, label) => items.length ? h('details', {}, h('summary', {text: label}), h('ul', {class: 'finger-tips'}, items.map(card))) : null, share = judged.length ? good / judged.length : 0;
+    const title = !judged.length ? 'Je vois tes doigts, mais pas assez nettement pour les juger' : !red.length && !soft.length ? 'Tes doigts suivent les règles !' : share >= .9 ? 'Très bons doigtés.' : share >= .7 ? 'Bons doigtés, avec quelques points à revoir.' : 'Ton doigté est à retravailler.';
+    const side = (k, label) => { const own = seen.filter(n => n.finger[0] === k); return h('div', {class: 'stack'}, h('h3', {text: label}), own.length ? h('ol', {class: 'finger-list'}, own.slice(0, 80).map(n => h('li', {class: {bad: 'is-bad', soft: 'is-soft', ok: 'is-ok'}[kindOf(n)] || 'is-unsure'}, nameOf(n.pitch), h('small', {text: `${FINGER[f(n)]} ${f(n)}`})))) : text('Je ne l’ai pas vue jouer.')); };
+    return [h('p', {class: 'big-fact', text: title}), judged.length ? h('p', {class: 'lead', text: `${good} bon${good > 1 ? 's' : ''} doigt${good > 1 ? 's' : ''} sur ${judged.length} notes${judged.length < r.notes.length ? ' bien vues' : ''}.${red.length ? ` ${some(red.length, 'note à corriger', 'notes à corriger')}.` : ''}`}) : null,
+      red.length ? h('section', {class: 'stack'}, h('h3', {text: 'À corriger'}), h('ul', {class: 'finger-tips'}, red.slice(0, 4).map(card)), more(red.slice(4), `Voir les ${red.length - 4} autres`)) : null,
+      soft.length ? more(soft, red.length || soft.length > 3 ? `Pour aller plus loin : ${some(soft.length, 'note où un autre doigt est plus courant', 'notes où un autre doigt est plus courant')}` : `${some(soft.length, 'note où un autre doigt est plus courant', 'notes où un autre doigt est plus courant')}`) : null,
+      h('details', {}, h('summary', {text: 'Toutes les notes, doigt par doigt'}), h('div', {class: 'stack'}, text('1 est le pouce, 5 le petit doigt. Vert : bon doigt. Rouge : à corriger. Ambre : un autre est plus courant. Pointillé : pas assez bien vu pour juger.'), h('div', {class: 'hands'}, side('L', 'Main gauche'), side('R', 'Main droite')))),
+      h('details', {}, h('summary', {text: 'Les règles que je regarde'}), h('ol', {class: 'lesson'}, RULES.map(([a, b]) => h('li', {}, h('div', {}, h('h3', {text: a}), h('p', {text: b}))))), text('Un doigté peut être différent et rester bon : ta main et ton professeur ont le dernier mot. Vus d’au-dessus, tes poignets et l’arrondi de tes doigts ne se jugent pas.', 'fine'))];
+  }
+  // Le manche vu de face, comme dans une méthode : grosse corde à gauche. Plein : ton doigt. Cercle vide : la place à prendre.
+  const GF = {1: 'l’index', 2: 'le majeur', 3: 'l’annulaire', 4: 'le petit doigt'}, onString = s => `la ${STRING[STRINGS[s]]}`, spot = (s, f) => `${onString(s)}, case ${f}`, Cap = t => t[0].toUpperCase() + t.slice(1);
+  function neck(dots) {
+    if (!dots.length) return null;
+    const first = Math.max(1, Math.min(...dots.map(d => d.f)) - 1), rows = Math.max(4, Math.max(...dots.map(d => d.f)) - first + 1), W = 236, X = i => 62 + i * 30, Y = f => 34 + (f - first) * 40, {svg, svgText} = DS, say = {ok: 'bien placé', bad: 'à déplacer', goal: 'place à prendre', free: 'hors de l’accord', plain: ''};
+    return svg('svg', {viewBox: `0 0 ${W} ${Y(first + rows) + 14}`, width: W, class: 'neck', role: 'img', 'aria-label': dots.map(d => `${GF[d.n]} : ${spot(d.s, d.f)}${say[d.k] ? `, ${say[d.k]}` : ''}`).join(' ; ')},
       ...Array.from({length: rows + 1}, (_, i) => svg('path', {d: `M${X(0)} ${Y(first + i)}H${X(5)}`, class: first + i === 1 ? 'neck-nut' : 'neck-line'})), ...STRINGS.map((_, i) => svg('path', {d: `M${X(i)} ${Y(first)}V${Y(first + rows)}`, class: 'neck-line', 'stroke-width': 2.6 - i * .32})),
       ...['Mi', 'La', 'Ré', 'Sol', 'Si', 'Mi'].map((t, i) => svgText(X(i), 20, t, {'text-anchor': 'middle', class: 'neck-name'})), ...Array.from({length: rows}, (_, i) => svgText(X(0) - 22, Y(first + i) + 26, String(first + i), {'text-anchor': 'end', class: 'neck-name'})),
-      ...dots.flatMap(d => [svg('circle', {cx: X(d.s), cy: Y(d.f) + 20, r: 12, class: 'neck-dot'}), svgText(X(d.s), Y(d.f) + 25, ({index: '1', majeur: '2', annulaire: '3', 'petit doigt': '4', pouce: 'P'})[d.who] || '', {'text-anchor': 'middle', class: 'neck-num'})]));
+      ...dots.flatMap(d => [svg('circle', {cx: X(d.s), cy: Y(d.f) + 20, r: 12, class: `neck-dot is-${d.k}`}), svgText(X(d.s), Y(d.f) + 25, String(d.n), {'text-anchor': 'middle', class: `neck-num is-${d.k}`})]));
   }
+  /* L'accord, position tenue par position tenue : bien placé, pas sûr, à corriger, avec chaque doigt et sa case.
+     Sans accord choisi, rien n'est jugé : la page montre où sont les doigts, et le verdict arrive dès qu'un accord est choisi.
+     Un doigt caché ou en l'air n'est jamais une faute : la caméra ne voit pas s'il appuie. */
   function guitar(g, media) {
     if (!g.positions.length || !g.geometry_ok) return [h('p', {class: 'big-fact', text: 'Je n’ai pas bien vu ta main'}), text('Garde le manche bien à plat dans l’image, tiens l’accord sans bouger, puis replace les quatre repères.')];
-    const hints = g.positions.map(p => p.hint), observe = g.chord === 'observe', chord = CHORD[g.chord] || g.chord, all = [...g.positions].sort((a, b) => (b.end - b.start) - (a.end - a.start));
-    const title = observe ? 'Voilà où sont tes doigts' : hints.includes('WRONG') ? `Un doigt semble à côté pour l’accord ${chord}` : hints.includes('CORRECT') ? `Ton accord ${chord} a l’air juste` : `Je ne suis pas sûr pour l’accord ${chord}`;
-    const words = p => p.fingers.map(f => `${FINGER[f.finger] || f.finger} : ${STRING[f.string] || f.string}, case ${f.fret}`), see = p => media ? button('Revoir ce moment', () => { media.currentTime = p.start; media.play(); }) : null, best = all[0];
-    return [h('p', {class: 'big-fact', text: title}), h('div', {class: 'neck-box'}, neck(best), h('div', {class: 'stack'}, h('h3', {text: 'La position tenue le plus longtemps'}), h('ul', {class: 'plain-list'}, words(best).map(t => h('li', {text: t[0].toUpperCase() + t.slice(1)}))), text('1 est l’index, 4 le petit doigt.', 'fine'), see(best))),
-      all.length > 1 ? h('details', {}, h('summary', {text: `Voir ${all.length > 2 ? `les ${Math.min(5, all.length - 1)} autres positions` : 'l’autre position'}`}), h('ul', {class: 'log'}, all.slice(1, 6).map(p => h('li', {}, h('div', {}, h('p', {text: words(p).join(' ; ')}), see(p)))))) : null,
-      text('Essai en cours de mise au point : la caméra se trompe parfois d’une case ou d’une corde. Ton oreille décide : chaque corde sonne clair ?', 'fine')];
+    const NAMES = ['index', 'middle', 'ring', 'pinky'], WORD = {right: ['ok', 'Bien placé'], unsure: ['soft', 'Pas sûr'], wrong: ['bad', 'À corriger']}, label = c => CHORD[c] || c, long = p => p.end - p.start, box = h('div', {class: 'stack'});
+    const all = g.positions.map(p => ({...p, shape: p.shape || p.fingers.map(f => ({finger: NAMES.indexOf(f.finger) + 1, string: STRINGS.indexOf(f.string), fret: f.fret}))})), judged = () => (g.judge || {})[g.chord] || null;
+    const view = media && (g.overlay || []).length ? onVideo(media, [['ok', 'bien placé'], ['bad', 'à déplacer'], ['none', 'pas jugé']], (pen, W, H, t) => {
+      const at = between(g.overlay, t, x => x[1]), k = all.findIndex(x => t >= x.start - .05 && t <= x.end + .12), J = judged(), a = J && k >= 0 ? J.at[k] : null; if (!at) return [null, 'Hors de la partie regardée'];
+      const unit = Math.max(2, W / 420), of = state => new Set((a?.rows || []).filter(x => x.state === state).map(x => x.finger)), ok = of('right'), bad = of('move');
+      at.pts.forEach((q, i) => { const color = TINT[ok.has(i + 1) ? 'ok' : bad.has(i + 1) ? 'bad' : 'none'], R = unit * 6.5; pen.beginPath(); pen.arc(q[0] * W, q[1] * H, R, 0, 7); pen.fillStyle = color; pen.fill(); pen.lineWidth = unit * 1.4; pen.strokeStyle = '#141014'; pen.stroke(); pen.fillStyle = '#141014'; pen.font = `700 ${R * 1.35}px sans-serif`; pen.textAlign = 'center'; pen.textBaseline = 'middle'; pen.fillText(String(i + 1), q[0] * W, q[1] * H + R * .06); });
+      if (k < 0) return [null, 'Tes doigts bougent']; if (!a) return [null, 'Aucun accord choisi', 'Choisis-en un pour avoir un avis'];
+      return [WORD[a.verdict][0], WORD[a.verdict][1], `${label(g.chord)}, ${a.right} doigt${a.right > 1 ? 's' : ''} sur ${a.total}`];
+    }) : null;
+    const see = p => view ? button('Voir ce moment', () => view.go(p.start + Math.min(.3, long(p) / 2))) : null, when = p => `De ${p.start.toLocaleString('fr-FR', {maximumFractionDigits: 1})} à ${sec(p.end)}`;
+    const line = x => x.state === 'move' ? h('li', {}, `${Cap(GF[x.finger])} est sur ${spot(...x.at)}. `, h('strong', {text: x.finger === x.want ? `Mets-le plutôt sur ${spot(x.string, x.fret)}.` : `Mets plutôt ${GF[x.want]} sur ${spot(x.string, x.fret)}.`}))
+      : x.state === 'missing' ? h('li', {}, `Je ne vois pas de doigt sur ${spot(x.string, x.fret)}. `, h('strong', {text: `C’est la place de ${GF[x.want].replace(/^le /, 'ton ').replace(/^l’/, 'ton ')}.`}))
+        : h('li', {}, `${Cap(GF[x.finger])} sur ${spot(x.string, x.fret)} : bien.`, x.finger === x.want ? '' : h('strong', {text: ` ${Cap(GF[x.want])} y est plus à l’aise.`}), x.back != null && x.back < .15 ? ' Avance-le un peu vers la barrette de métal, côté caisse : le son sera plus net.' : '');
+    const lift = d => h('li', {}, `${Cap(GF[d.finger])} est tout près de ${onString(d.string)} et peut la gêner. `, h('strong', {text: 'Lève-le s’il la touche.'}));
+    const rank = {move: 0, missing: 1, right: 2}, list = kids => h('ul', {class: 'plain-list'}, kids);
+    function card(k, a) {
+      const p = all[k];
+      if (!a) return h('li', {}, h('span', {class: 'when', text: when(p)}), h('div', {class: 'neck-box'}, neck(p.shape.map(d => ({s: d.string, f: d.fret, n: d.finger, k: 'free'}))), h('div', {class: 'stack'}, list(p.shape.map(d => h('li', {text: `${Cap(GF[d.finger])} sur ${spot(d.string, d.fret)}.`}))), see(p))));
+      const other = a.verdict === 'wrong' && p.looks && p.looks !== g.chord, dots = [...a.spare.map(d => ({s: d.string, f: d.fret, n: d.finger, k: 'free'})), ...a.rows.flatMap(x => x.state === 'right' ? [{s: x.string, f: x.fret, n: x.finger, k: 'ok'}] : [{s: x.string, f: x.fret, n: x.want, k: 'goal'}, ...(x.state === 'move' ? [{s: x.at[0], f: x.at[1], n: x.finger, k: 'bad'}] : [])])];
+      return h('li', {class: `is-${WORD[a.verdict][0]}`}, h('span', {class: 'when'}, h('b', {text: WORD[a.verdict][1]}), when(p)), h('div', {class: 'neck-box'}, neck(dots), h('div', {class: 'stack'}, other ? h('p', {text: `Tes doigts forment plutôt un ${label(p.looks)}. Pour un ${label(g.chord)} :`}) : null, list([...[...a.rows].sort((x, y) => rank[x.state] - rank[y.state] || x.want - y.want).map(line), ...(a.right ? a.touch.map(lift) : [])]), see(p))));
+    }
+    function pick(c, scroll) { g.chord = c; render(); view?.redraw(); if (scroll) box.scrollIntoView({block: 'start'}); }
+    function render() {
+      const J = judged(), names = Object.keys(g.judge || {}), name = label(g.chord), n = {right: 0, unsure: 0, wrong: 0}, order = {wrong: 0, unsure: 1, right: 1}; if (J) for (const a of J.at) n[a.verdict]++;
+      const keys = all.map((_, k) => k), first = new Set([...keys].sort((a, b) => (J ? order[J.at[a].verdict] - order[J.at[b].verdict] : 0) || long(all[b]) - long(all[a])).slice(0, 4)), cards = ks => h('ul', {class: 'finger-tips'}, ks.map(k => card(k, J && J.at[k]))), rest = keys.filter(k => !first.has(k));
+      const choose = names.length > 1 ? h('div', {class: 'stack'}, h('h3', {text: J ? 'Vérifier un autre accord' : 'Quel accord voulais-tu jouer ?'}), h('div', {class: 'chips', role: 'group', 'aria-label': 'Accord à vérifier'}, names.map(c => h('button', {type: 'button', class: 'chip', 'aria-pressed': String(c === g.chord), text: label(c), onclick: () => pick(c, true)})))) : null;
+      const title = !J ? 'Aucun accord choisi : je ne peux pas encore juger ton jeu.' : J.overall === 'right' ? `Ton ${name} est bien placé !` : J.overall === 'wrong' ? `Ton ${name} n’est pas encore en place.` : n.right ? `Ton ${name} est bien placé par moments.` : `Je ne suis pas sûr de ton ${name}.`;
+      const count = [n.right ? some(n.right, 'bien placée', 'bien placées') : '', n.unsure ? some(n.unsure, 'pas sûre', 'pas sûres') : '', n.wrong ? `${n.wrong} à corriger` : ''].filter(Boolean).join(', ');
+      box.replaceChildren(...[h('p', {class: 'big-fact', role: 'status', text: title}),
+        J ? h('p', {class: 'lead', text: `${some(all.length, 'position tenue', 'positions tenues')} : ${count}.`}) : h('p', {class: 'lead', text: names.length ? 'Voici où sont tes doigts. Choisis un accord pour avoir un avis.' : 'Voici où étaient tes doigts.'}),
+        !J && g.looks && names.length ? h('div', {class: 'cluster'}, h('p', {text: `Ça ressemble à un ${label(g.looks)}.`}), button(`Vérifier ce ${label(g.looks)}`, () => pick(g.looks, true), 'btn btn-primary')) : null, J ? null : choose,
+        J && J.shift ? text(`Je compte un capodastre case ${J.shift}. Sans capodastre, c’est la même forme, ${some(J.shift, 'case', 'cases')} plus loin : l’accord porte alors un autre nom.`) : null,
+        cards(keys.filter(k => first.has(k))), rest.length ? h('details', {}, h('summary', {text: rest.length > 1 ? `Voir les ${rest.length} autres positions` : 'Voir l’autre position'}), cards(rest)) : null,
+        J ? h('div', {class: 'legend neck-key'}, ...[['is-ok', 'bien placé'], ['is-bad', 'à déplacer'], ['is-goal', 'place à prendre'], ['is-free', 'hors de l’accord']].map(([c, t]) => h('span', {}, h('i', {class: c}), t))) : null,
+        text('1 est l’index, 2 le majeur, 3 l’annulaire, 4 le petit doigt.', 'fine'), J ? choose : null, text('C’est un essai : la caméra se trompe parfois d’une case ou d’une corde. Vérifie à l’oreille, corde par corde : chacune doit sonner clair.', 'fine')].filter(Boolean));
+    }
+    render(); return [box];
   }
   /* Le squelette posé sur la vidéo : vert quand la posture est bonne, rouge dès que le coach corrige quelque chose, blanc tant
      qu'il ne juge pas. La partie en cause est plus épaisse, et le conseil est écrit dessous : la couleur n'est jamais seule. */
   const BONES = [[5, 7, 'arms'], [7, 9, 'arms'], [6, 8, 'arms'], [8, 10, 'arms'], [5, 6, 'sh'], [11, 12, 'back'], [5, 11, 'back'], [6, 12, 'back'], [11, 13, 'pos'], [13, 15, 'pos'], [12, 14, 'pos'], [14, 16, 'pos']];
-  const TINT = {ok: '#2fe07f', bad: '#ff2f45', none: '#ffffff'};
+  const TINT = {ok: '#2fe07f', bad: '#ff2f45', soft: '#ffb52e', none: '#ffffff'};
   function bones(pen, W, H, pts, state, parts) {
     pen.clearRect(0, 0, W, H); if (!pts) return;
     const at = i => pts[i] && [pts[i][0] * W, pts[i][1] * H], mid = (a, b) => a && b ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] : a || b, color = TINT[state || 'none'], unit = Math.max(3, W / 210);
@@ -181,32 +243,40 @@
       const hot = state === 'bad' && parts.includes('head'); for (const [c, w] of [['rgba(10,8,12,.72)', unit * (hot ? 2.9 : 2)], [color, unit * (hot ? 2 : 1.15)]]) { pen.strokeStyle = c; pen.lineWidth = w; pen.beginPath(); pen.arc(...head, r, 0, 2 * Math.PI); pen.stroke(); } }
     for (let i = 5; i < 17; i++) { const p = at(i); if (!p) continue; pen.beginPath(); pen.arc(...p, unit * 1.7, 0, 2 * Math.PI); pen.fillStyle = '#fff'; pen.fill(); pen.lineWidth = unit * .9; pen.strokeStyle = color; pen.stroke(); }
   }
-  function skeleton(p, media) {
-    const list = p.overlay || []; if (!media || !list.some(x => x[1].some(Boolean))) return null;
+  /* La vidéo analysée, un dessin par-dessus et une phrase dessous. paint(pen, W, H, t) rend [état, mot, précision]. */
+  function onVideo(media, legend, paint) {
     const canvas = h('canvas', {'aria-hidden': 'true', style: 'pointer-events:none'}), word = h('strong'), tip = h('span'), badge = h('p', {class: 'pose-say'}, word, tip), old = media.closest('.at-frame'), frame = h('div', {class: 'at-frame'}), box = h('div', {class: 'stack pose-box'}, frame, badge,
-      h('div', {class: 'legend pose-key'}, [['ok', 'bonne posture'], ['bad', 'à corriger'], ['none', 'pas encore jugé']].map(([k, t]) => h('span', {}, h('i', {style: `background:${TINT[k]}`, 'aria-hidden': 'true'}), t))));
-    (old ? old.closest('.pose-box') || old : media).replaceWith(box); frame.append(media, canvas); media.setAttribute('controlslist', 'nofullscreen');
+      h('div', {class: 'legend pose-key'}, legend.map(([k, t]) => h('span', {}, h('i', {style: `background:${TINT[k]}`, 'aria-hidden': 'true'}), t))));
+    (old ? old.closest('.pose-box') || old : media).replaceWith(box); frame.append(media, canvas); media.controls = true; media.setAttribute('controlslist', 'nofullscreen');
     let last = '';
     function draw() {
       if (media.videoWidth) frame.style.maxWidth = `calc(66vh * ${media.videoWidth / media.videoHeight})`;
-      const W = canvas.width = Math.min(1280, media.videoWidth || 1280), H = canvas.height = Math.round(W * (media.videoHeight || 9) / (media.videoWidth || 16)), t = media.currentTime;
-      let k = 0; while (k + 1 < list.length && list[k + 1][0] <= t + .02) k++;
-      const a = list[k], b = list[k + 1], near = Math.abs(a[0] - t) < .35; if (!near) { pen().clearRect(0, 0, W, H); return say(null); }
-      const gap = b ? b[0] - a[0] : 0, u = b && gap < .3 ? Math.max(0, Math.min(1, (t - a[0]) / gap)) : 0, pts = a[1].map((q, i) => q && b && u && b[1][i] ? [q[0] + (b[1][i][0] - q[0]) * u, q[1] + (b[1][i][1] - q[1]) * u] : q);
-      bones(pen(), W, H, pts, a[2], a[3]); say(a);
-    }
-    const pen = () => canvas.getContext('2d');
-    function say(a) {
-      const hit = a && a[2] === 'bad' && POSE.find(([re]) => re.test(p.rules[a[4]] || '')), key = a ? `${a[2]}${hit ? hit[1] : ''}` : 'rien'; if (key === last) return; last = key;
-      badge.dataset.state = a ? a[2] || 'none' : 'none'; word.textContent = !a ? 'Hors de la partie regardée' : a[2] === 'ok' ? 'Bonne posture' : a[2] === 'bad' ? hit ? hit[1] : 'À corriger' : 'Pas encore jugé'; tip.textContent = hit && hit[2] ? hit[2] : '';
+      const W = canvas.width = Math.min(1280, media.videoWidth || 1280), H = canvas.height = Math.round(W * (media.videoHeight || 9) / (media.videoWidth || 16)), pen = canvas.getContext('2d'); pen.clearRect(0, 0, W, H);
+      const [state, a, b = ''] = paint(pen, W, H, media.currentTime), key = `${state}|${a}|${b}`; if (key === last) return; last = key; badge.dataset.state = state || 'none'; word.textContent = a; tip.textContent = b;
     }
     const follow = () => { if (!canvas.isConnected) return; draw(); if (!media.paused && !media.ended) (media.requestVideoFrameCallback ? media.requestVideoFrameCallback(follow) : requestAnimationFrame(follow)); };
-    for (const e of ['play', 'pause', 'seeked', 'loadeddata', 'timeupdate']) media.addEventListener(e, e === 'play' ? follow : draw);
+    for (const e of ['play', 'pause', 'seeked', 'loadeddata', 'timeupdate']) media.addEventListener(e, () => { if (canvas.isConnected) e === 'play' ? follow() : draw(); });
     draw();
+    return {box, redraw: draw, go(t) { media.pause(); media.currentTime = t; box.scrollIntoView({block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); }};
+  }
+  // Les points relevés à l'instant t, glissés d'une image à l'autre ; null hors de la partie regardée.
+  function between(list, t, get, far = .35) {
+    if (!list.length) return null; let k = 0; while (k + 1 < list.length && list[k + 1][0] <= t + .02) k++;
+    const a = list[k], b = list[k + 1]; if (Math.abs(a[0] - t) > far) return null;
+    const gap = b ? b[0] - a[0] : 0, u = b && gap < .3 ? Math.max(0, Math.min(1, (t - a[0]) / gap)) : 0, P = get(a), Q = b && u ? get(b) : null;
+    return {row: a, pts: P && P.map((q, i) => q && Q && Q[i] ? [q[0] + (Q[i][0] - q[0]) * u, q[1] + (Q[i][1] - q[1]) * u] : q)};
+  }
+  function skeleton(p, media) {
+    const list = p.overlay || []; if (!media || !list.some(x => x[1].some(Boolean))) return null;
+    const view = onVideo(media, [['ok', 'bonne posture'], ['bad', 'à corriger'], ['none', 'pas encore jugé']], (pen, W, H, t) => {
+      const at = between(list, t, x => x[1]); if (!at) return [null, 'Hors de la partie regardée'];
+      const a = at.row, hit = a[2] === 'bad' && POSE.find(([re]) => re.test(p.rules[a[4]] || '')); bones(pen, W, H, at.pts, a[2], a[3]);
+      return a[2] === 'ok' ? ['ok', 'Bonne posture'] : a[2] === 'bad' ? ['bad', hit ? hit[1] : 'À corriger', hit && hit[2] ? hit[2] : ''] : [null, 'Pas encore jugé'];
+    });
     // Un instant où ce conseil s'applique vraiment : le début du plus long passage, juste après qu'il a commencé.
     return {go(re) {
       let best = null, run = null; for (const x of list) { if (x[2] === 'bad' && re.test(p.rules[x[4]] || '')) { run = run ? {from: run.from, to: x[0]} : {from: x[0], to: x[0]}; if (!best || run.to - run.from > best.to - best.from) best = run; } else run = null; }
-      if (!best) return false; media.pause(); media.currentTime = Math.min(best.to, best.from + .12); box.scrollIntoView({block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); return true;
+      if (!best) return false; view.go(Math.min(best.to, best.from + .12)); return true;
     }};
   }
   /* Un seul conseil principal, le plus fréquent ; les autres dessous. Ce qui va bien et ce qui n'a pas été vu sont dits à part. */
@@ -259,7 +329,7 @@
   }
   function report(r, url, media, save, remove) {
     const item = panel(h('h2', {text: r.title}));
-    if (r.piano) item.append(...hands(r).filter(Boolean));
+    if (r.piano) item.append(...hands(r, media).filter(Boolean));
     if (r.guitar) item.append(...guitar(r.guitar, media).filter(Boolean));
     if (r.posture) item.append(...posture(r.posture, media).filter(Boolean));
     if (r.notes) {
@@ -400,8 +470,8 @@
         say(stage(state.progress) + (slowOne ? ' Le violon demande environ une minute.' : '')); msg.append(h('progress', {'aria-label': 'Analyse en cours'})); await new Promise(ok => setTimeout(ok, 600));
       }
     }
-    const keep = (path, mode) => async e => { const b = e.currentTarget; b.disabled = true;
-      try { await request(path + '/archive', {method: 'POST'}); b.textContent = 'Gardé dans tes progrès'; await refresh(mode); } catch (err) { b.disabled = false; say(err.message, true); } };
+    const keep = (path, mode, r) => async e => { const b = e.currentTarget; b.disabled = true;
+      try { await request(path + '/archive' + (r?.guitar ? '?chord=' + encodeURIComponent(r.guitar.chord) : ''), {method: 'POST'}); b.textContent = 'Gardé dans tes progrès'; await refresh(mode); } catch (err) { b.disabled = false; say(err.message, true); } };
 
     function choose(mode, previous = null) {
       reset(); face(mode); if (previous) instrumentName = previous.instrument; const current = gen;
@@ -487,7 +557,7 @@
               if(state.state==='failed')throw Error(state.message);
               if(state.state==='ready') {
                 say('');
-                out.replaceChildren(report(state.result,path,null,keep(path,mode)));
+                out.replaceChildren(report(state.result,path,null,keep(path,mode,state.result)));
                 break;
               }
               const p=state.progress||{};
@@ -523,8 +593,8 @@
           const {token} = await request(base + '/jobs', {method: 'POST', body: data, patient: {alive: () => gen === current && !ctx.stale(), onWait: queue}}), path = base + '/jobs/' + token; if (!token) return;
           if (ctx.stale() || current !== gen) { fetch(path, {method: 'DELETE'}).catch(() => {}); return; }
           job = path; slowOne = violin; const r = await wait(path, current); if (!r) return; say('');
-          if (r.guitar) cal.overlay(r.guitar.overlay);
-          out.replaceChildren(report(r, path, media, keep(path, mode))); out.focus({preventScroll: true}); out.scrollIntoView({block: 'start'});
+          out.replaceChildren(report(r, path, media, keep(path, mode, r)));
+          if (cal && media.closest('.pose-box')) { const again = button('Replacer les quatre repères', () => { again.remove(); cal.back(); }); preview.append(media.closest('.pose-box'), again); cal.view.hidden = true; } out.focus({preventScroll: true}); out.scrollIntoView({block: 'start'});
         } catch (e) { if (gen === current) say(e.message, true); }
         finally { go.disabled = false; if (current === gen && cal) cal.view.inert = false; cancel.hidden = true; }
       }

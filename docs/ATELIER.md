@@ -45,6 +45,22 @@ La commande de vérification générale teste le démarrage. Vérifier aussi `/a
 
 **Périmètre de sécurité.** Application de bureau locale pour une personne de confiance. Le sélecteur de profils ne fournit pas d’authentification multi-utilisateur. Ne pas exposer le serveur sur un LAN ou Internet. Les médias sont décodés localement. Certaines versions de MediaPipe tentent d’envoyer des diagnostics techniques. Un essai de connexion de télémétrie a échoué dans l’environnement de test. L’absence totale de trafic sortant n’est pas certifiée.
 
+## Le verdict sur les doigts (26 décembre 2026)
+
+Aucun réseau n’a été entraîné ni modifié. `axis7/atelier/technique.py` contient des règles écrites, appliquées aux doigts que les réseaux d’origine ont vus.
+
+**Piano.** Une note est « à corriger » si elle enfreint une règle : même doigt pour deux touches liées, doigts croisés, pouce passé sous le petit doigt, écart forcé, pouce sur une touche noire quand un autre doigt convient. Chaque remarque donne le moment, le doigt joué, le doigt à prendre et le passage doigt par doigt. Un doigt vu avec moins de 0,80 de confiance n’est pas jugé. Le Transformer des doigtés habituels n’accuse jamais seul : son avis apparaît en ambre, « un autre doigt est plus courant ».
+
+| Contrôle | Résultat |
+|---|---|
+| Deux vidéos de pianistes formés | 4 notes sur 105 et 1 sur 115 signalées « à corriger » |
+| 24 gammes majeures, doigtés standards des deux mains | aucune fausse alerte |
+| Gammes avec un seul doigt décalé d’un cran | 108 erreurs signalées sur 188 : une partie de ces décalages reste jouable |
+
+**Guitare.** Les quatre points donnent le manche, qui s’élargit vers la caisse. L’image est présentée au réseau dans le bon sens (l’ordre des doigts était inversé). Sans accord choisi, rien n’est jugé : la page montre où sont les doigts, propose l’accord qui ressemble, et juge dès que l’élève en choisit un, sans refaire l’analyse. Chaque position tenue est « bien placée », « pas sûre » ou « à corriger ». Verdict global, règle d’origine : à corriger dès 30 % de positions fausses, bien placé dès 50 % de positions justes. Un doigt caché, ou trop près d’une corde libre, donne « pas sûr », jamais une faute. Un capodastre est déduit. Contrôle : une vidéo d’accords, Fa majeur 7 lu 3 doigts sur 3 à trois moments, 5 positions pas sûres ; deux vidéos d’arpèges, presque aucun accord nommé.
+
+**Limites.** Peu de vidéos, toutes de musiciens expérimentés. Aucun vrai débutant filmé. Ces chiffres ne mesurent pas la justesse du verdict sur des débutants.
+
 ## Vérifications initiales du 14 décembre 2026, avant la version de soutenance
 
 | Contrôle | Résultat observé |

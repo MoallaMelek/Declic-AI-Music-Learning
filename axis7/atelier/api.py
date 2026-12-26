@@ -31,7 +31,7 @@ jobs = {}
 lock = threading.RLock()
 logger = logging.getLogger('atelier')
 TTL = 900
-CHORDS = ('C','G','D','A','E','Am','Em','Dm','E7','A7','D7','G7','Cmaj7')
+CHORDS = ('C','G','D','A','E','Am','Em','Dm','E7','A7','D7','G7','Cmaj7','Fmaj7','Cadd9')
 REQUIRED = {
     'violin':[p for p in KNOWN if p.startswith('violin/')],
     'audio':['audio/oaf_key_release_best.pt'],
@@ -417,7 +417,7 @@ def review_score(learner:str,token:str,body:ReviewedScore):
 
 
 @router.post('/{learner}/jobs/{token}/archive')
-def archive(learner:str,token:str):
+def archive(learner:str,token:str,chord:str|None=None):
     job=owned(learner,token)
     if job['state']!='ready':
         raise HTTPException(409,'Analyse non terminée.')
@@ -433,6 +433,13 @@ def archive(learner:str,token:str):
             saved['engraving']={k:v for k,v in saved['engraving'].items() if k!='preview'}
         if 'guitar' in saved:
             saved['guitar']={k:v for k,v in saved['guitar'].items() if k!='overlay'}
+            # The learner may have chosen the chord after watching: only the verdict they were shown is kept.
+            every=saved['guitar'].get('judge') or {}
+            if chord in every:
+                saved['guitar']['chord']=chord
+            saved['guitar']['judge']={k:v for k,v in every.items() if k==saved['guitar'].get('chord')}
+        if 'piano' in saved:
+            saved['piano']={k:v for k,v in saved['piano'].items() if k!='overlay'}
         if 'posture' in saved:
             saved['posture']={k:v for k,v in saved['posture'].items() if k not in ('overlay','rules')}
         db.execute('''INSERT INTO atelier(id,learner,created_at,title,mode,source_sha256,report)

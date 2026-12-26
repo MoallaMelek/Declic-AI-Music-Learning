@@ -95,6 +95,10 @@ def identify(notes, lm):
         covered += 1
         row.update(finger=selected['classes'][finger[i]], detector=round(float(conf[i]),4),
                    prior=round(float(prob[i]),4), verdict=str(v[i]))
+        # What the network of usual fingerings expects here, for the hand that played: thumb to little finger.
+        same = {c[1]:float(usual[i][k]) for k,c in enumerate(selected['classes']) if c[0]==row['finger'][0]}
+        total = sum(same.values()) or 1.
+        row['usual'] = [round(same.get(str(k),0.)/total,3) for k in range(1,6)]
     chord_checks(notes,json.loads((root/'reach.json').read_text()))
     return {'coverage':round(covered/n,3),'visible':covered,
             'confident':sum(r.get('detector',0)>=cfg['C_MIN'] for r in notes)}
@@ -119,20 +123,24 @@ def detect(model,rgb,t):
 def hands(frames, points, notes):
     import cv2
     H = cv2.getPerspectiveTransform(np.float32(points), np.float32([[0,0],[52,0],[52,1],[0,1]]))
-    times, rows = [], []
+    times, rows, overlay = [], [], []
     with detector('hand') as model:
         for t, rgb in frames:
             result = detect(model,rgb,t)
             row = np.full((2,21,3), np.nan, dtype=np.float32)
+            drawn = [None, None]
             for labels, landmarks in zip(result.handedness, result.hand_landmarks):
                 # Tasks already uses the delivered notebook's hand order.
                 hand = int(labels[0].category_name == 'Right')
                 pts = np.array([[m.x,m.y,m.z] for m in landmarks],np.float32)
                 xy = cv2.perspectiveTransform(pts[None,:,:2].copy(),H)[0]
+                drawn[hand] = pts[:,:2].round(3).tolist()
                 row[hand,:,:2] = np.clip(xy,[-10,-10],[62,10])
                 row[hand,:,2] = pts[:,2]
             rows.append(row)
             times.append(t)
+            if any(drawn) and (not overlay or t-overlay[-1][0] >= .075):
+                overlay.append([round(t,3), *([[round(float(a),3) for a in p] for p in d] if d else None for d in drawn)])
     if not times:
         raise ValueError('video')
     times = np.array(times)
@@ -140,7 +148,9 @@ def hands(frames, points, notes):
     nearest = np.searchsorted((times[:-1]+times[1:])/2,ticks)
     lm = np.stack(rows)[nearest].astype(np.float16)
     lm[np.abs(times[nearest]-ticks)>.075] = np.nan
-    return identify(notes,lm)
+    from . import technique
+    found = identify(notes,lm)
+    return dict(found, technique=technique.piano(notes), overlay=overlay)
 
 
 def natural_side(crop, meta):
@@ -151,6 +161,37 @@ def natural_side(crop, meta):
     0.72, 0.75, 0.58 before, 0.88, 0.85, 0.83 after). The delivered file is left as it is."""
     x0, y0, scale, flip_x, flip_y = meta
     return np.ascontiguousarray(crop[:,::-1]), (x0, y0, scale, not flip_x, flip_y)
+
+
+SPREAD = 1.23        # the outer strings are about 36 mm apart at the nut and 45 mm at the twelfth fret
+
+
+def neck(board, pts):
+    """A real neck widens towards the body. The delivered board reads that as perspective, and pushes a finger up to
+    half a fret towards the body in the middle of the neck. Same four points, the true outline instead of a rectangle."""
+    import cv2
+    far = 1-2.**(-board.ref_fret/12)
+    src = np.float32([pts['nut_low'],pts['ref_low'],pts['ref_high'],pts['nut_high']])
+    H = cv2.getPerspectiveTransform(src,np.float32([[0,-.5],[far,-.5*SPREAD],[far,.5*SPREAD],[0,.5]]))
+    back = np.linalg.inv(H)
+    wide = lambda u: 1+(SPREAD-1)*u/far
+
+    def to_uv(points):
+        p = cv2.perspectiveTransform(np.float32(points).reshape(-1,1,2),H).reshape(-1,2)
+        return np.stack([p[:,0],p[:,1]/wide(p[:,0])+.5],1)
+
+    def to_img(uv):
+        q = np.float32(uv).reshape(-1,2)
+        q = np.stack([q[:,0],(q[:,1]-.5)*wide(q[:,0])],1).astype(np.float32)
+        return cv2.perspectiveTransform(q.reshape(-1,1,2),back).reshape(-1,2)
+    board.to_uv, board.to_img = to_uv, to_img
+    return board
+
+
+def behind(d):
+    """Where the fingertip is between two frets: 0 against the fret nearer the head, 1 against the one that makes the note."""
+    x = -12*float(np.log2(1-min(d['u'],.98)))
+    return round(x-(d['fret']-1),2)
 
 
 def guitar(frames, points, chord):
@@ -164,7 +205,7 @@ def guitar(frames, points, chord):
             continue
         if not times:
             pts = dict(zip(gi.POINT_KEYS, np.asarray(points)*[rgb.shape[1],rgb.shape[0]]))
-            board = gi.make_board(pts)
+            board = neck(gi.make_board(pts), pts)
         crop, meta = natural_side(*gi.crop_for(board,rgb[:,:,::-1].copy(),gi.CROP_FRET))
         crops.append(crop)
         metas.append(meta)
@@ -183,14 +224,17 @@ def guitar(frames, points, chord):
         overlay.append([round(t,3), (full[1:5]/[rgb.shape[1],rgb.shape[0]]).round(4).tolist()])
     positions = []
     for grip in gi.segment_grips(samples,win=5,min_len=3):
-        decision = gi.judge_grip(grip['dets'],chord=chord) if chord!='observe' and not gi.geometry_warnings(pts) else {'verdict':'UNCERTAIN'}
+        decision = gi.judge_grip(grip['dets'],chord=chord) if chord in gi.CHORDS and not gi.geometry_warnings(pts) else {'verdict':'UNCERTAIN'}
         positions.append(dict(start=round(float(grip['t0']),2),end=round(float(grip['t1']),2),
-                              hint=decision['verdict'], fingers=[
+                              hint=decision['verdict'],
+                              shape=[dict(finger=int(d['finger']),string=int(d['string']),fret=int(d['fret']),back=behind(d)) for d in grip['dets']],
+                              fingers=[
                                   dict(finger=gi.FINGER_NAMES[d['finger']],string=gi.STRING_NAMES[d['string']],fret=int(d['fret']))
                                   for d in grip['dets']]))
     if blank:
         positions,overlay = [],[]
-    return dict(chord=chord,positions=positions,frames=len(times),overlay=overlay,
+    from . import technique
+    return dict(chord=chord, positions=positions, **technique.guitar(positions,{**gi.CHORDS,**technique.MORE_CHORDS}),frames=len(times),overlay=overlay,
                 median_heatmap_peak=heatmap,blank=blank,
                 geometry_ok=not gi.geometry_warnings(pts), confidence=None,
                 coverage=round(sum(x['end']-x['start'] for x in positions)/max(.1,times[-1]),3))

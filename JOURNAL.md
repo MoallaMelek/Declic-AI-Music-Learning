@@ -93,3 +93,7 @@ L'audit disait qu'un visiteur pouvait supprimer le profil d'origine en ligne. C'
 
 ### 26 décembre, 20 h : `DECLIC.cmd` ne démarrait pas
 Signalé par Melek. Les modules Python de ce PC sont installés pour son compte Windows, et le mode isolé (`-I`) les ignore. Tous les programmes ajoutaient ce dossier, sauf `deploy/local.py`. L'essai sous Linux ne pouvait pas le voir : les modules y étaient ailleurs. Reproduit dans un Python vide, corrigé, et un test vérifie désormais chaque programme lancé en mode isolé.
+
+### 26 décembre, soir : dire si les doigts sont bien placés
+Demande de Melek : « je veux aussi savoir s'ils sont dans la bonne position et dans les règles de l'art ». Piano : moment, doigt joué, doigt à prendre, et la vidéo arrêtée dessus. Guitare : verdict position par position ; sans accord choisi, aucun jugement, seulement où sont les doigts (précision de Melek à 22 h 14). Règles écrites, aucun entraînement. Détails et limites dans `docs/ATELIER.md`.
+Erreur trouvée : à la guitare, l'image était retournée dans le mauvais sens et les doigts étaient nommés à l'envers.
