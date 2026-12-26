@@ -71,3 +71,22 @@ Les nombres de Progrès, recomptés à part dans la base : identiques. Les leço
 
 ### Erreurs à moi
 Première version trop enfantine, refaite entièrement. Une fausse alerte sur la transcription due à un essai mal réglé (bruit aussi fort que la musique).
+
+## 26 décembre : audit complet puis corrections
+
+### Demande de Melek
+« corrige tout ce que tu peux corriger », à partir de `AUDIT_DECLIC_2026-12-26.md` (points P1 à P17 et confort).
+
+### Fait
+- Prises gardées et renvoyées toutes seules si le serveur est occupé ou si le réseau coupe.
+- Bilan : « Je ne sais pas » compte comme non su, sans devenir une confusion ; test d'oreille en trois fois quatre questions au lieu de douze d'affilée ; plus de compliment non fondé.
+- Noms justes des accords et des intervalles, vérifiés sur toutes les fondamentales et tous les renversements servis.
+- Partition remise droite. Règle fixe, calibrée sur 43 pages : retournée seulement si les clés sont nettes dans l'autre sens.
+- Doigtés : un constat, plus de jugement. L'avis « peu courant » reste dans les détails. Guitare : schéma du manche, annoncée comme un essai. Posture : un conseil principal.
+- « Jouer dans le temps » : micro, tous les formats, et un morceau du répertoire comme partition ; vitesse et départ déduits des notes reconnues.
+- 10 airs de plus, tous du domaine public. « When the Saints » et « Mon beau sapin » écartés : je n'étais pas sûr de chaque note.
+- Deux airs corrigés : durée d'une note dans « Joyeux anniversaire », dernière note de « Douce nuit ».
+- Copies automatiques des progrès en ligne, toutes les trois heures, huit gardées.
+
+### Erreur à moi
+L'audit disait qu'un visiteur pouvait supprimer le profil d'origine en ligne. C'est faux : cette suppression était déjà bloquée et testée.

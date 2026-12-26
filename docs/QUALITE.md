@@ -5,7 +5,10 @@
 ## Vérifié (après la refonte)
 | Quoi | Comment | Résultat |
 |---|---|---|
-| Suite de tests | 70 fichiers, Linux, même PC | 904 réussis, 5 sautés (fichiers externes ou Windows), 0 échec |
+| Suite de tests, 26 décembre | 70 fichiers, Linux, même PC | 923 réussis, 5 sautés (fichiers externes ou Windows), 0 échec |
+| Cinq utilisateurs lancés ensemble, 26 décembre | trois partitions et deux écoutes | cinq résultats, attente de 8 à 41 s, aucune prise perdue |
+| Envoi coupé ou refusé, 26 décembre | coupures provoquées dans le navigateur | la prise est gardée, renvoyée et jugée |
+| Page à l'envers ou de côté, 26 décembre | quatre sens ; seuil calibré sur 43 pages | redressée, 16 mesures sur 16 ; aucune page droite retournée |
 | Chaque bouton et lien des pages de l'élève | 314 clics automatiques, Chromium réel, micro et caméra simulés | aucune erreur de page ; un essai de caméra échouait faute d'une bibliothèque Linux, réussi ensuite |
 | Toutes les pages, ordinateur et téléphone | Chromium réel, connexion comprise | aucune erreur, aucun débordement |
 | Accessibilité | axe-core, WCAG 2.2 AA, 19 écrans, connexion et partition lue, clair et sombre | aucun défaut détecté |
@@ -18,7 +21,7 @@
 | Original intact | 8 941 empreintes de référence | 8 941 identiques |
 
 ## Non vérifié
-La vidéo « Twinkle » de Melek. Un vrai téléphone posé près d'un vrai piano. Une vraie photo de partition. Accès depuis un autre réseau. Micro et caméra réels en ligne. Double-clic des lanceurs sous Windows. Safari, Firefox, lecteur d'écran. Plusieurs visiteurs simultanés pendant un calcul. Aucun débutant n'a encore essayé l'interface.
+La vidéo « Twinkle » de Melek. Un vrai téléphone posé près d'un vrai piano. Une vraie photo de partition. Accès depuis un autre réseau. Micro et caméra réels en ligne. Double-clic des lanceurs sous Windows. Safari, Firefox, lecteur d'écran. Le nouveau message d'erreur en ligne (relu, pas vu à l'écran). La mise en ligne de la version du 26 décembre. Aucun débutant n'a encore essayé l'interface.
 
 ## Notes que je défendrais
 | Domaine | Note | Pourquoi pas plus |

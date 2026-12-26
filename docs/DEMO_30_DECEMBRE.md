@@ -24,6 +24,8 @@ Fenêtre déjà ouverte. Connecte-toi. Lance une lecture de partition et une tra
 | 6–8 | Progrès | **Écouter ma progression**, puis « Ce que tu sais faire » | « C'est mon vrai profil : 431 réponses, 9 jours de pratique. » |
 | 8–9 | Laboratoire (`DECLIC-Labo.cmd`, déjà ouvert dans un autre onglet) | Une page de résultats avec ses limites | « Voici ce que nos modèles ne prouvent pas. » |
 
+Pour faire essayer quelqu'un : menu du profil, **Faire essayer à quelqu'un**. Ses réponses ne touchent pas aux tiennes.
+
 Relis les nombres dans Progrès le matin même : ils auront changé si tu t'es entraîné. La transcription du violon prend 50 à 110 s : ne la lance pas en direct.
 
 ## Si quelque chose casse

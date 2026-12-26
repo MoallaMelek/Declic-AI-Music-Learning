@@ -157,7 +157,7 @@
       // L'envoi a échoué : la prise est toujours là, on peut la renvoyer ou la réécouter sans rejouer.
       function kept(made, why) {
         const url = URL.createObjectURL(made.file), sound = h('audio', {src: url, controls: true, 'aria-label': 'Ta prise'}); clean.push(() => { sound.pause(); URL.revokeObjectURL(url); });
-        stage.replaceChildren(h('div', {class: 'listening'}, h('strong', {text: 'Ta prise est gardée'}), h('p', {class: 'lead', text: why}), sound,
+        stage.replaceChildren(h('div', {class: 'listening'}, h('strong', {text: 'Ta prise est gardée'}), h('p', {class: 'lead', text: why.replace('Ta prise est gardée ici : renvoie', 'Renvoie')}), sound,
           h('div', {class: 'cluster', style: 'justify-content:center'}, h('button', {type: 'button', class: 'btn btn-primary btn-big', onclick: () => { sound.pause(); hand(async () => made); }, text: 'Renvoyer ma prise'}), h('button', {type: 'button', class: 'btn btn-big', onclick: () => { sound.pause(); ready(); }, text: 'Rejouer'}))));
       }
       const guide = melody(song);

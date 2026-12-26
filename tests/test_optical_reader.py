@@ -198,7 +198,7 @@ def test_unreadable_page_says_what_to_do(env):  # noqa: F811
         if job['state'] not in ('queued', 'working'):
             break
         time.sleep(.25)
-    assert job['state'] == 'failed' and 'portée' in job['message']
+    assert job['state'] == 'failed' and 'lignes de musique' in job['message']
 
 
 TWO = [('head_half', 220, 7, 'up'), ('head_black', 220, 2, 'down'), ('head_black', 320, 1, 'down'), ('head_black', 420, 6, 'up'), ('head_black', 420, 3, 'down'), ('bar', 520)]
