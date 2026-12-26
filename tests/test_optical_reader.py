@@ -230,3 +230,15 @@ def test_two_voices_round_trip_and_refuse_unequal_lengths():
     for bad in ('E5/2 D5/4 // G4/4', 'E5/2. //', 'C5/2. // C4/2. // C3/2.'):
         with pytest.raises(ValueError):
             text.compose(music, xml, midi, 'x', [dict(part[0], measures=[bad])], 3, 4)
+
+
+@pytest.mark.parametrize('turn', [None, 'ROTATE_90', 'ROTATE_180', 'ROTATE_270'])
+def test_a_photo_is_turned_upright_and_a_right_one_is_left_alone(turn):
+    from pathlib import Path
+    from PIL import Image
+    from axis7.atelier import optical, optical_reader
+    page = Image.open(Path(__file__).resolve().parents[1]/'web/assets/omr/exemple.jpg').convert('RGB')
+    back = {None: None, 'ROTATE_90': 'ROTATE_270', 'ROTATE_180': 'ROTATE_180', 'ROTATE_270': 'ROTATE_90'}[turn]
+    given = page if turn is None else page.transpose(getattr(Image.Transpose, turn))
+    image, prepared, evidence, done = optical.set_upright(given, optical_reader)
+    assert done == back and image.size == page.size and prepared[1] and evidence >= optical.CLEAR_CLEF

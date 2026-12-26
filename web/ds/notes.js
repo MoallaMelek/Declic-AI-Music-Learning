@@ -102,11 +102,12 @@
     // Deux noms ne se recouvrent jamais : quand la place manque, un nom sur deux descend d'une ligne ; s'il ne tient toujours pas, il s'efface.
     function spread() {
       marks.forEach(m => m.classList.remove('is-low', 'no-name')); box.classList.remove('has-low'); const place = [];
-      for (const m of marks) { const b = m.querySelector('b'); if (b) { const r = document.createRange(); r.selectNodeContents(b.firstChild); const q = r.getBoundingClientRect(); place.push([m, q.left, q.right, m.parentElement]); } }
-      let row = null, up = -1e9, low = -1e9;
+      for (const m of marks) { const b = m.querySelector('b'); if (b) { const r = document.createRange(), q = (r.selectNodeContents(b.firstChild), r.getBoundingClientRect()), full = (r.selectNodeContents(b), r.getBoundingClientRect()); place.push([m, q.left, q.right, m.parentElement, full.left, full.right]); } }
+      if (!place.some(([, , , p, a], i) => i && place[i - 1][3] === p && a < place[i - 1][5] + 3)) return;
+      box.classList.add('has-low'); let row = null, up = -1e9, low = -1e9;
       for (const [m, a, z, p] of place) {
         if (p !== row) { row = p; up = low = -1e9; }
-        if (a >= up + 3) up = z; else if (a >= low + 3 && !m.querySelector('b small')) { low = z; m.classList.add('is-low'); box.classList.add('has-low'); } else m.classList.add('no-name');
+        if (a >= up + 3) up = z; else if (a >= low + 3) { low = z; m.classList.add('is-low'); } else m.classList.add('no-name');
       }
     }
     function state(i, name, other) {

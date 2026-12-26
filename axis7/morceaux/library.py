@@ -89,4 +89,4 @@ def parse(text):
     return out
 
 
-SONGS = {k: dict(id=k, title=t, source=s, level=l, meter=m, bpm=b, notes=parse(n), mine=False) for k, (t, s, l, m, b, n) in TUNES.items()}
+SONGS = {k: dict(id=k, title=t, source=s, level=l, meter=m, bpm=b, notes=parse(n), mine=False) for k, (t, s, l, m, b, n) in sorted(TUNES.items(), key=lambda x: x[1][2])}

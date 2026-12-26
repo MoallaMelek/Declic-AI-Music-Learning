@@ -170,3 +170,30 @@ def test_every_inline_script_of_our_pages_is_allowed_and_nothing_else():
         for script in re.findall(r'<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>', text, re.S):
             assert base64.b64encode(hashlib.sha256(script.encode()).digest()).decode() in policy, page.name
     assert base64.b64encode(hashlib.sha256(b'alert(1)').digest()).decode() not in policy
+
+
+def test_progress_is_copied_while_in_use_and_old_copies_leave(tmp_path):
+    import os
+    import sqlite3
+    from deploy.online import save_copy
+    data, kept = tmp_path/'donnees', tmp_path/'sauvegardes'
+    data.mkdir()
+    assert save_copy(data, kept) is None
+    live = sqlite3.connect(data/'learning.sqlite')
+    live.execute('PRAGMA journal_mode=WAL')
+    live.execute('CREATE TABLE t(x)')
+    live.execute('INSERT INTO t VALUES(1)')
+    live.commit()
+    first = save_copy(data, kept)
+    assert sqlite3.connect(first).execute('SELECT x FROM t').fetchall() == [(1,)]
+    assert save_copy(data, kept) is None                # nothing new, no new copy
+    for k in range(10):
+        (kept/f'progres-2026-01-{k+1:02}-00h0000.sqlite').write_bytes(b'')
+    os.utime(first, (1, 1))
+    live.execute('INSERT INTO t VALUES(2)')
+    live.commit()
+    for p in kept.glob('progres-2026-01-*'):
+        os.utime(p, (1, 1))
+    save_copy(data, kept, keep=3)
+    assert len(list(kept.glob('progres-*.sqlite'))) == 3 and not (kept/'en-cours.tmp').exists()
+    live.close()

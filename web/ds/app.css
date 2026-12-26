@@ -240,7 +240,8 @@ button.nt:hover .nt-tail{opacity:.6}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 @media print{.app-bar,.bottom-nav,.foot,.btn{display:none}}
 /* -- noms de notes sur deux lignes quand la place manque */
-.line.has-low{--name:47px}.line.has-low .nt b{bottom:20px}.line.has-low .nt.is-low b{bottom:0}.nt.no-name b{visibility:hidden}
+.line.has-low{--name:47px}.line.has-low .nt b{bottom:20px}.line.has-low .nt.is-low b{bottom:0}.nt.no-name b{visibility:hidden}.line.has-low .nt b small{display:none}
 /* -- le manche de guitare */
 .neck-box{display:flex;flex-wrap:wrap;gap:20px 44px;align-items:center}.neck{flex:none;max-width:100%}.neck-line{stroke:var(--ink);stroke-width:1;fill:none}.neck-nut{stroke:var(--ink);stroke-width:5}.neck-name{font:500 14px/1 var(--text);fill:var(--ink)}.neck-dot{fill:var(--ink)}.neck-num{font:600 14px/1 var(--text);fill:var(--card)}.plain-list{display:grid;gap:8px}
 .options:not(.opts-notes):not(.is-many):has(>.opt:nth-child(4):last-child){grid-template-columns:1fr 1fr}
+.log h3{overflow-wrap:anywhere}

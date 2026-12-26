@@ -64,3 +64,23 @@ def test_illustrations_are_loaded_and_reserved_for_practice():
     assert "session.kind !== 'evaluation' && DS.review" in session
     # Le résultat d'une mesure sort avant toute illustration.
     assert session.index("item.exercise === 'hauteur-seuil') return measureScreen") < session.index('DS.review(item, res, response)')
+
+
+def test_chords_and_intervals_are_written_with_their_right_names():
+    import shutil
+    import subprocess
+    import pytest
+    if shutil.which('node') is None:
+        pytest.skip('Node.js is not installed')
+    root = Path(__file__).resolve().parents[1]
+    run = subprocess.run(['node', str(root/'tests/frontend/spelling_check.js'), str(root/'web/ds/review.js')], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    assert run.returncode == 0 and 'spellings right' in run.stdout, run.stderr[-800:]
+
+
+def test_a_failed_upload_keeps_the_recording_and_the_test_of_the_ear_is_never_counted_right():
+    web = Path(__file__).resolve().parents[1]/'web/ds'
+    play, atelier, viz = ((web/p).read_text(encoding='utf-8') for p in ('pages/play.js', 'pages/atelier.js', 'viz.js'))
+    assert 'R.send(' in play and 'Renvoyer ma prise' in play and 'patient: {alive' in atelier
+    assert "a.correct && a.exercise !== TEST" in viz and "if (a.exercise === TEST) { d.tests++; continue; }" in viz
+    # the camera names fingers; it no longer tells a pianist that a finger is wrong
+    assert 'doigts à revoir' not in atelier and 'lequel changer' not in atelier

@@ -7,7 +7,7 @@
   const say = text => h('p', {class: 'feedback-text', text});
   /* Le mot de tout le monde d'abord, le mot savant ensuite. Les réponses envoyées au serveur ne changent pas. */
   const WORDS = {degres: {1: ['Place 1', 'le point de repos, la tonique'], 2: ['Place 2', 'juste au-dessus du repos'], 3: ['Place 3', 'claire et stable, la médiante'], 4: ['Place 4', 'elle veut redescendre'], 5: ['Place 5', 'solide, pleine d’élan, la dominante'], 6: ['Place 6', 'douce, un peu triste'], 7: ['Place 7', 'elle veut monter au repos, la sensible']},
-    cadences: {parfaite: ['Oui, c’est fini', 'cadence parfaite'], plagale: ['Fini, tout en douceur', 'cadence plagale'], demi: ['Non, ça reste en l’air', 'demi-cadence'], rompue: ['Une surprise à la place', 'cadence rompue']},
+    cadences: {parfaite: ['C’est bien fini', 'cadence parfaite'], plagale: ['C’est fini, en douceur', 'cadence plagale'], demi: ['Ça reste en l’air', 'demi-cadence'], rompue: ['Par une surprise', 'cadence rompue']},
     intervalles: {2: ['Tout près', 'seconde majeure'], 4: ['Un peu plus loin', 'tierce majeure'], 7: ['Loin', 'quinte juste'], 12: ['Très loin', 'octave']}};
   DS.choiceWord = (item, value, label) => { const w = item.exercise === 'intervalles' && item.level !== 1 ? null : WORDS[item.exercise]?.[value]; return w ? {big: w[0], small: w[1]} : {big: DS.tu(String(label)), small: null}; };
   const answers = (item, res) => {

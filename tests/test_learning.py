@@ -485,3 +485,36 @@ def test_strengths_and_weaknesses_are_relative_to_chance_not_just_a_ranking():
     good = _h('lecture', 1, 'lecture', [True] * 9 + [False], start=200)
     _, strengths, weaknesses = learning._skill_summary(good)
     assert strengths == ['lecture'] and weaknesses == []
+
+
+def test_i_do_not_know_is_an_answer_and_never_a_confusion(env):
+    client, clock, db = env
+    learner = new_learner(client)
+    sid = client.post(f'/api/learn/learners/{learner}/sessions', json={'kind': 'evaluation'}).json()['session']['id']
+    seen = set()
+    for _ in range(30):
+        item = client.post(f'/api/learn/sessions/{sid}/next').json()['item']
+        kind = cat.EXERCISE_BY_ID[item['exercise']]['response']
+        if kind == 'tap':
+            assert client.post(f"/api/learn/items/{item['id']}/answer", json={'response': {'skip': True}}).status_code == 422
+            body = response_for(db, item)
+        else:
+            for bad in ({'skip': False}, {'skip': True, 'choice': 'x'}):
+                assert client.post(f"/api/learn/items/{item['id']}/answer", json={'response': bad}).status_code == 422
+            body = {'skip': True}
+        got = client.post(f"/api/learn/items/{item['id']}/answer", json={'response': body}).json()['result']
+        if kind != 'tap':
+            assert got['correct'] is False and got['error_key'] is None and got['details']['skipped'] and got['details']['expected']
+            seen.add(kind)
+    assert seen == {'choice', 'staff', 'keyboard'}
+    summary = client.get(f'/api/learn/sessions/{sid}/summary').json()
+    assert summary['session']['status'] == 'terminee' and not summary['errors']
+    progress = client.get(f'/api/learn/learners/{learner}/progress').json()
+    assert not progress['recurring_errors'] and progress['next_plan']
+
+
+def test_the_first_assessment_never_asks_the_same_thing_more_than_four_times_in_a_row():
+    from axis7.learning import ASSESSMENT
+    assert max(n for _, _, n, _ in ASSESSMENT) == 4 and sum(n for _, _, n, _ in ASSESSMENT) == 30
+    assert all(a[0] != b[0] for a, b in zip(ASSESSMENT, ASSESSMENT[1:]))
+    assert sum(n for e, _, n, _ in ASSESSMENT if e == 'hauteur-seuil') == 12

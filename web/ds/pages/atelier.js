@@ -165,6 +165,7 @@
   }
   /* Un seul conseil principal, le plus fréquent ; les autres dessous. Ce qui va bien et ce qui n'a pas été vu sont dits à part. */
   function posture(p, media) {
+    if (!p.samples.length && p.coverage >= .6) return [h('p', {class: 'big-fact', text: 'Je te vois, mais pas assez pour te conseiller'}), text('Vérifie l’instrument choisi, place-toi de profil avec tout le corps dans l’image, et reste immobile les six premières secondes : je m’en sers comme point de départ.')];
     if (!p.samples.length || p.coverage < .3) return [h('p', {class: 'big-fact', text: 'Je ne t’ai pas bien vu'}), text('Recule un peu : la tête, le dos et les genoux doivent être dans l’image. Reste immobile les six premières secondes.')];
     const tips = new Map(), unseen = new Set(); let fine = 0, judged = 0;
     for (const s of p.samples) {
@@ -174,9 +175,9 @@
     if (!judged) return [h('p', {class: 'big-fact', text: 'Je ne peux pas encore te conseiller'}), text(`Je n’ai pas pu voir ${[...unseen].join(', ni ') || 'ton corps en entier'}.`)];
     const list = [...tips.values()].sort((a, b) => b.n - a.n), often = x => x.n >= .8 * judged ? 'presque tout le temps' : x.n >= .4 * judged ? 'une bonne partie du temps' : 'par moments', see = x => media ? button('Voir ce moment', () => { media.currentTime = x.at; media.play(); }, 'link-button') : null;
     const [first, ...rest] = list, good = fine / judged;
-    return [h('p', {class: 'big-fact', text: first && good < .9 ? `${first.title}.` : 'Tu te tiens bien !'}),
-      first && good < .9 ? h('div', {class: 'stack'}, h('p', {class: 'lead', text: `${first.say ? `${first.say} ` : ''}Je l’ai vu ${often(first)}.`}), see(first)) : text('Dos, tête et épaules sont bien placés. Continue comme ça.', 'lead'),
-      good > .15 && first && good < .9 ? h('ul', {class: 'advice'}, h('li', {class: 'is-good'}, icon('check'), h('p', {text: `Le reste du temps, ${good >= .5 ? 'plus de la moitié de la vidéo, ' : ''}ta posture est bonne.`}))) : null,
+    return [h('p', {class: 'big-fact', text: !first || good >= .9 ? 'Tu te tiens bien !' : good >= .5 ? 'Bien, dans l’ensemble.' : `${first.title}.`}),
+      first && good < .9 ? h('div', {class: 'stack'}, h('p', {class: 'lead', text: `${good >= .5 ? `Un seul point à surveiller : ${first.title[0].toLowerCase()}${first.title.slice(1)}. ` : ''}${first.say ? `${first.say} ` : ''}Je l’ai vu ${often(first)}.`}), see(first)) : text('Dos, tête et épaules sont bien placés. Continue comme ça.', 'lead'),
+      good > .15 && first && good < .5 ? h('ul', {class: 'advice'}, h('li', {class: 'is-good'}, icon('check'), h('p', {text: 'Par moments, ta posture est déjà bonne : retrouve cette position.'}))) : null,
       rest.length && good < .9 ? h('details', {}, h('summary', {text: rest.length > 1 ? 'D’autres détails, quand le premier sera réglé' : 'Un autre détail, quand le premier sera réglé'}), h('ul', {class: 'advice'}, rest.slice(0, 3).map(x => h('li', {}, icon('user'), h('div', {}, h('p', {text: `${x.title}.${x.say ? ` ${x.say}` : ''}`}), see(x)))))) : null,
       unseen.size ? text(`Je n’ai pas toujours pu voir ${[...unseen].join(', ni ')}.`, 'fine') : null, text('C’est un conseil de musicien, pas un avis médical. Si tu as mal, arrête et parles-en à quelqu’un.', 'fine')];
   }
