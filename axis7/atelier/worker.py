@@ -27,16 +27,38 @@ def progress(stage, **extra):
         pass
 
 
+def upright(frame):
+    """Quarter turns (anticlockwise) that put a phone video upright, as the browser shows it."""
+    angle = getattr(frame,'rotation',None)
+    if angle is None:
+        # Older PyAV: the display matrix is there but not decoded. 9 integers, the first two hold the rotation.
+        import struct
+        data = frame.side_data
+        found = [bytes(data[k]) for k in range(len(data)) if getattr(data[k].type,'name','')=='DISPLAYMATRIX']
+        if not found:
+            return 0
+        a,b = struct.unpack('=9i',found[0][:36])[:2]
+        angle = -math.degrees(math.atan2(b,a))
+    return round(angle/90)%4
+
+
 def frames():
     import av
+    import numpy as np
     with av.open('clip',format='mov',options={'enable_drefs':'0','use_absolute_path':'0','protocol_whitelist':'file'}) as stream:
         track = stream.streams.video[0]
-        if track.width*track.height > 2073600 or track.codec_context.name not in ('h264','hevc','mpeg4','av1'):
-            raise Refusal('Utilise une vidéo MP4 de 1080p maximum.')
-        first = last = None
+        if track.width*track.height > 9_000_000:
+            raise Refusal('Cette vidéo dépasse la 4K. Filme en 4K ou en 1080p.')
+        if track.codec_context.name not in ('h264','hevc','mpeg4','av1','vp9'):
+            raise Refusal('Je ne sais pas lire ce format de vidéo. Utilise une vidéo MP4 filmée avec un téléphone.')
+        track.thread_type = 'AUTO'
+        # The networks work on small pictures: a 4K frame is reduced at once, which keeps the points placed in percent.
+        shrink = min(1., (2073600/(track.width*track.height))**.5)
+        size = (max(2,int(track.width*shrink)//2*2), max(2,int(track.height*shrink)//2*2))
+        first = last = turn = None
         for i,frame in enumerate(stream.decode(track)):
-            if frame.time is None or frame.width != track.width or frame.height != track.height or i >= 1000:
-                raise Refusal('Horodatage ou résolution vidéo incompatible.')
+            if frame.time is None or frame.width != track.width or frame.height != track.height or i >= 2000:
+                raise Refusal('Cette vidéo change de taille ou n’a pas d’horloge lisible. Réenregistre-la, puis réessaie.')
             if first is None:
                 first = frame.time
             t = frame.time-first
@@ -47,7 +69,10 @@ def frames():
             last = t
             if i%15==0:
                 progress('Lecture vidéo',seconds=round(t,1))
-            yield t,frame.to_ndarray(format='rgb24')
+            if turn is None:
+                turn = upright(frame)
+            picture = frame.reformat(*size,format='rgb24').to_ndarray()
+            yield t,picture if not turn else np.ascontiguousarray(np.rot90(picture,turn))
 
 
 def audio(video):

@@ -228,3 +228,54 @@ def test_the_guitar_crop_is_shown_the_natural_way_and_points_still_come_back():
     assert turned[1, 5].all() and meta == (10., 20., 2., False, False)
     again, back = natural_side(turned, meta)
     assert (again == crop).all() and back[3] is True
+
+
+@pytest.mark.parametrize('size,turned', [((3840, 2160), 0), ((1280, 720), 0), ((720, 1280), 90)])
+def test_4k_and_sideways_phone_videos_are_read_upright(tmp_path, monkeypatch, size, turned):
+    """A 4K clip used to be refused, and a phone held upright used to be analysed lying down."""
+    from fractions import Fraction
+    import av
+    import numpy as np
+    from axis7.atelier import worker
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(worker, 'progress', lambda *a, **k: None)
+    w, h = size
+    picture = np.zeros((h, w, 3), np.uint8)
+    picture[:h//4] = 255                                   # white at the top of the stored picture
+    with av.open('clip', 'w', format='mp4') as out:
+        track = out.add_stream('mpeg4', rate=25)
+        track.width, track.height, track.pix_fmt = w, h, 'yuv420p'
+        for i in range(3):
+            frame = av.VideoFrame.from_ndarray(picture, format='rgb24').reformat(format='yuv420p')
+            frame.pts, frame.time_base = i, Fraction(1, 25)
+            for packet in track.encode(frame):
+                out.mux(packet)
+        for packet in track.encode(None):
+            out.mux(packet)
+    if turned:
+        monkeypatch.setattr(worker, 'upright', lambda frame: turned//90)
+    got = [x for _, x in worker.frames()]
+    assert len(got) == 3 and got[0].size <= 3*2073600
+    if turned:
+        assert got[0].shape[:2] == (w, h) and got[0][:, :10].mean() > 200 and got[0][:, -10:].mean() < 60
+    else:
+        assert got[0][:10].mean() > 200 and got[0][-10:].mean() < 60
+
+
+def test_rotation_is_read_with_old_and_new_pyav():
+    import struct
+    from types import SimpleNamespace as N
+    from axis7.atelier.worker import upright
+
+    class Matrix:
+        type = N(name='DISPLAYMATRIX')
+
+        def __init__(self, a, b):
+            self.raw = struct.pack('=9i', a, b, 0, -b, a, 0, 0, 0, 1 << 30)
+
+        def __bytes__(self):
+            return self.raw
+    assert [upright(N(rotation=r)) for r in (0, 90, -90, 180)] == [0, 1, 3, 2]
+    one = 65536
+    assert [upright(N(side_data=[Matrix(*m)])) for m in ((one, 0), (0, -one), (0, one), (-one, 0))] == [0, 1, 3, 2]
+    assert upright(N(side_data=[])) == 0

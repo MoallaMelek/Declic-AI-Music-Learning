@@ -208,6 +208,7 @@ def posture(frames, instrument, feedback=None):
     if all((folder/name).is_file() for name in ('reseaux_5graines.pt','vocab.json','geo_mu.npy','geo_sd.npy','final.json')):
         opinion = DeepOpinion(folder)
     samples, seen, count, previous = [],0,0,-1
+    hidden, assumed, guides, kept, live = None, False, {}, [], feedback is not None
     with detector('pose') as model:
         for t,rgb in frames:
             if t-previous<.09:
@@ -226,13 +227,39 @@ def posture(frames, instrument, feedback=None):
             world = np.array([[p.x,p.y,p.z] for p in (pose.pose_world_landmarks[0][i] for i in COCO_FROM_MP)])
             h,w = rgb.shape[:2]
             r = coach.step(xy,vis,w,h,t,world)
+            if not live:
+                kept.append((xy,vis,w,h,t,world))
             if not r['ok']:
                 continue
+            if r['stage']!='coach':
+                guides[r['msg']] = guides.get(r['msg'],0)+1
+            # Knees out of the picture: the delivered coach waits for its `k` key ("yes, seated"). Nobody can press it
+            # on a recording, so after a moment the player is taken as seated, and the page says so.
+            if 'genoux' in (r.get('instr') or ''):
+                hidden = t if hidden is None else hidden
+                if t-hidden>=(1.5 if live else .5):
+                    coach.seated_override = assumed = True
+            else:
+                hidden = None
             if feedback:
                 feedback({'message':r['msg'], 'stage': r['stage'], 'points':xy.round(3).tolist()})
             if r['stage']=='coach' and r['score'] is not None and (not samples or t-samples[-1]['start']>=.5):
                 pred = opinion.predict(xy,vis,w,h,instrument) if opinion else None
                 samples.append(dict(start=round(t,2),rule=r['msg'],partial=bool(r.get('partial')),
                                     neural=pred[0] if pred else None,confidence=round(pred[1],3) if pred else None))
-    return dict(samples=samples, frames=count, seen=seen, coverage=round(seen/max(1,count),3),
-                calibrated=bool(coach.ref), neural_available=opinion is not None)
+    general = False
+    if kept and not samples:
+        # Too short, or never still enough, to measure a personal reference. The delivered coach has a mode for that
+        # (`no_calib`, `image_mode`): the general rules alone, without comparing the player with herself.
+        coach = Coach(instrument)
+        coach.auto, coach.seated_override, coach.image_mode, coach.no_calib = False, True, True, True
+        for xy,vis,w,h,t,world in kept:
+            r = coach.step(xy,vis,w,h,t,world)
+            if r['ok'] and r['stage']=='coach' and r['score'] is not None and (not samples or t-samples[-1]['start']>=.5):
+                pred = opinion.predict(xy,vis,w,h,instrument) if opinion else None
+                samples.append(dict(start=round(t,2),rule=r['msg'],partial=bool(r.get('partial')),
+                                    neural=pred[0] if pred else None,confidence=round(pred[1],3) if pred else None))
+        general = assumed = bool(samples)
+    return dict(general_rules=general, samples=samples, frames=count, seen=seen, coverage=round(seen/max(1,count),3),
+                calibrated=bool(coach.ref), neural_available=opinion is not None,
+                seated_assumed=assumed and bool(samples), guide=max(guides,key=guides.get) if guides else None)

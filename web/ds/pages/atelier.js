@@ -164,8 +164,10 @@
       text('Essai en cours de mise au point : la caméra se trompe parfois d’une case ou d’une corde. Ton oreille décide : chaque corde sonne clair ?', 'fine')];
   }
   /* Un seul conseil principal, le plus fréquent ; les autres dessous. Ce qui va bien et ce qui n'a pas été vu sont dits à part. */
+  const GUIDE = [[/^Rapproche-toi/, 'Rapproche-toi un peu : tu es trop petit dans l’image.'], [/^Eloigne-toi/, 'Recule un peu : je dois voir ta tête, tes épaules et tes hanches.'], [/^Montre tes genoux/, 'La vidéo est trop courte. Il me faut une dizaine de secondes, en restant immobile au début.'], [/^Assieds-toi/, 'Je te vois debout. Cet instrument se joue assis : vérifie l’instrument choisi.']];
+  const guideOf = s => (GUIDE.find(([re]) => re.test(s || '')) || [0, 'Il me faut une dizaine de secondes de profil, en restant immobile au début : je m’en sers comme point de départ.'])[1];
   function posture(p, media) {
-    if (!p.samples.length && p.coverage >= .6) return [h('p', {class: 'big-fact', text: 'Je te vois, mais pas assez pour te conseiller'}), text('Vérifie l’instrument choisi, place-toi de profil avec tout le corps dans l’image, et reste immobile les six premières secondes : je m’en sers comme point de départ.')];
+    if (!p.samples.length && p.coverage >= .6) return [h('p', {class: 'big-fact', text: 'Je te vois, mais pas assez pour te conseiller'}), text(guideOf(p.guide))];
     if (!p.samples.length || p.coverage < .3) return [h('p', {class: 'big-fact', text: 'Je ne t’ai pas bien vu'}), text('Recule un peu : la tête, le dos et les genoux doivent être dans l’image. Reste immobile les six premières secondes.')];
     const tips = new Map(), unseen = new Set(); let fine = 0, judged = 0;
     for (const s of p.samples) {
@@ -179,7 +181,9 @@
       first && good < .9 ? h('div', {class: 'stack'}, h('p', {class: 'lead', text: `${good >= .5 ? `Un point à surveiller : ${first.title[0].toLowerCase()}${first.title.slice(1)}. ` : ''}${first.say ? `${first.say} ` : ''}C’était le cas ${often(first)}.`}), see(first)) : text('Dos, tête et épaules sont bien placés. Continue comme ça.', 'lead'),
       good > .15 && first && good < .5 ? h('ul', {class: 'advice'}, h('li', {class: 'is-good'}, icon('check'), h('p', {text: 'Par moments, ta posture est déjà bonne : retrouve cette position.'}))) : null,
       rest.length && good < .9 ? h('details', {}, h('summary', {text: rest.length > 1 ? 'D’autres détails, quand le premier sera réglé' : 'Un autre détail, quand le premier sera réglé'}), h('ul', {class: 'advice'}, rest.slice(0, 3).map(x => h('li', {}, icon('user'), h('div', {}, h('p', {text: `${x.title}.${x.say ? ` ${x.say}` : ''}`}), see(x)))))) : null,
-      unseen.size ? text(`Je n’ai pas toujours pu voir ${[...unseen].join(', ni ')}.`, 'fine') : null, text('C’est un conseil de musicien, pas un avis médical. Si tu as mal, arrête et parles-en à quelqu’un.', 'fine')];
+      p.general_rules ? text('Vidéo trop courte pour mesurer ta position de départ : j’ai utilisé les règles générales. Avec quinze secondes, immobile au début, je serai plus précis.', 'fine') : null,
+      p.seated_assumed ? text('Je n’ai pas bien vu tes genoux : j’ai considéré que tu étais assis.', 'fine') : null,
+      !p.seated_assumed && unseen.size ? text(`Je n’ai pas toujours pu voir ${[...unseen].join(', ni ')}.`, 'fine') : null, text('C’est un conseil de musicien, pas un avis médical. Si tu as mal, arrête et parles-en à quelqu’un.', 'fine')];
   }
   // Avec une partition de référence : ce qui a été retrouvé, et l'évolution depuis la prise précédente.
   function comparison(r) {
