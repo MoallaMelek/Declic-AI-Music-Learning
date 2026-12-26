@@ -25,6 +25,7 @@
     const arc = fan(), title = h('h2'), tag = h('p', {class: 'muted'}), says = h('p', {class: 'scene-word'}), other = h('p', {class: 'fine'}), go = h('a', {class: 'btn btn-primary btn-big', text: 'Vérifier maintenant'}), note = h('p', {class: 'sense-say', role: 'status'});
     const heard = d.heard, days = heard.last_answer ? Math.floor((Date.now() - new Date(heard.last_answer)) / 864e5) : null, coord = heard.coordination || {}, off = {history: false, coordination: false};
     const threads = svg('svg', {viewBox: '0 0 160 320', class: 'threads', 'aria-hidden': 'true', preserveAspectRatio: 'none'}, ...[40, 120, 200, 280].map((y, i) => svg('path', {d: `M0 ${y}C90 ${y} 70 160 160 160`, class: `thread t${i}`})));
+    const first = suggested ? state.pick : null, best = h('p', {class: 'scene-tag', text: 'Un bon défi pour toi aujourd’hui'});
     let seen = null, turn = 0;
     const sense = (i, key, ic, name, line, on) => {
       const flip = key && on ? h('button', {type: 'button', role: 'switch', class: 'flip', 'aria-checked': 'true', 'aria-label': `${name} : pris en compte`, onclick: () => { off[key] = !off[key]; flip.setAttribute('aria-checked', String(!off[key])); li.classList.toggle('is-off', off[key]); threads.children[i].classList.toggle('is-off', off[key]); show(); }}, h('i', {'aria-hidden': 'true'})) : null;
@@ -42,13 +43,13 @@
       arc.set(p); says.textContent = p == null ? 'Il ne connaît pas cette question.' : `de chances de réussir. ${word(p)}.`; note.textContent = text;
     }
     state.listeners.push(async g => {
-      title.textContent = titleOf(g.exercise); tag.textContent = `Niveau ${g.level}`; threads.classList.remove('is-live'); void threads.getBoundingClientRect(); threads.classList.add('is-live'); go.href = `/web/seance.html?exercise=${encodeURIComponent(g.exercise)}&level=${g.level}`;
+      best.hidden = g !== first; title.textContent = titleOf(g.exercise); tag.textContent = `Niveau ${g.level}`; threads.classList.remove('is-live'); void threads.getBoundingClientRect(); threads.classList.add('is-live'); go.href = `/web/seance.html?exercise=${encodeURIComponent(g.exercise)}&level=${g.level}`;
       other.textContent = g.formula == null ? 'Tu as trop peu répondu ici pour un second avis : seul le réseau ose une réponse.' : Math.abs(g.formula - g.p) >= GAP ? `La formule de référence n’est pas d’accord : elle dit ${pc(g.formula)}. À toi de les départager.` : `La formule de référence dit ${pc(g.formula)} : ils sont à peu près d’accord.`;
       show(); const mine = ++turn; try { const r = await call(`${base}/prevision/regards?exercise=${encodeURIComponent(g.exercise)}&level=${g.level}`, {timeout: 60000}); if (mine !== turn) return; seen = {...r, key: `${g.exercise}@${g.level}`}; show(); } catch (e) { /* la chance reste affichée */ }
     });
     return h('section', {class: 'on-stage stagebox scene', id: 'scene', 'aria-label': 'Ta chance de réussir'},
       h('div', {class: 'scene-in'}, h('h2', {class: 'scene-sub', text: 'Ce qu’il prend en compte'}), h('p', {class: 'muted', text: 'Cache-lui quelque chose : il refait son calcul.'}), list, note), threads,
-      h('div', {class: 'scene-out'}, suggested ? h('p', {class: 'scene-tag', text: 'Un bon défi pour toi aujourd’hui'}) : null, title, tag, arc.node, says, other, go));
+      h('div', {class: 'scene-out'}, best, title, tag, arc.node, says, other, go));
   }
 
   // ---------------------------------------------------------------- et si : de vraies réponses du réseau à des réponses imaginées
