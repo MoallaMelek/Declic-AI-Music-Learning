@@ -90,3 +90,6 @@ Première version trop enfantine, refaite entièrement. Une fausse alerte sur la
 
 ### Erreur à moi
 L'audit disait qu'un visiteur pouvait supprimer le profil d'origine en ligne. C'est faux : cette suppression était déjà bloquée et testée.
+
+### 26 décembre, 20 h : `DECLIC.cmd` ne démarrait pas
+Signalé par Melek. Les modules Python de ce PC sont installés pour son compte Windows, et le mode isolé (`-I`) les ignore. Tous les programmes ajoutaient ce dossier, sauf `deploy/local.py`. L'essai sous Linux ne pouvait pas le voir : les modules y étaient ailleurs. Reproduit dans un Python vide, corrigé, et un test vérifie désormais chaque programme lancé en mode isolé.

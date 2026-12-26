@@ -6,6 +6,7 @@ the loopback interface and refuses any other host name (axis7/local_guard.py), s
 import argparse
 import os
 from pathlib import Path
+import site
 import socket
 import sys
 import threading
@@ -14,6 +15,7 @@ import webbrowser
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+sys.path.append(site.getusersitepackages())    # -I leaves out the user's own packages, and that is where they are on this PC
 PORT = {False: 8790, True: 8791}
 
 

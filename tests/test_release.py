@@ -125,3 +125,18 @@ def test_engraving_never_changes_performance_or_stores_preview(env):
         assert client.get(stored+'/export/mid').content==before
     finally:
         api.expire(token)
+
+
+def test_every_program_started_in_isolated_mode_finds_the_packages_of_the_user():
+    """The launchers use `python -I`, which hides the packages installed for one Windows account only."""
+    import re
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    started = set()
+    for cmd in (root/'deploy').glob('*.cmd'):
+        started |= {n.replace('\\', '/').removeprefix('release/') for n in re.findall(r'-I [^\n]*?"([^"]+\.py)"', cmd.read_text(encoding='utf8'))}
+    started |= {'deploy/app_host.py', 'axis7/atelier/worker.py'}
+    assert {'deploy/local.py', 'deploy/online.py'} <= started, started
+    for name in started:
+        source = (root/name).read_text(encoding='utf8')
+        assert re.search(r'^sys\.path\.append\(site\.getusersitepackages\(\)\)', source, re.M), name
