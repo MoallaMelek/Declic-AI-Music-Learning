@@ -134,7 +134,7 @@
     takes: id => call(`/api/coordination/learners/${enc(id)}/analyses`),
     take: (id, aid) => call(`/api/coordination/learners/${enc(id)}/analyses/${enc(aid)}`),
     readScore: body => call('/api/coordination/reference', {method: 'POST', body, timeout: 30000}),
-    analyseTake: body => call('/api/coordination/analyses', {method: 'POST', body, timeout: 180000}),
+    analyseTake: (body, token) => call('/api/coordination/analyses' + (token ? `?suivi=${token}` : ''), {method: 'POST', body, timeout: 180000}),
     deleteTake: (id, aid) => call(`/api/coordination/learners/${enc(id)}/analyses/${enc(aid)}`, {method: 'DELETE'}),
   };
 

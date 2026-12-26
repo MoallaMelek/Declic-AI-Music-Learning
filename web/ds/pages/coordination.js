@@ -58,11 +58,11 @@
       } catch (e) { status.textContent = ''; error.textContent = 'L’exemple n’est pas installé ici.'; } finally { b.disabled = false; }
     }
     // Avec un morceau de DÉCLIC, ta vitesse et ton départ se trouvent tout seuls : on suit d'abord la mélodie.
-    async function follow() {
+    async function follow(onStage) {
       const at = [tempo.value ? Number(tempo.value) : null, touched && Number(start.value) ? Number(start.value) : null], tried = OCTAVE[instrument.value] || 0;
       if (at[0] == null || at[1] == null) {
         const r = await DS.recorder.send(`/api/morceaux/${encodeURIComponent(ctx.id)}/${song.id}/ecoute`, {method: 'POST', headers: {'content-type': 'audio/wav'}, body: await wave(audio)}), d = await r.json().catch(() => ({})); if (!r.ok) throw Error(typeof d.detail === 'string' ? d.detail : 'La prise n’a pas pu être envoyée.');
-        const got = await DS.recorder.follow(`/api/atelier/${encodeURIComponent(ctx.id)}/jobs/${d.token}`), pace = got.recognised ? DS.paceOf(song, got.notes) : null;
+        const got = await DS.recorder.follow(`/api/atelier/${encodeURIComponent(ctx.id)}/jobs/${d.token}`, {onStage}), pace = got.recognised ? DS.paceOf(song, got.notes) : null;
         if (!pace) throw Error(`Je n’ai pas reconnu « ${song.title} » dans cette prise. Rien n’est compté.`);
         sent = {tempo: at[0] ?? pace.bpm, start: at[1] ?? pace.start}; score = DS.songMidi(song, sent.tempo, tried + (got.shift || 0)); return;
       }
@@ -74,12 +74,12 @@
       e.preventDefault(); error.textContent = '';
       const lack = !audio ? 'Choisis ton enregistrement.' : !song && !score ? 'Choisis la partition, ou un morceau de DÉCLIC.' : !instrument.value ? 'Choisis ton instrument.' : !piece.value.trim() ? 'Donne un nom au morceau.' : !song && !confirm.checked ? 'Coche la case : c’est bien la bonne partition.' : null;
       if (lack) { error.textContent = lack; return; }
-      submit.disabled = true; status.replaceChildren('J’écoute chaque note…', h('progress', {'aria-label': 'Analyse en cours'}));
+      submit.disabled = true; const wait = DS.waiting({word: 'J’écoute chaque note…'}); status.replaceChildren(wait.node); wait.node.scrollIntoView({block: 'center'});
       try {
-        if (song) await follow();
-        const a = await api.analyseTake({learner: ctx.id, instrument: instrument.value, piece: piece.value.trim(), confirmed: true, reference_name: score.name, reference_b64: await DS.base64(score), part: !song && parts.length > 1 ? part.value : null, tempo_bpm: song ? sent.tempo : tempo.value ? Number(tempo.value) : null, start_s: song ? sent.start : Number(start.value || 0), audio_b64: await DS.base64(audio)});
-        status.textContent = ''; done(a);
-      } catch (x) { status.textContent = ''; error.textContent = DS.plain(x.message); } finally { submit.disabled = false; }
+        if (song) { wait.part(0, 35); await follow(p => wait.set(p?.percent)); } wait.part(song ? 35 : 0, 100);
+        const body = {learner: ctx.id, instrument: instrument.value, piece: piece.value.trim(), confirmed: true, reference_name: score.name, reference_b64: await DS.base64(score), part: !song && parts.length > 1 ? part.value : null, tempo_bpm: song ? sent.tempo : tempo.value ? Number(tempo.value) : null, start_s: song ? sent.start : Number(start.value || 0), audio_b64: await DS.base64(audio)}, a = await DS.watched(wait, token => api.analyseTake(body, token));
+        await wait.done(); status.textContent = ''; done(a);
+      } catch (x) { wait.stop(); status.textContent = ''; error.textContent = DS.plain(x.message); } finally { submit.disabled = false; }
     }
     return h('form', {class: 'panel stack', novalidate: true, onsubmit: send}, h('div', {class: 'cluster'}, h('button', {type: 'button', class: 'btn', onclick: e => example(e.currentTarget)}, icon('play'), 'Essayer avec un vrai violon')),
       h('div', {class: 'at-fields'}, h('div', {class: 'stack', style: 'gap:10px'}, field('c-audio', 'Ton enregistrement', audioPick, 'Un son ou une vidéo, une minute au plus.'), h('div', {}, mic)), h('div', {class: 'stack', style: 'gap:18px'}, field('c-song', 'C’est un morceau de DÉCLIC ?', tune, 'Dans ce cas, je trouve ta vitesse tout seul.'), scoreBox)),

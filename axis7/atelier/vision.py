@@ -5,6 +5,8 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from . import meter
+
 ASSETS = Path(__file__).resolve().parents[2] / 'runtime/atelier'
 
 
@@ -70,7 +72,8 @@ def identify(notes, lm):
     frame = np.rint(t*cfg['fps']).astype(int)
     before, after = cfg['window']
     ensemble = []
-    for shift in cfg['DET_SHIFTS']:
+    for turn,shift in enumerate(cfg['DET_SHIFTS']):
+        meter.current().at((turn+1)/(len(cfg['DET_SHIFTS'])+1))
         idx = frame[:,None] + shift + np.arange(-before, after+1)
         x = lm[np.clip(idx,0,len(lm)-1)].astype(np.float32)
         seen = np.isfinite(x[:,:,:,0,0])
@@ -149,7 +152,9 @@ def hands(frames, points, notes):
     lm = np.stack(rows)[nearest].astype(np.float16)
     lm[np.abs(times[nearest]-ticks)>.075] = np.nan
     from . import technique
+    meter.current().start('fingers')
     found = identify(notes,lm)
+    meter.current().at(1)
     return dict(found, technique=technique.piano(notes), overlay=overlay)
 
 
@@ -212,7 +217,9 @@ def guitar(frames, points, chord):
         times.append(t)
     if not crops:
         raise ValueError('video')
-    predictions, conf = gi.predict(model,crops,'cpu')
+    meter.current().start('fingers')
+    with meter.current().layers(model,-(-len(crops)//32)):
+        predictions, conf = gi.predict(model,crops,'cpu')
     # A heatmap has an argmax even on an empty image. Abstain on featureless crops.
     blank = all(float(np.std(crop))<2.0 for crop in crops)
     heatmap = round(float(np.median(conf[:,1:])),4)
@@ -269,6 +276,7 @@ def posture(frames, instrument, feedback=None):
     samples, seen, count, previous = [],0,0,-1
     hidden, assumed, guides, kept, live = None, False, {}, [], feedback is not None
     with detector('pose') as model:
+        meter.current().start('pose')
         for t,rgb in frames:
             if t-previous<.09:
                 continue
@@ -309,6 +317,8 @@ def posture(frames, instrument, feedback=None):
                 samples.append(dict(start=round(t,2),rule=r['msg'],partial=bool(r.get('partial')),
                                     neural=pred[0] if pred else None,confidence=round(pred[1],3) if pred else None))
     general, overlay, rules = False, [], []
+    if not live:
+        meter.current().start('judge')
     if kept:
         # A recording is judged from its first second, once the reference measured above is known. Too short, or never
         # still enough, to measure one: the delivered coach has a mode for that (`no_calib`, `image_mode`), the general

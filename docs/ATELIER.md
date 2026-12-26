@@ -61,6 +61,14 @@ Aucun réseau n’a été entraîné ni modifié. `axis7/atelier/technique.py` c
 
 **Limites.** Peu de vidéos, toutes de musiciens expérimentés. Aucun vrai débutant filmé. Ces chiffres ne mesurent pas la justesse du verdict sur des débutants.
 
+## La barre d’attente et les petits jeux (26 décembre 2026)
+
+La barre suit le travail fait, jamais une horloge. `meter.py` reçoit la liste des étapes et leur coût habituel, puis avance à chaque image lue, à chaque couche de réseau calculée, à chaque portée lue, à chaque fichier vérifié. Le pourcentage ne recule pas. 100 % est réservé au résultat reçu. L’écran glisse d’une valeur vraie à la suivante sans la dépasser. L’envoi du fichier compte aussi (octets partis). Les coûts servent seulement à rendre l’avance régulière : ils ont été mesurés sur ce PC avec deux fils de calcul, et la barre reste juste s’ils changent.
+
+« Jouer dans le temps » et « Jouer à plusieurs » répondent en une seule requête : la page suit `/api/atelier/avancement/{numéro}`, un nombre gardé en mémoire, effacé à la fin.
+
+`web/ds/games.js` contient onze jeux tirés au hasard, sans répétition avant d’avoir fait le tour. Ils se jouent au doigt, à la souris ou au clavier. Rien n’est enregistré dans les progrès, seul le record reste dans le navigateur. Si une partie est en cours quand l’analyse finit, le résultat attend un clic.
+
 ## Vérifications initiales du 14 décembre 2026, avant la version de soutenance
 
 | Contrôle | Résultat observé |

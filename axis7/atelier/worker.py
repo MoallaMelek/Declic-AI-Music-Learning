@@ -6,6 +6,7 @@ import math
 import os
 import site
 import sys
+import threading
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -13,18 +14,83 @@ sys.path.insert(0,str(ROOT))
 sys.path.append(site.getusersitepackages())
 ASSETS = ROOT / 'runtime/atelier'
 
+from axis7.atelier import meter  # noqa: E402
+
 
 class Refusal(Exception):
     pass
 
 
+told = dict(stage='Préparation des modèles')
+written = [0.]
+pen = threading.Lock()
+
+
+def write():
+    with pen:
+        tmp = Path('progress.tmp')
+        tmp.write_text(json.dumps(told),encoding='utf8')
+        written[0] = time.monotonic()
+        try:
+            os.replace(tmp,'progress.json')
+        except PermissionError:
+            pass
+
+
 def progress(stage, **extra):
-    tmp = Path('progress.tmp')
-    tmp.write_text(json.dumps(dict(stage=stage,**extra)),encoding='utf8')
+    percent = told.get('percent')
+    told.clear()
+    told.update(extra,stage=stage)
+    if percent is not None:
+        told['percent'] = percent
+    write()
+
+
+def moved(percent):
+    told['percent'] = round(percent,1)
+    if time.monotonic()-written[0] >= .1:
+        write()
+
+
+def seconds_of(options):
+    """Length of the recording: a clip of five seconds costs a third of a clip of fifteen."""
+    longest = 30. if options['mode']=='audio' else 15.
     try:
-        os.replace(tmp,'progress.json')
-    except PermissionError:
-        pass
+        if options['mode']=='audio':
+            import soundfile as sf
+            return min(longest,sf.info('clip').duration)
+        import av
+        with av.open('clip',format='mov',options={'enable_drefs':'0','use_absolute_path':'0','protocol_whitelist':'file'}) as stream:
+            return min(longest,float(stream.duration or 0)/1e6 or longest)
+    except Exception:
+        return longest                           # unreadable: the real reader says why, in the learner's words
+
+
+def plan(options, seconds, loading=False):
+    """The steps of this analysis, with their usual cost in seconds on two processor threads (see docs/ATELIER.md)."""
+    mode, s = options['mode'], seconds/15
+    if mode=='follow':
+        return [('follow',1.)]
+    if mode=='optical':
+        return [('libs',8.*loading),('page',1.),('staves',4.)] if not options.get('detail') else [('libs',8.*loading),('page',2.),('symbols',20.),('regions',1.)]
+    steps = [('libs',9.*loading),('check',1.)]
+    if options.get('live'):
+        return [*steps,('pose',.8)]              # then the camera shows its own advice, picture by picture
+    if mode=='guitar':
+        steps += [('frames',2.5*s),('fingers',11.*s)]
+    if mode=='audio' and options['instrument']=='violon':
+        steps += [('listen',28.*s),('score',.3)]
+        if options.get('with_coordination'):
+            steps += [('graph',6.)]
+    elif mode in ('piano','audio'):
+        steps += [('listen',(3.*s if not Path('performance').exists() else .1))]
+    if mode=='piano':
+        steps += [('hands',14.*s),('fingers',1.5)]
+    if mode=='posture' or options.get('with_pose'):
+        steps += [('open',2.5),('pose',16.*s),('judge',1.)]
+    if options.get('written'):
+        steps += [('written',18.)]
+    return steps
 
 
 def upright(frame):
@@ -56,6 +122,7 @@ def frames():
         shrink = min(1., (2073600/(track.width*track.height))**.5)
         size = (max(2,int(track.width*shrink)//2*2), max(2,int(track.height*shrink)//2*2))
         first = last = turn = None
+        length = min(15.,float(stream.duration or 0)/1e6 or 15.)
         for i,frame in enumerate(stream.decode(track)):
             if frame.time is None or frame.width != track.width or frame.height != track.height or i >= 2000:
                 raise Refusal('Cette vidéo change de taille ou n’a pas d’horloge lisible. Réenregistre-la, puis réessaie.')
@@ -67,8 +134,7 @@ def frames():
             if last is not None and t-last<.001:
                 raise Refusal('Les images ne sont pas dans l’ordre temporel.')
             last = t
-            if i%15==0:
-                progress('Lecture vidéo',seconds=round(t,1))
+            meter.current().at(t/length)
             if turn is None:
                 turn = upright(frame)
             picture = frame.reformat(*size,format='rgb24').to_ndarray()
@@ -131,7 +197,8 @@ def transcribe(video):
     model.load_state_dict(weights['model'],strict=True)
     progress('Détection des notes')
     padded = oaf.fix_length(wav,math.ceil(len(wav)/512)*512)
-    probs = oaf.predict_probs(model.eval(),padded,batch_windows=1)
+    with meter.current().layers(model,len(oaf.window_plan(padded.numel()//oaf.HOP)),(.1,1.)):
+        probs = oaf.predict_probs(model.eval(),padded,batch_windows=1)
     events = oaf.decode_notes(probs['onset'],probs['frame'],probs['velocity'])
     duration = len(wav)/16000
     notes = [dict(start=round(a,4),end=round(min(b,duration),5),pitch=int(p),velocity=int(v),
@@ -182,6 +249,8 @@ def provenance(options):
     if options.get('with_pose'):
         groups.add('posture')
     versions = {}
+    wanted = sum((ASSETS/n).stat().st_size for n in KNOWN if n.split('/')[0] in groups and (ASSETS/n).exists()) or 1
+    read = 0
     for name,expected in KNOWN.items():
         if name.split('/')[0] not in groups:
             continue
@@ -190,6 +259,8 @@ def provenance(options):
             continue
         with path.open('rb') as stream:
             actual = hashlib.file_digest(stream,'sha256').hexdigest()
+        read += path.stat().st_size
+        meter.current().at(read/wanted)
         if actual!=expected:
             raise Refusal('Fichier du modèle différent de la livraison. Vérifie les ressources locales.')
         if name.endswith('.pt'):
@@ -231,6 +302,7 @@ def live_feedback(info):
 def compare_coordination(output, reference):
     from axis7 import coordination_service as graph
     progress('Coordination avec GraphNet')
+    meter.current().start('graph')
     try:
         # Keep the original bytes and clock. Never feed transcribed notes back as targets.
         if Path('clip').stat().st_size > graph.MAX_AUDIO_BYTES or output['duration_s'] < 4:
@@ -258,6 +330,7 @@ def follow_song(options):
     if not 8000 <= rate <= 96000 or len(x) > 185*rate:
         raise Refusal('Enregistrement trop long : trois minutes au maximum.')
     progress('Écoute de ton morceau')
+    meter.current().start('follow')
     try:
         found = follow.follow(np.nan_to_num(x.mean(1)), rate, options['notes'])
     except ValueError as exc:
@@ -279,7 +352,8 @@ def analyse(options):
     from axis7.atelier import score
     if options['mode'] != 'audio':
         from axis7.atelier import vision
-    kind = options['mode']
+    kind, step = options['mode'], meter.current().start
+    step('check')
     output = dict(mode=kind,instrument=options['instrument'],units={'start':'s','end':'s','pitch':'MIDI','delta_ms':'ms'},
                   source_sha256='live' if options.get('live') else hashlib.sha256(Path('clip').read_bytes()).hexdigest(),missing=[],models={})
     output['resources']=provenance(options)
@@ -294,10 +368,14 @@ def analyse(options):
             raise Refusal('Zone trop petite ou croisée. Reprends les quatre points dans l’ordre.')
         output['points']=points
     if kind=='guitar':
+        progress('Lecture vidéo')
+        step('frames')
         output['guitar']=vision.guitar(frames(),points,options['chord'])
         output['missing'].append('Confiance guitare non étalonnée.')
         output['models']['guitar']='TipNet ResNet34 v3'
     if kind in ('piano','audio'):
+        progress('Écoute des notes')
+        step('listen')
         if Path('performance').exists():
             data = Path('performance').read_bytes()
             notes = performed_midi(data)
@@ -313,6 +391,7 @@ def analyse(options):
             output['musc_revision']='17e198cad1f355c566a26a6d58ee0559fd198ffa'
             output['units'].update(inference_s='s',duration_s='s',velocity='MIDI, estimée')
             progress('Écriture de la partition')
+            step('score')
             output['notation']=notation.describe(notes,options.get('notation_bpm'),options.get('meter','4/4'))
         else:
             notes,delta,duration = transcribe(kind=='piano')
@@ -349,11 +428,14 @@ def analyse(options):
             output['missing'].append('Sans partition de référence, les écarts de jeu ne sont pas évalués.')
         if kind=='piano':
             progress('Suivi des mains')
+            step('hands')
             output['piano']=vision.hands(frames(),points,notes)
             if not output['piano']['visible']:
                 output['missing'].append('Aucune main exploitable près des attaques. Vérifie le cadrage et la synchronisation.')
             output['models']['piano']='O05 M1 + M2 + M3 sélectionné · prior · 60 Hz'
     if kind=='posture' or options.get('with_pose'):
+        progress('Suivi de la posture')
+        step('open')
         try:
             if options.get('live'):
                 output['posture']=vision.posture(live_frames(),options['instrument'],live_feedback)
@@ -369,11 +451,41 @@ def analyse(options):
     return output
 
 
-def main():
-    started = time.monotonic()
-    progress('Préparation des modèles')
-    os.environ.setdefault('OPENCV_IO_MAX_IMAGE_PIXELS','2073600')
+LIBRARIES = ('numpy','cv2','torch','torchaudio','scipy.signal')
+MODULES = 1900               # Python files these libraries bring in: the bar follows the ones already loaded
+
+
+def begin(loading):
+    """The folder is known: from here the page can see the work advance, even while the libraries are still loading."""
     options=json.loads(Path('options.json').read_text(encoding='utf8'))
+    light = options['mode']=='follow' or options['mode']=='optical' and not options.get('detail')
+    bar = meter.Meter(plan(options,0 if light else seconds_of(options),loading and not light),moved)
+    progress('Préparation des modèles')
+    return options,light,bar
+
+
+def watch(bar, over):
+    bar.start('libs')
+    while not over.wait(.12):
+        bar.at(len(sys.modules)/MODULES)
+
+
+def main(ready=None):
+    started = time.monotonic()
+    os.environ.setdefault('OPENCV_IO_MAX_IMAGE_PIXELS','2073600')
+    options,light,bar = ready or begin('torch' not in sys.modules)
+    if not light and 'torch' not in sys.modules:
+        over = threading.Event()
+        threading.Thread(target=watch,args=(bar,over),daemon=True).start()
+        try:
+            load_libraries()
+        finally:
+            over.set()
+    with meter.use(bar):
+        work(options,started)
+
+
+def work(options, started):
     if options['mode']=='follow' or options['mode']=='optical' and not options.get('detail'):
         # Neither the page reader nor the song listener needs a neural network: do not pay for loading one.
         output=follow_song(options) if options['mode']=='follow' else analyse(options)
@@ -387,6 +499,7 @@ def main():
         if options.get('written') and output.get('notes'):
             from axis7.atelier import score, engraving
             progress('Écriture pour piano · MIDI2ScoreTransformer')
+            meter.current().start('written')
             Path('partial').write_text(json.dumps(dict(output,fallback=True),allow_nan=False),encoding='utf8')
             os.replace('partial','fallback.json')
             try:
@@ -398,28 +511,71 @@ def main():
     Path('result.json').write_text(json.dumps(output,allow_nan=False),encoding='utf8')
 
 
+def load_libraries():
+    import importlib
+    for name in LIBRARIES:
+        importlib.import_module(name)
+    sys.modules['torch'].set_num_threads(2)
+
+
+def arrived():
+    """Something to read on the pipe, or a closed pipe. Never a blocking read here: on Windows, a pending read on the
+    standard input holds back every library that opens its own runtime, and the whole loading waits with it."""
+    if os.name=='nt':
+        import _winapi
+        import msvcrt
+        try:
+            return _winapi.PeekNamedPipe(msvcrt.get_osfhandle(sys.stdin.fileno()),0)[0]>0
+        except OSError:
+            return True
+    import select
+    return bool(select.select([sys.stdin],[],[],0)[0])
+
+
 def wait_for_folder():
-    """Load the heavy libraries first, then receive one folder. A closed pipe means nobody needs us."""
-    import numpy, cv2, torch, torchaudio, scipy.signal  # noqa: F401
-    torch.set_num_threads(2)
-    line=sys.stdin.readline()
-    if not line.strip():
+    """Load the heavy libraries while waiting for one folder. A closed pipe means nobody needs us."""
+    over, lock, got = threading.Event(), threading.Lock(), {}
+
+    def receive(loading):
+        line=sys.stdin.readline()
+        got['line']=line
+        if line.strip():
+            os.chdir(json.loads(line))
+            got['ready']=begin(loading)
+
+    def early():
+        """The learner is quicker than the loading: show it advance."""
+        while not over.wait(.1):
+            if arrived():
+                with lock:
+                    if over.is_set():
+                        return
+                    receive(True)
+                if 'ready' in got:
+                    watch(got['ready'][2],over)
+                return
+    threading.Thread(target=early,daemon=True).start()
+    try:
+        load_libraries()
+    except ImportError:
+        pass                                     # said in the learner's words by the analysis itself
+    with lock:
+        over.set()
+    if 'line' not in got:
+        receive(False)
+    if 'ready' not in got:
         sys.exit(0)
-    os.chdir(json.loads(line))
+    return got['ready']
 
 
 if __name__=='__main__':
+    ready = None
     if sys.argv[1:]==['--wait']:
         os.environ.setdefault('OPENCV_IO_MAX_IMAGE_PIXELS','2073600')
-        try:
-            wait_for_folder()
-        except ImportError:
-            line=sys.stdin.readline()
-            if not line.strip():
-                sys.exit(0)
-            os.chdir(json.loads(line))
+        ready = wait_for_folder()
     try:
-        main()
+        main(ready)
+        os._exit(0)      # the answer is written: leaving the libraries to tidy up kept the learner waiting for seconds
     except Refusal as exc:
         progress('refused',message=str(exc))
         sys.exit(2)

@@ -52,9 +52,9 @@
       e.preventDefault(); error.textContent = '';
       const lack = !piece.value.trim() ? 'Donne un nom au morceau.' : !s.score ? 'Ajoute la partition.' : s.members.map((m, i) => !m.name.trim() || !m.instrument || !m.part || !m.audio ? `Il manque quelque chose pour le musicien ${i + 1}.` : null).find(Boolean) || (!confirm.checked ? 'Coche la case : c’est bien la même prise.' : null);
       if (lack) { error.textContent = lack; return; }
-      submit.disabled = true; status.replaceChildren('J’écoute chaque musicien, une dizaine de secondes chacun…', h('progress', {'aria-label': 'Analyse en cours'}));
-      try { const a = await call('/api/ensemble/analyses', {method: 'POST', timeout: 600000, body: {owner: ctx.id, piece: piece.value.trim(), reference_name: s.score.name, reference_b64: s.score.b64, tempo_bpm: tempo.value ? Number(tempo.value) : null, start_s: Number(start.value || 0), confirmed: true,
-        members: s.members.map(m => ({name: m.name.trim(), instrument: m.instrument, part: m.part, audio_b64: m.audio.b64, learner: null}))}}); status.textContent = ''; done(a); } catch (x) { status.textContent = ''; error.textContent = DS.plain(x.message); } finally { submit.disabled = false; }
+      submit.disabled = true; const wait = DS.waiting({word: 'J’écoute chaque musicien…'}); status.replaceChildren(wait.node); wait.node.scrollIntoView({block: 'center'});
+      try { const a = await DS.watched(wait, token => call(`/api/ensemble/analyses?suivi=${token}`, {method: 'POST', timeout: 600000, body: {owner: ctx.id, piece: piece.value.trim(), reference_name: s.score.name, reference_b64: s.score.b64, tempo_bpm: tempo.value ? Number(tempo.value) : null, start_s: Number(start.value || 0), confirmed: true,
+        members: s.members.map(m => ({name: m.name.trim(), instrument: m.instrument, part: m.part, audio_b64: m.audio.b64, learner: null}))}})); await wait.done(); status.textContent = ''; done(a); } catch (x) { wait.stop(); status.textContent = ''; error.textContent = DS.plain(x.message); } finally { submit.disabled = false; }
     }
     resize(2);
     return h('form', {class: 'panel stack', novalidate: true, onsubmit: send}, st.demo_available ? h('div', {class: 'cluster'}, h('button', {type: 'button', class: 'btn', onclick: e => example(e.currentTarget)}, icon('play'), 'Essayer avec un vrai trio')) : null,

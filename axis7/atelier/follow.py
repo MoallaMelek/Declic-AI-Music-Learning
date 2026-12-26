@@ -11,6 +11,8 @@ from fractions import Fraction
 
 import numpy as np
 
+from . import meter
+
 RATE, SIZE, HOP = 22050, 4096, 441          # 186 ms windows every 20 ms
 FPS = RATE/HOP
 LOW, HIGH = 36, 108
@@ -283,14 +285,19 @@ def follow(x, rate, notes):
         raise ValueError('Enregistrement trop court. Joue au moins quelques secondes.')
     if np.abs(x).max() < 3e-4:
         return dict(recognised=False, reason='silence', heard=0, total=len(events), notes=[])
+    bar = meter.current()
     f = features(x)
-    coarse = TEMPI[::2]
-    scores = [align(f, events[:48], s, 4, coarse)[0] for s in range(12)]
+    bar.at(.3)
+    coarse, scores = TEMPI[::2], []
+    for s in range(12):
+        scores.append(align(f, events[:48], s, 4, coarse)[0])
+        bar.at(.3+.04*(s+1))
     best = int(np.argmax(scores))
     shift = 0 if scores[0] >= .5*scores[best] else best
     # Long songs are followed on a coarser grid; `judge` then finds each exact attack.
     stride = int(np.clip(np.ceil(np.sqrt(len(f['share'])*len(events)/1.6e5)), 1, 4))
     total, path = align(f, events, shift, stride)
+    bar.at(.95)
     marks = judge(f, events, path, shift)
     heard = sum(m['verdict'] == 'played' for m in marks)
     # The same rhythm on the eleven other keys shows what chance alone would score with this recording.

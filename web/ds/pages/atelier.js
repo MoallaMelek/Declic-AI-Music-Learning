@@ -360,16 +360,20 @@
         rows.length ? h('section', {class: 'block'}, h('h2', {text: 'Tes prises gardées'}), h('ul', {class: 'log'}, rows.slice(0, 10).map(r => h('li', {}, h('a', {href: '/web/atelier.html?prise=' + r.id}, h('h3', {text: r.title}), h('span', {class: 'fine', text: fmt.dateShort(r.created_at)})))))) : null);
     }
     let gen = 0, job = null, blob = null, stream = null, media = null, take = null, closeReader = null, instrumentName = query.get('instrument') === 'violon' ? 'violon' : 'piano';
-    const title = h('h1'), lead = h('p'), sketch = h('div'), content = h('div', {class: 'at-main'}), out = h('div', {class: 'at-result', 'aria-live': 'polite', tabindex: -1}), msg = h('div', {class: 'at-message', role: 'status'});
+    const title = h('h1'), lead = h('p'), sketch = h('div'), content = h('div', {class: 'at-main'}), out = h('div', {class: 'at-result', 'aria-live': 'polite', tabindex: -1}), msg = h('div', {class: 'at-message', role: 'status'}), hold = h('div', {class: 'at-hold'});
+    // L'attente : une barre qui suit le vrai travail, et un petit jeu. L'envoi compte peu ici, davantage quand la vidéo passe par Internet.
+    let waiting = null; const SENT = /^(localhost|127\.|\[::1\])/.test(location.hostname) ? 2 : 15;
+    function beginWait(word, options = {}) { waiting?.stop(); waiting = DS.waiting({word, ...options}); hold.replaceChildren(waiting.node); waiting.part(0, SENT); return waiting; }
+    function dropWait() { waiting?.stop(); waiting = null; }
     const past = h('section', {class: 'block', hidden: true, 'aria-labelledby': 'past'});
     const say = (s, error = false) => { msg.setAttribute('role', error ? 'alert' : 'status'); msg.replaceChildren(s); };
-    const queue = why => { say(why === 'busy' ? 'DÉCLIC est occupé avec quelqu’un d’autre. Ton tour arrive, ne ferme pas la page.' : 'La connexion a sauté. Je réessaie, rien n’est perdu.'); msg.append(h('progress', {'aria-label': 'En attente'})); };
+    const queue = why => { say(why === 'busy' ? 'DÉCLIC est occupé avec quelqu’un d’autre. Ton tour arrive, ne ferme pas la page.' : 'La connexion a sauté. Je réessaie, rien n’est perdu.'); }; const held = why => waiting ? waiting.word(why === 'busy' ? 'DÉCLIC est occupé avec quelqu’un d’autre. Ton tour arrive.' : 'La connexion a sauté. Je réessaie, rien n’est perdu.') : queue(why);
     function stopCamera() { stream?.getTracks().forEach(x => x.stop()); stream = null; }
     function reset() {
       gen++; take?.cancel(); take = null; stopCamera(); keys.stop();
       if (job) fetch(job, {method: 'DELETE', keepalive: true}).catch(() => {});
       job = null; media?.pause(); media = null; if (blob) URL.revokeObjectURL(blob); blob = null;
-      closeReader?.(); closeReader = null; out.replaceChildren(); say('');
+      closeReader?.(); closeReader = null; dropWait(); out.replaceChildren(); say('');
     }
     const lifetime = new AbortController();
     dispose = () => { lifetime.abort(); reset(); };
@@ -413,8 +417,9 @@
       async function run(body,detail){
         if(job)await request(job,{method:'DELETE'}).catch(()=>{});
         if(ctx.stale()||current!==gen)return null;
-        const {token}=await request(base+'/scan'+(detail?'?detail=true':''),{method:'POST',body,patient:{alive:()=>current===gen&&!ctx.stale(),onWait:queue}});
+        const {token}=await request(base+'/scan'+(detail?'?detail=true':''),{method:'POST',body,patient:{alive:()=>current===gen&&!ctx.stale(),onWait:held,onUpload:p=>waiting?.set(p)}});
         if(!token)return null;
+        waiting?.part(SENT,100);waiting?.word('Je lis ta partition…');
         const path=base+'/jobs/'+token;
         if(ctx.stale()||current!==gen){fetch(path,{method:'DELETE'}).catch(()=>{});return null;}
         job=path;
@@ -423,17 +428,17 @@
           if(current!==gen||ctx.stale())return null;
           if(result.state==='failed')throw Error(result.message);
           if(result.state==='ready')return result.result;
-          say('Je lis ta partition…');
-          msg.append(h('progress',{'aria-label':'Lecture de la partition'}));
+          waiting?.set(result.progress?.percent);
           await new Promise(resolve=>setTimeout(resolve,wait));
         }
       }
       async function inspect(file){
-        busy(true);out.replaceChildren();say('Préparation de l’image…');
+        busy(true);out.replaceChildren();say('');beginWait('Je prépare ton image…',{onCancel:()=>choose('scan')});waiting.node.scrollIntoView({block:'center'});
         try{
           page=await lighten(file);
           const result=await run(page,false);
           if(!result)return;
+          await waiting?.done();if(current!==gen||ctx.stale())return;
           const path=job;
           reader?.dispose();
           reader=window.ScoreReader.open(result.reading,{
@@ -442,14 +447,14 @@
             again:()=>choose('scan'),
             detail:async e=>{
               const b=e.currentTarget;b.disabled=true;b.textContent='Un instant…';
-              try{const second=await run(page,true);if(second)b.closest('details').append(original(second.review));say('');}
-              catch(x){say(x.message,true);}
+              try{waiting?.stop();waiting=DS.waiting({word:'Un second regard sur ta page…',games:false});b.closest('details').append(waiting.node);const second=await run(page,true);if(!second)return;await waiting.done();b.closest('details').append(original(second.review));say('');}
+              catch(x){dropWait();say(x.message,true);}
               finally{b.hidden=true;}
             }});
           closeReader=()=>reader.dispose();
           out.replaceChildren(panel(...(result.reading.turned?[h('p',{class:'notice',text:'Ta photo était de travers : je l’ai remise droite avant de lire.'})]:[]),reader.view));say('');out.focus();
           out.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
-        }catch(e){if(current===gen)say(e.name==='InvalidStateError'?'Cette image ne peut pas être ouverte. Choisis un fichier PNG ou JPEG.':e.message,true);}
+        }catch(e){if(current===gen)dropWait();if(current===gen)say(e.name==='InvalidStateError'?'Cette image ne peut pas être ouverte. Choisis un fichier PNG ou JPEG.':e.message,true);}
         finally{busy(false);}
       }
       const sample=button('Essayer avec l’Hymne à la joie',async()=>{
@@ -460,14 +465,13 @@
       content.replaceChildren(panel(h('label',{class:'at-drop'},icon('staff'),h('strong',{text:'Prendre une photo ou choisir une image'}),h('small',{text:'Une partition imprimée, bien à plat, bien éclairée, sans ombre.'}),input),
         cluster(sample,cancel)));
     }
-    const STAGE = [[/audio|note|onset|transcri|musc|écoute/i, 'J’écoute les notes…'], [/main/i, 'Je regarde tes mains…'], [/partition|écriture/i, 'J’écris la partition…'], [/posture|corps/i, 'Je regarde ta posture…']];
+    const STAGE = [[/prépar/i, 'Je me prépare…'], [/vidéo/i, 'Je regarde ta vidéo, image par image…'], [/audio|note|onset|transcri|musc|écoute/i, 'J’écoute les notes…'], [/main/i, 'Je regarde tes mains…'], [/partition|écriture/i, 'J’écris la partition…'], [/posture|corps/i, 'Je regarde ta posture…']];
     const stage = p => (STAGE.find(([re]) => re.test(p?.stage || '')) || [0, 'Un instant…'])[1];
-    let slowOne = false;
     async function wait(path, current) {
       for (;;) {
         const state = await request(path); if (current !== gen || ctx.stale()) return null;
         if (state.state === 'failed') throw Error(state.message); if (state.state === 'ready') return state.result;
-        say(stage(state.progress) + (slowOne ? ' Le violon demande environ une minute.' : '')); msg.append(h('progress', {'aria-label': 'Analyse en cours'})); await new Promise(ok => setTimeout(ok, 600));
+        waiting?.word(stage(state.progress)); waiting?.set(state.progress?.percent); await new Promise(ok => setTimeout(ok, 300));
       }
     }
     const keep = (path, mode, r) => async e => { const b = e.currentTarget; b.disabled = true;
@@ -539,10 +543,10 @@
             const paint=canvas.getContext('2d');
             live.srcObject=stream;await live.play();
             if(ctx.stale()||current!==gen)return;
-            const hint=h('p',{class:'big-fact',text:'Reste immobile quelques secondes…'});
+            const hint=h('p',{class:'big-fact',text:'Je me prépare. Reste immobile.'}),soon=DS.waiting({word:'Je prépare le coach…',games:false});
             const overlay=h('canvas',{width:640,height:480,style:'pointer-events:none'});
             const pen=overlay.getContext('2d');
-            preview.hidden=false;preview.replaceChildren(h('div',{class:'at-frame'},live,overlay),hint);
+            preview.hidden=false;preview.replaceChildren(h('div',{class:'at-frame'},live,overlay),hint,soon.node);
             const options={mode,title:'Ma posture, '+new Date().toLocaleDateString('fr-FR',{day:'numeric',month:'long'}),instrument:who};
             if(job)fetch(job,{method:'DELETE'}).catch(()=>{});
             const {token}=await request(base+'/live',{method:'POST',body:JSON.stringify(options),headers:{'Content-Type':'application/json'}});
@@ -561,7 +565,8 @@
                 break;
               }
               const p=state.progress||{};
-              hint.textContent=p.feedback?.message?accent(p.feedback.message):'Reste immobile quelques secondes…';
+              if(!['Prêt','Direct'].includes(p.stage))soon.set(p.percent);else if(soon.node.isConnected)soon.done();
+              hint.textContent=p.feedback?.message?accent(p.feedback.message):['Prêt','Direct'].includes(p.stage)?'Reste immobile quelques secondes…':'Je me prépare. Reste immobile.';
               if(!stream&&state.state==='working')await request(path+'/finish',{method:'POST'}).catch(()=>{});
               if(stream&&['Prêt','Direct'].includes(p.stage)){
                 paint.drawImage(live,0,0,640,480);
@@ -588,19 +593,19 @@
         if (options.with_coordination && !previous && !adv.ref.files.length) return say('Pour mesurer les avances et les retards, ajoute la partition.', true);
         const data = new FormData(); data.append('options', JSON.stringify(options)); data.append('clip', file); if (adv.ref.files.length) data.append('reference', adv.ref.files[0]); if (adv.perf.files.length) data.append('performance', adv.perf.files[0]);
         if (job) fetch(job, {method: 'DELETE'}).catch(() => {});
-        out.replaceChildren(); say(violin ? 'J’envoie ta prise. Pour le violon, compte environ une minute.' : 'J’envoie ta prise…'); go.disabled = true; cancel.hidden = false; if (cal) cal.view.inert = true;
+        out.replaceChildren(); say(''); go.disabled = true; beginWait('J’envoie ta prise…', {onCancel: () => choose(mode)}).node.scrollIntoView({block: 'center'}); if (cal) cal.view.inert = true;
         try {
-          const {token} = await request(base + '/jobs', {method: 'POST', body: data, patient: {alive: () => gen === current && !ctx.stale(), onWait: queue}}), path = base + '/jobs/' + token; if (!token) return;
+          const {token} = await request(base + '/jobs', {method: 'POST', body: data, patient: {alive: () => gen === current && !ctx.stale(), onWait: held, onUpload: p => waiting?.set(p)}}), path = base + '/jobs/' + token; if (!token) return; waiting?.part(SENT, 100);
           if (ctx.stale() || current !== gen) { fetch(path, {method: 'DELETE'}).catch(() => {}); return; }
-          job = path; slowOne = violin; const r = await wait(path, current); if (!r) return; say('');
+          job = path; const r = await wait(path, current); if (!r) return; await waiting?.done(); if (ctx.stale() || current !== gen) return; say('');
           out.replaceChildren(report(r, path, media, keep(path, mode, r)));
           if (cal && media.closest('.pose-box')) { const again = button('Replacer les quatre repères', () => { again.remove(); cal.back(); }); preview.append(media.closest('.pose-box'), again); cal.view.hidden = true; } out.focus({preventScroll: true}); out.scrollIntoView({block: 'start'});
-        } catch (e) { if (gen === current) say(e.message, true); }
+        } catch (e) { if (gen === current) { dropWait(); say(e.message, true); } }
         finally { go.disabled = false; if (current === gen && cal) cal.view.inert = false; cancel.hidden = true; }
       }
     }
     const uid = query.get('prise'), wanted = query.get('mode');
     if (uid) await open(uid); else choose(modes[wanted] ? wanted : query.get('instrument') === 'violon' ? 'audio' : 'scan');
-    return h('div', {class: 'page'}, h('a', {class: 'back', href: '/web/atelier.html'}, icon('back'), 'L’atelier'), h('header', {class: 'page-head tool-head'}, h('div', {class: 'stack'}, title, lead), sketch), h('div', {class: 'at-main'}, content, msg, out), past);
+    return h('div', {class: 'page'}, h('a', {class: 'back', href: '/web/atelier.html'}, icon('back'), 'L’atelier'), h('header', {class: 'page-head tool-head'}, h('div', {class: 'stack'}, title, lead), sketch), h('div', {class: 'at-main'}, content, msg, hold, out), past);
   }
 })(window.DS);

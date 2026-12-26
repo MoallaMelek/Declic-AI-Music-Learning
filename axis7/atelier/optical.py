@@ -6,6 +6,8 @@ import os
 from pathlib import Path
 import sys
 
+from . import meter
+
 ROOT = Path(__file__).resolve().parents[2]
 PRODUCER = Path(os.environ.get('DECLIC_OMR_ROOT',ROOT/'runtime/producers/omr-original')).resolve()
 OCR = ROOT/'runtime/atelier/optical'
@@ -140,13 +142,16 @@ def read(progress):
     from . import optical_reader as reader, optical_score
     page = open_page()
     progress('Repérage des portées')
+    bar = meter.current()
+    bar.start('page')
     page, (work, staves, scale), evidence, turn = set_upright(page, reader)
     if not staves:
         raise ValueError('Je ne vois pas de lignes de musique. Tiens le téléphone dans le sens de la page, rapproche-toi et évite les ombres.')
     if len(staves) > 24:
         raise ValueError('Trop de portées sur cette image. Photographie une seule page.')
     progress('Lecture des notes et du rythme', portees=len(staves))
-    found = reader.read_page(work, staves)
+    bar.start('staves')
+    found = reader.read_page(work, staves, done=bar.at)
     if evidence < .5 and not any(m['status'] == 'complete' for part in found['parts'] for m in part['measures']):
         raise ValueError('Je ne reconnais pas de partition imprimée sur cette image. Cadre une seule page, bien à plat.')
     preview = page.copy()
@@ -190,6 +195,7 @@ def analyze(progress):
         else:
             vp.read_region_text=embedded_ocr
     progress('Repérage des portées et des symboles')
+    meter.current().start('symbols')
     result=vp.analyze_visual('page.png','review',max_pages=1,device='cpu',
                              segmentation_checkpoint=checkpoint('muscima-unet1'),
                              multimodal_checkpoint=checkpoint('multimodal-visual'))
@@ -197,6 +203,7 @@ def analyze(progress):
     if result.model_info['segmentation']['status']!='loaded':
         raise ValueError('Le réseau de segmentation est indisponible.')
     progress('Vérification des régions')
+    meter.current().start('regions')
     buf=io.BytesIO()
     with Image.open(Path('review')/page['overlay']) as img:
         img.thumbnail((1450,1800))

@@ -1217,8 +1217,8 @@ def group_systems(page, staves):
     return groups
 
 
-def read_page(gray, staves, systems=None):
-    """Read every staff. `systems` groups staff indices that sound together."""
+def read_page(gray, staves, systems=None, done=lambda share: None):
+    """Read every staff. `systems` groups staff indices that sound together; `done` hears the share already read."""
     systems = systems or group_systems(gray, staves)
     together = {(i, i+1) for system in systems for i in system if i+1 in system}
 
@@ -1233,11 +1233,17 @@ def read_page(gray, staves, systems=None):
     lines, meter = {}, None
     tasks = [(number, place, index) for number, system in enumerate(systems) for place, index in enumerate(system)]
     # Thousands of tiny correlations: threads were measured three times slower, one after the other is best.
-    opened = {index: open_staff(gray, staves[index], between(index-1, False), between(index, True), number == 0,
-                               any(index in pair for pair in together)) for number, _, index in tasks}
+    opened, steps = {}, max(1, 2*len(tasks))
+    for number, _, index in tasks:
+        opened[index] = open_staff(gray, staves[index], between(index-1, False), between(index, True), number == 0,
+                                   any(index in pair for pair in together))
+        done(len(opened)/steps)
     for i, j in sorted(together):
         settle(opened[i], opened[j])
-    reads = [read_staff(opened[index]) for _, _, index in tasks]
+    reads = []
+    for _, _, index in tasks:
+        reads.append(read_staff(opened[index]))
+        done((len(tasks)+len(reads))/steps)
     for (number, place, index), read in zip(tasks, reads):
         meter = meter or read['meter']
         lines.setdefault(place, []).append((index, read))

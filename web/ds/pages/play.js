@@ -142,17 +142,17 @@
       }
       const end = () => { const t = take; take = null; if (t) hand(() => t.stop()); };
       async function hand(make) {
-        const word = h('p', {class: 'lead', 'aria-live': 'polite', text: 'Je cherche ta mélodie dans l’enregistrement.'}); let made = null;
-        stage.replaceChildren(h('div', {class: 'listening'}, h('strong', {text: 'J’écoute ta prise…'}), h('progress', {'aria-label': 'Écoute en cours'}), word));
+        const word = h('p', {class: 'lead', 'aria-live': 'polite', text: 'Je cherche ta mélodie dans l’enregistrement.'}), wait = DS.waiting({word: 'J’écoute ta prise…', games: false}); let made = null;
+        stage.replaceChildren(h('div', {class: 'listening'}, wait.node, word));
         try {
           made = await make(); if (!alive) return; if (made.seconds < 2) throw Error('C’est trop court. Joue au moins quelques secondes.');
           const r = await R.send(`${base}/${song.id}/ecoute`, {method: 'POST', headers: {'content-type': 'audio/wav'}, body: made.file}, {alive: () => alive,
             onWait: why => { word.textContent = why === 'busy' ? 'DÉCLIC écoute quelqu’un d’autre. Ta prise est gardée, elle passe juste après.' : 'La connexion a sauté. Ta prise est gardée, je réessaie.'; }});
           if (!r) return; const d = await r.json().catch(() => ({})); word.textContent = 'Je cherche ta mélodie dans l’enregistrement.';
           if (!r.ok) throw Error(typeof d.detail === 'string' ? d.detail : 'La prise n’a pas pu être envoyée.');
-          const report = await R.follow(`/api/atelier/${encodeURIComponent(me.id)}/jobs/${d.token}`, {alive: () => alive});
-          if (report) result(report, made);
-        } catch (e) { if (alive) made && made.seconds >= 2 ? kept(made, e.message) : ready(e.message); }
+          const report = await R.follow(`/api/atelier/${encodeURIComponent(me.id)}/jobs/${d.token}`, {alive: () => alive, onStage: p => wait.set(p?.percent)});
+          if (report) { await wait.done(); if (alive) result(report, made); }
+        } catch (e) { wait.stop(); if (alive) made && made.seconds >= 2 ? kept(made, e.message) : ready(e.message); }
       }
       // L'envoi a échoué : la prise est toujours là, on peut la renvoyer ou la réécouter sans rejouer.
       function kept(made, why) {

@@ -30,6 +30,8 @@ from .data import ROOT
 from . import fusion
 from . import learning
 from . import scientific_integration as science
+from .atelier import meter
+from .atelier.suivi import follow as following
 
 router = APIRouter(prefix='/api/coordination', tags=['Coordination'])
 
@@ -58,7 +60,26 @@ class Refused(ValueError):
 
 
 # ---------------------------------------------------------------- model
+_loading = threading.Lock()
+
+
 def _model():
+    with _loading:
+        return _load()
+
+
+def warm():
+    """The page is open: load the network now, not when the learner is waiting for the answer."""
+    def load():
+        try:
+            _model()
+        except Exception:
+            pass                             # said properly when an analysis is asked for
+    if not _model_cache and not _loading.locked():
+        threading.Thread(target=load, daemon=True).start()
+
+
+def _load():
     status = science.coordination_status()
     if not status.get('executable'):
         raise Refused('modele_indisponible', 'Les fichiers du réseau de coordination sont absents ou modifiés.')
@@ -217,20 +238,30 @@ def summarize(offsets):
             'alignment_suspect': bool(abs(np.median(v)) > 300 or np.mean(np.abs(v) > 400) > 0.25)}
 
 
-def analyze(audio, instrument, notes):
+LIBRARY_FILES = 390             # Python files brought in by the first analysis; the bar follows them
+
+
+def analyze(audio, instrument, notes, step='graph'):
     """Offsets (ms, negative = early) of expected notes, with the colleague's network."""
     import torch
     from .multimodal.coordination_adapter import prepare_graph_tensor
     sr, frames, seconds = read_audio(audio)
     notes, ignored = check_notes(notes, instrument, seconds)
-    predictor = _model()
+    bar = meter.current()
+    bar.start(step)
+    # The very first analysis also loads the libraries: that is most of the wait, so it gets most of the bar.
+    ready = .1 if _model_cache else .75
+    with bar.modules(LIBRARY_FILES, (0., ready)):
+        predictor = _model()
     results = []
+    bar.at(ready)
     with tempfile.TemporaryDirectory(prefix='declic-take-') as folder:
         path = Path(folder) / 'take.audio'
         path.write_bytes(audio)
-        for start, chunk in windows(notes, frames, sr):
+        parts = list(windows(notes, frames, sr))
+        for k, (start, chunk) in enumerate(parts):
             batch = prepare_graph_tensor(path, [(t - start) * 1000 for t, _ in chunk], [m for _, m in chunk], start_s=start)
-            with torch.inference_mode():
+            with torch.inference_mode(), bar.layers(predictor.model, 1, (ready+(1-ready)*(k+.3)/len(parts), ready+(1-ready)*(k+1)/len(parts))):
                 _, offset, _ = predictor.model(batch['x'], batch['e_ms'], batch['midi'], batch['nmask'])
             for (t, midi), value in zip(chunk, (offset[0].numpy() * 100).tolist()):
                 results.append({'expected_s': round(t, 4), 'midi': midi, 'offset_ms': round(float(value), 1)})
@@ -259,6 +290,7 @@ class Body(BaseModel):
 @router.get('/status')
 def status():
     st = science.coordination_status()
+    warm()
     fusion.dl_shadow.warm()  # the joint report needs the network: load it while the learner fills the form
     return {'available': bool(st.get('executable')), 'instruments': sorted(INSTRUMENTS), 'tolerance_ms': TOLERANCE_MS,
             'window_s': WINDOW_S, 'max_seconds': MAX_SECONDS, 'original_validation': ORIGINAL_VALIDATION,
@@ -278,7 +310,13 @@ def _public(row, detail=False):
 
 
 @router.post('/analyses')
-def create(body: Body):
+def create(body: Body, suivi: str | None = None):
+    """`suivi`: the page's own number for this wait, to follow it at /api/atelier/avancement."""
+    with following(suivi, [('graph', 6.), ('report', 1.)]):
+        return record(body)
+
+
+def record(body):
     if body.instrument not in INSTRUMENTS:
         raise HTTPException(422, {'code': 'hors_domaine', 'detail': 'Le réseau n’a jamais entendu cet instrument (cordes frottées, bois et cuivres seulement) : pas d’analyse plutôt qu’un chiffre trompeur.'})
     if not body.confirmed:
@@ -322,6 +360,7 @@ def create(body: Body):
                       json.dumps(result['summary']), result['model_sha256'], SCHEMA))
         row = conn.execute('SELECT * FROM coordination_analyses WHERE id=?', (analysis_id,)).fetchone()
         out = _public(row, detail=True)
+    meter.current().start('report')
     # Cross-modal report, outside the transaction: it can never block or change the analysis.
     out['fusion'] = fusion.record(analysis_id)
     return out

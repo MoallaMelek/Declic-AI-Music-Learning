@@ -54,11 +54,17 @@
   /* Envoie une prise et insiste : si DÉCLIC est occupé avec quelqu'un d'autre ou si la connexion saute, on attend et on recommence.
      La prise reste dans la page pendant ce temps ; elle n'est jamais perdue. */
   const LATER = new Set([429, 502, 503, 504, 520, 521, 522, 523, 524, 530]);
-  async function send(path, options, {alive = () => true, onWait = () => {}, patience = 75000} = {}) {
+  // Seul XMLHttpRequest dit combien d'octets sont déjà partis.
+  const post = (path, options, onUpload) => new Promise((ok, no) => {
+    const x = new XMLHttpRequest(); x.open(options.method || 'POST', path); for (const [k, v] of Object.entries(options.headers || {})) x.setRequestHeader(k, v);
+    x.upload.onprogress = e => { if (e.lengthComputable) onUpload(100 * e.loaded / e.total); }; x.onerror = x.onabort = () => no(Error('réseau'));
+    x.onload = () => ok(new Response([204, 205, 304].includes(x.status) ? null : x.responseText, {status: x.status, headers: {'content-type': x.getResponseHeader('content-type') || 'application/json'}})); x.send(options.body);
+  });
+  async function send(path, options, {alive = () => true, onWait = () => {}, onUpload = null, patience = 75000} = {}) {
     const until = performance.now() + patience;
     for (let pause = 1200; ; pause = Math.min(5000, pause * 1.5)) {
       let r = null, note = null;
-      try { r = await fetch(path, options); } catch (e) { /* connexion coupée : on réessaie */ }
+      try { r = await (onUpload ? post(path, options, onUpload) : fetch(path, options)); } catch (e) { /* connexion coupée : on réessaie */ }
       if (r && !LATER.has(r.status)) return r;
       if (r && r.status === 503) { note = await r.clone().json().catch(() => null); if (note) return r; }    // une ressource absente ne reviendra pas
       if (!alive()) return null;

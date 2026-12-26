@@ -7,6 +7,8 @@ import soundfile as sf
 import torch
 import torchaudio
 
+from . import meter
+
 
 def load_model(folder):
     spec = importlib.util.spec_from_file_location('atelier_musc', folder/'engine.py')
@@ -56,11 +58,13 @@ def transcribe(path, folder, progress):
     model.to(device)
     parts = {'note': [], 'onset': []}
     started = time.perf_counter()
-    for i, batch in enumerate(windows.split(2)):
-        progress('Transcription du violon', seconds=round(i*2*model.chunk_size*model.hop_length/model.sr, 1))
+    progress('Transcription du violon')
+    batches = windows.split(2)
+    for i, batch in enumerate(batches):
         batch = batch.to(device)
         std = batch.std(1, keepdim=True)
-        out = model((batch-batch.mean(1, keepdim=True))/std.clamp_min(1e-8))
+        with meter.current().layers(model, 1, (.08+.88*i/len(batches), .08+.88*(i+1)/len(batches))):
+            out = model((batch-batch.mean(1, keepdim=True))/std.clamp_min(1e-8))
         for key in parts:
             probabilities = out[key].sigmoid()
             probabilities[std[:, 0] <= 1e-8] = 0

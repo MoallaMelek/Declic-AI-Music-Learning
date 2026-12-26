@@ -21,7 +21,7 @@ from starlette.datastructures import UploadFile
 
 from .. import learning
 from ..data import ROOT
-from . import score, notation, practice, optical, engraving
+from . import score, notation, practice, optical, engraving, suivi
 from .integrity import KNOWN
 
 router = APIRouter(prefix='/api/atelier',tags=['atelier'])
@@ -71,6 +71,12 @@ def status(warm:bool=False):
         k:[p.split('/')[-1] for p in paths if not (assets/p).is_file()] +
           [m for m in MODULES[k]+['multipart'] if importlib.util.find_spec(m) is None]
         for k,paths in REQUIRED.items()}}
+
+
+@router.get('/avancement/{token}')
+def advance(token:str):
+    """How far a single-request analysis is. The page polls it while it waits for the answer."""
+    return {'percent':suivi.percent(token)}
 
 
 def check_profile(learner):

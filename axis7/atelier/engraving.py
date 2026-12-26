@@ -58,10 +58,16 @@ def imports(folder):
 
 
 def convert(midi):
+    import io
+    import mido
     import torch
+    from . import meter
     path=HOME/'MIDI2ScoreTF.ckpt'
+    bar=meter.current()
     verify(path,CHECKPOINT)
-    config,model_class,quantize_path=imports(Path('converter'))
+    bar.at(.04)
+    with bar.modules(1700,(.04,.4)):
+        config,model_class,quantize_path=imports(Path('converter'))
     with torch.serialization.safe_globals([config]):
         state=torch.load(path,weights_only=True,map_location='cpu',mmap=True)
     parameters=state['hyper_parameters']
@@ -72,8 +78,18 @@ def convert(midi):
     torch.manual_seed(0)
     file=Path('performance.mid').resolve()
     file.write_bytes(midi)
+    # The converter writes the score one note after the other, 512 steps per passage.
+    count=sum(m.type=='note_on' and m.velocity>0 for m in mido.MidiFile(file=io.BytesIO(midi)))
+    passages=len(range(0,max(count-64,1),448))
+    seen=[0]
+    def step(*_):
+        seen[0]+=1
+        bar.at(.45+.5*seen[0]/(512*passages))
+    hook=model.embeddings_dec.register_forward_hook(step)
     with torch.inference_mode():
         result=quantize_path(str(file),model,verbose=False)
+    hook.remove()
+    bar.at(.96)
     xml=Path('written.musicxml').resolve()
     result.write('musicxml',fp=str(xml),makeNotation=False)
     if xml.stat().st_size>4_000_000:

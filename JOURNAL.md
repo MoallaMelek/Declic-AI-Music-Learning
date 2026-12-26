@@ -97,3 +97,7 @@ Signalé par Melek. Les modules Python de ce PC sont installés pour son compte 
 ### 26 décembre, soir : dire si les doigts sont bien placés
 Demande de Melek : « je veux aussi savoir s'ils sont dans la bonne position et dans les règles de l'art ». Piano : moment, doigt joué, doigt à prendre, et la vidéo arrêtée dessus. Guitare : verdict position par position ; sans accord choisi, aucun jugement, seulement où sont les doigts (précision de Melek à 22 h 14). Règles écrites, aucun entraînement. Détails et limites dans `docs/ATELIER.md`.
 Erreur trouvée : à la guitare, l'image était retournée dans le mauvais sens et les doigts étaient nommés à l'envers.
+
+### 26 décembre, 22 h 23 : la barre réelle et les jeux de l'attente
+Demande de Melek : une barre « réellement » de 0 à 100 %, et des petits jeux au hasard pendant l'attente. Fait pour toutes les sections de l'atelier, la caméra et l'écoute d'un morceau. Le résultat arrive aussi plus vite : le programme n'attend plus que ses bibliothèques se rangent avant de répondre.
+Limite : la lecture sur Windows du dossier envoyé pendant le chargement est testée sous Linux seulement.

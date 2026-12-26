@@ -27,6 +27,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import coordination_service as coord
 from . import fusion
 from . import learning
+from .atelier import meter
+from .atelier.suivi import follow as following
 from .data import ROOT
 
 router = APIRouter(prefix='/api/ensemble', tags=['Jouer ensemble'])
@@ -271,7 +273,12 @@ def _refuse(code, detail):
 
 
 @router.post('/analyses')
-def create(body: Body):
+def create(body: Body, suivi: str | None = None):
+    with following(suivi, [(f'm{i+1}', 6.) for i in range(len(body.members))]+[('report', 1.)]):
+        return record(body)
+
+
+def record(body):
     if not body.confirmed:
         _refuse('confirmation', 'Confirme que les pistes correspondent au même morceau et à une référence temporelle commune.')
     for m in body.members:
@@ -313,7 +320,7 @@ def create(body: Body):
             by_t = {n['t']: n for n in notes}
             key = f'm{idx + 1}'
             try:
-                res = coord.analyze(a, m.instrument, [(n['t'], n['midi']) for n in notes])
+                res = coord.analyze(a, m.instrument, [(n['t'], n['midi']) for n in notes], key)
             except coord.Refused as exc:
                 refused.append({'key': key, 'name': m.name, 'code': exc.code, 'detail': exc.detail}); continue
             model_sha = res['model_sha256']
@@ -329,6 +336,7 @@ def create(body: Body):
     if len(members) < MIN_MEMBERS:
         _refuse('ensemble_incomplet', 'Moins de deux pistes analysables : pas d’analyse collective. ' +
                 ' '.join(f"{r['name']} : {r['detail']}" for r in refused))
+    meter.current().start('report')
     # Common attacks the score writes inside the shortest recording, among the analysed members
     horizon = min(i['seconds'] for i in infos) - 0.1
     pos = defaultdict(int)
