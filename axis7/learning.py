@@ -47,13 +47,16 @@ PREREQUISITES = {
     'degres': [('intervalles', 2)],
     'cadences': [('accords', 1), ('degres', 1)],
 }
-ASSESSMENT = [('hauteur-seuil', 1, 12, 'Mesure de votre seuil de hauteur'),
+# The listening test needs twelve answers in one session, not twelve in a row: spread out, it stays bearable.
+ASSESSMENT = [('hauteur-seuil', 1, 4, 'Mesure de votre seuil de hauteur'),
               ('melodies', 1, 4, 'Mémoire mélodique, niveau de départ'),
-              ('intervalles', 1, 4, 'Intervalles, niveau de départ'),
+              ('hauteur-seuil', 1, 4, 'Mesure de votre seuil de hauteur'),
               ('rythmes', 1, 4, 'Perception du rythme, niveau de départ'),
               ('pulsation', 1, 1, 'Régularité du tempo'),
+              ('hauteur-seuil', 1, 4, 'Mesure de votre seuil de hauteur'),
               ('lecture', 1, 4, 'Lecture de notes, niveau de départ'),
-              ('echo', 1, 1, 'Reproduction au clavier')]
+              ('echo', 1, 1, 'Reproduction au clavier'),
+              ('intervalles', 1, 4, 'Intervalles, niveau de départ')]
 SLOW = {'echo', 'pulsation', 'rythme-echo'}
 
 

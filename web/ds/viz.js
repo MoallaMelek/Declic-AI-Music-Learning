@@ -9,9 +9,11 @@
   const dayDate = key => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d, 12); };
   const dayLabel = (key, long) => dayDate(key).toLocaleDateString('fr-FR', long ? {weekday: 'long', day: 'numeric', month: 'long'} : {day: 'numeric', month: 'short'});
 
+  /* Le test de l'oreille fine cherche exprès la limite : ses réponses comptent comme pratique, jamais comme bonnes ou mauvaises réponses. */
+  const TEST = 'hauteur-seuil';
   function practiceDays(attempts) {
     const days = new Map();
-    for (const a of attempts) { const k = dayKey(a.at); if (!days.has(k)) days.set(k, {key: k, answers: 0, correct: 0}); const d = days.get(k); d.answers++; d.correct += a.correct ? 1 : 0; }
+    for (const a of attempts) { const k = dayKey(a.at); if (!days.has(k)) days.set(k, {key: k, answers: 0, correct: 0, tests: 0}); const d = days.get(k); if (a.exercise === TEST) { d.tests++; continue; } d.answers++; d.correct += a.correct ? 1 : 0; }
     return [...days.values()].sort((a, b) => a.key < b.key ? -1 : 1);
   }
   // Une étape est datée du jour où elle a été réussie pour la première fois (règle du serveur).
@@ -36,7 +38,7 @@
     let cols = [];
     const show = i => {
       const d = shown[i], list = got(d.key); cols.forEach((c, k) => c.setAttribute('aria-pressed', String(k === i)));
-      read.replaceChildren(h('strong', {text: dayLabel(d.key, true)}), ` : ${d.correct} bonne${d.correct > 1 ? 's' : ''} réponse${d.correct > 1 ? 's' : ''} sur ${d.answers}. `, list.length ? `Tu as franchi ${list.length > 1 ? `${list.length} étapes` : 'une étape'} : ${list.slice(0, 3).map(m => `« ${titleOf(m.exercise)} »`).join(', ')}${list.length > 3 ? ` et ${list.length - 3} autre${list.length > 4 ? 's' : ''}` : ''}.` : 'Pas de nouvelle étape : ce jour-là, tu as consolidé.');
+      read.replaceChildren(h('strong', {text: dayLabel(d.key, true)}), d.answers ? ` : ${d.correct} bonne${d.correct > 1 ? 's' : ''} réponse${d.correct > 1 ? 's' : ''} sur ${d.answers}. ` : ' : test de finesse d’oreille. ', list.length ? `Tu as franchi ${list.length > 1 ? `${list.length} étapes` : 'une étape'} : ${list.slice(0, 3).map(m => `« ${titleOf(m.exercise)} »`).join(', ')}${list.length > 3 ? ` et ${list.length - 3} autre${list.length > 4 ? 's' : ''}` : ''}.` : 'Pas de nouvelle étape : ce jour-là, tu as consolidé.');
     };
     cols = shown.map((d, i) => { const n = until(d.key), plus = got(d.key).length;
       return h('button', {type: 'button', class: `climb-day${plus ? ' has-new' : ''}`, style: `--y:${52 + n / total * 182}px`, 'aria-pressed': 'false', onclick: () => show(i)}, h('span', {class: 'sr-only', text: `${dayLabel(d.key, true)} : ${n} étape${n > 1 ? 's' : ''} franchie${n > 1 ? 's' : ''} en tout${plus ? `, dont ${plus} ce jour-là` : ''}`}),
@@ -100,7 +102,7 @@
   function landmarks(attempts, mastery, plays) {
     const songs = new Map(); for (const p of [...plays].sort((a, b) => a.created_at < b.created_at ? -1 : 1)) if (p.mode === 'joue' && p.song !== 'gamme' && p.heard / p.total >= .9 && !songs.has(p.song)) songs.set(p.song, p.created_at);
     const played = new Map(); for (const at of [...attempts.map(a => a.at), ...plays.map(p => p.created_at)].sort()) if (!played.has(dayKey(at))) played.set(dayKey(at), at);
-    const dates = {right: attempts.filter(a => a.correct).map(a => a.at).sort(), steps: milestones(mastery).map(m => m.mastered_at), days: [...played.values()], songs: [...songs.values()]};
+    const dates = {right: attempts.filter(a => a.correct && a.exercise !== TEST).map(a => a.at).sort(), steps: milestones(mastery).map(m => m.mastered_at), days: [...played.values()], songs: [...songs.values()]};
     const got = [], next = [];
     for (const [k, list] of Object.entries(dates)) { for (const v of cap[k]) { if (list.length >= v) got.push({at: list[v - 1], text: said[k](v), kind: k}); else { next.push({text: said[k](v), have: list.length, want: v, kind: k}); break; } } }
     return {got: got.sort((a, b) => a.at < b.at ? -1 : 1), next: next.sort((a, b) => b.have / b.want - a.have / a.want), dates};

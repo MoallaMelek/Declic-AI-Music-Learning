@@ -114,20 +114,41 @@ def open_page(longest=6500, pixels=24_000_000, reach=2600):
         return page
 
 
+CLEAR_CLEF = .62      # measured on 43 test pages: printed pages upright 0.76 to 0.97, upside down 0.35 to 0.58
+
+
+def set_upright(page, reader):
+    """A phone picture may come sideways or upside down. Turn it only when the clefs leave no doubt."""
+    import numpy as np
+    from PIL import Image
+
+    def look(turn):
+        image = page if turn is None else page.transpose(getattr(Image.Transpose, turn))
+        prepared = reader.prepare(np.asarray(image.convert('L')))
+        return image, prepared, reader.clef_evidence(prepared[0], prepared[1]) if prepared[1] else -1., turn
+    here = look(None)
+    if here[2] >= CLEAR_CLEF:
+        return here
+    others = [look(t) for t in (('ROTATE_180',) if here[1][1] else ('ROTATE_90', 'ROTATE_270'))]
+    best = max(others, key=lambda x: x[2])
+    return best if best[2] >= CLEAR_CLEF and best[2] > here[2]+.15 else here
+
+
 def read(progress):
     """Notes, rests and rhythm of a printed page. No neural network, so it answers in seconds."""
     import numpy as np
     from . import optical_reader as reader, optical_score
     page = open_page()
     progress('Repérage des portées')
-    gray = np.asarray(page.convert('L'))
-    work, staves, scale = reader.prepare(gray)
+    page, (work, staves, scale), evidence, turn = set_upright(page, reader)
     if not staves:
-        raise ValueError('Aucune portée de cinq lignes trouvée. Rapproche-toi, cadre la page à plat et évite les ombres.')
+        raise ValueError('Je ne vois pas de lignes de musique. Tiens le téléphone dans le sens de la page, rapproche-toi et évite les ombres.')
     if len(staves) > 24:
         raise ValueError('Trop de portées sur cette image. Photographie une seule page.')
     progress('Lecture des notes et du rythme', portees=len(staves))
     found = reader.read_page(work, staves)
+    if evidence < .5 and not any(m['status'] == 'complete' for part in found['parts'] for m in part['measures']):
+        raise ValueError('Je ne reconnais pas de partition imprimée sur cette image. Cadre une seule page, bien à plat.')
     preview = page.copy()
     preview.thumbnail((1500, 2000))
     ratio = preview.width/page.width/scale
@@ -145,7 +166,7 @@ def read(progress):
         parts.append(dict(clef=[head['clef']['sign'], head['clef']['step'], head['clef'].get('octave', 0)],
                           clef_read='assumed' not in head['clef'], fifths=head['fifths'], measures=bars))
     spacing = float(np.median([s.spacing for s in staves]))/scale
-    return dict(method='lecteur-classique-v1', staves=len(staves), systems=len(found['systems']), meter=list(found['meter']),
+    return dict(method='lecteur-classique-v1', turned=turn is not None, staves=len(staves), systems=len(found['systems']), meter=list(found['meter']),
                 meter_read=found['meter_read'], parts=parts, status=status, small=spacing < 7.5, spacing=round(spacing, 1),
                 width=preview.width, height=preview.height, preview=base64.b64encode(buf.getvalue()).decode())
 

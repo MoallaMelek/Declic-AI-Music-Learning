@@ -21,6 +21,7 @@
 
   // ------------------------------------------------------------ bibliothèque
   function library() {
+    DS.notes.spelling();
     const mine = shelf.songs.filter(s => s.mine), known = shelf.songs.filter(s => !s.mine);
     const pick = h('input', {type: 'file', accept: '.mid,.midi,.musicxml,.xml,.mxl', class: 'sr-only', id: 'score-file', onchange: async e => {
       const f = e.target.files[0]; if (!f) return;
@@ -37,6 +38,7 @@
 
   // ------------------------------------------------------------ un morceau
   function player(song) {
+    DS.notes.spelling(song.notes);
     const root = h('div', {class: 'page'}), {best} = DS.songState(song);
     let slow = false;
     const bpm = () => song.bpm * (slow ? .6 : 1);
@@ -53,7 +55,8 @@
       }});
       const set = v => { on = v; listen.replaceChildren(icon(v ? 'close' : 'play'), v ? 'Arrêter' : 'Écouter'); }; set(false);
       root.replaceChildren(h('div', {class: 'song-stage'}, h('div', {}, back, h('h1', {text: song.title}), h('p', {class: 'lead', style: 'margin-top:10px', text: song.mine ? 'Ajouté par toi' : song.source})),
-        h('div', {class: 'cluster'}, h('button', {type: 'button', class: 'btn btn-primary btn-big', onclick: () => learn()}, 'Apprendre note par note'), listen, h('button', {type: 'button', class: 'btn btn-big', onclick: record}, 'Jouer en entier')),
+        h('div', {class: 'cluster'}, h('button', {type: 'button', class: 'btn btn-primary btn-big', onclick: () => learn(0, song.notes.length, place.get())}, place.get() ? `Reprendre à la note ${place.get().at + 1}` : 'Apprendre note par note'), listen, h('button', {type: 'button', class: 'btn btn-big', onclick: record}, 'Jouer en entier')),
+        place.get() ? h('p', {}, h('button', {type: 'button', class: 'link-button', text: 'Reprendre depuis le début', onclick: () => { place.clear(); learn(); }})) : null,
         best ? h('p', {class: 'muted', text: best.heard === best.total ? 'Tu l’as déjà joué sans faute.' : `Ton meilleur essai : ${best.heard} notes justes sur ${best.total}.`}) : null,
         h('div', {class: 'song-head', style: 'border-top:1px solid var(--ink);padding-top:14px'}, speed, colors.control()), view.node,
         h('details', {}, h('summary', {text: 'Je ne sais pas lire ça'}), h('p', {class: 'muted', text: 'Aucun souci, tu n’en as pas besoin. Chaque ovale est une note, son nom est écrit dessous. Plus il est haut, plus le son est aigu. Le trait qui le suit dit combien de temps tenir la note. Touche une note pour l’entendre.'})),
@@ -64,11 +67,16 @@
     }
 
     // ---- note par note
-    function learn(from = 0, to = song.notes.length) {
+    // Où l'on s'est arrêté dans ce morceau : gardé dans ce navigateur, une semaine au plus.
+    const PLACE = `declic-place:${me.id}:${song.id}`;
+    const place = {get() { try { const v = JSON.parse(localStorage.getItem(PLACE)); return v && v.at > 0 && v.at < song.notes.length && v.total === song.notes.length && Array.isArray(v.first) && Date.now() - v.on < 6048e5 ? v : null; } catch (e) { return null; } },
+      set(at, first) { try { localStorage.setItem(PLACE, JSON.stringify({at, first, total: song.notes.length, on: Date.now()})); } catch (e) { /* mode privé */ } }, clear() { try { localStorage.removeItem(PLACE); } catch (e) { /* mode privé */ } }};
+    function learn(from = 0, to = song.notes.length, resume = null) {
       tidy();
       const part = song.notes.slice(from, to), view = melody({...song, notes: part.map(x => [x[0] - Math.floor(part[0][0] / song.meter) * song.meter, x[1], x[2]])}, {quiet: true});
       const pitches = part.map(x => x[2]), board = keys(Math.min(...pitches), Math.max(...pitches), m => hear(m, true));
-      const firstTry = []; let at = 0, missed = false, mic = null, used = 'clavier';
+      const full = part.length === song.notes.length, from0 = full && resume && resume.at < part.length ? resume : null;
+      const firstTry = from0 ? from0.first.slice(0, from0.at) : []; let at = from0 ? from0.at : 0, missed = false, mic = null, used = 'clavier';
       const ask = h('div', {class: 'ask', 'aria-live': 'polite'}), level = R.meter(), listenRow = h('div', {class: 'cluster', hidden: true}, level.node, h('p', {text: 'Je t’écoute. Joue la note demandée, à la hauteur que tu veux.'}));
       const mode = h('div', {class: 'switch', role: 'group', 'aria-label': 'Tu joues'}, [['Au clavier de l’écran', false], ['Sur mon instrument', true]].map(([t, v]) => h('button', {type: 'button', 'aria-pressed': String(!v), text: t, onclick: () => useMic(v)})));
       async function useMic(on) {
@@ -89,13 +97,13 @@
         const want = part[at][2], ok = screen ? m === want : cls(m) === cls(want);
         if (screen) { piano.note(m, .7); board.flash(m, !ok); }
         if (ok) {
-          firstTry[at] = !missed; missed = false; view.state(at, 'played'); at++;
+          firstTry[at] = !missed; missed = false; view.state(at, 'played'); at++; if (full) place.set(at, firstTry);
           if (at === part.length) return finish(); step();
         } else { missed = true; step(`Tu as joué ${nameOf(m)}. ${where(m, want, screen)}`); }
       }
       async function finish() {
         mic?.close(); mic = null; board.next(-1); view.now(-1); const good = firstTry.filter(Boolean).length;
-        if (part.length === song.notes.length) { try { await call(`${base}/${song.id}/apprentissage`, {method: 'POST', body: {first_try: firstTry, with: used}}); } catch (e) { DS.toast('Ce résultat n’a pas pu être enregistré.'); } }
+        if (full) { place.clear(); try { await call(`${base}/${song.id}/apprentissage`, {method: 'POST', body: {first_try: firstTry, with: used}}); } catch (e) { DS.toast('Ce résultat n’a pas pu être enregistré.'); } }
         tidy(); const final = melody({...song, notes: part}, {states: firstTry.map(x => x ? 'played' : 'unheard')});
         root.replaceChildren(h('div', {class: 'song-stage'}, h('div', {}, back), h('section', {class: 'stagebox on-stage stack', style: 'gap:26px'}, h('div', {class: 'verdict-big'}, h('h1', {text: good === part.length ? 'Sans une hésitation.' : part.length < song.notes.length ? 'Passage repris.' : 'Tu l’as joué jusqu’au bout.'}),
           h('p', {text: good === part.length ? `Les ${part.length} notes du premier coup.` : `${n(good, 'note trouvée', 'notes trouvées')} du premier coup sur ${part.length}.`})), final.node, good < part.length ? h('div', {class: 'legend'}, key('', 'du premier coup'), key('is-off', 'après un autre essai')) : null),
@@ -104,7 +112,7 @@
       }
       root.replaceChildren(h('div', {class: 'song-stage', style: 'gap:20px'}, h('div', {class: 'song-head'}, h('div', {}, h('button', {type: 'button', class: 'back link-button', style: 'margin-bottom:0', onclick: home}, icon('back'), 'Quitter'), h('h1', {style: 'font-size:clamp(27px,3.200vw,38px)', text: song.title})), h('div', {class: 'cluster'}, mode, colors.control())),
         h('section', {}, h('div', {class: 'desk on-stage'}, h('div', {class: 'song-head'}, ask, h('button', {type: 'button', class: 'btn', onclick: () => piano.note(part[at][2], .9)}, icon('ear'), 'Entendre la note')), listenRow, h('div', {class: 'line-scroll', tabindex: '0', role: 'group', 'aria-label': 'Le morceau'}, view.node)), h('div', {class: 'felt', 'aria-hidden': 'true'}), h('div', {class: 'keybed'}, board.node))));
-      window.scrollTo(0, 0); piano.prepare(pitches); step(part.length < song.notes.length ? `On retravaille ce passage : ${part.length} notes.` : 'C’est la touche marquée, juste en dessous.');
+      window.scrollTo(0, 0); piano.prepare(pitches); firstTry.forEach((_, i) => view.state(i, 'played')); step(from0 ? `On reprend à la note ${at + 1} sur ${part.length}.` : part.length < song.notes.length ? `On retravaille ce passage : ${part.length} notes.` : 'C’est la touche marquée, juste en dessous.');
     }
     const key = (c, text) => h('span', {}, h('i', {class: c, 'aria-hidden': 'true'}), text);
     // Où est la bonne note par rapport à celle qui a été jouée, en touches blanches.
@@ -134,15 +142,23 @@
       }
       const end = () => { const t = take; take = null; if (t) hand(() => t.stop()); };
       async function hand(make) {
-        const word = h('p', {class: 'lead', text: 'Je cherche ta mélodie dans l’enregistrement.'});
+        const word = h('p', {class: 'lead', 'aria-live': 'polite', text: 'Je cherche ta mélodie dans l’enregistrement.'}); let made = null;
         stage.replaceChildren(h('div', {class: 'listening'}, h('strong', {text: 'J’écoute ta prise…'}), h('progress', {'aria-label': 'Écoute en cours'}), word));
         try {
-          const made = await make(); if (!alive) return; if (made.seconds < 2) throw Error('C’est trop court. Joue au moins quelques secondes.');
-          const r = await fetch(`${base}/${song.id}/ecoute`, {method: 'POST', headers: {'content-type': 'audio/wav'}, body: made.file}), d = await r.json().catch(() => ({}));
-          if (!r.ok) throw Error(typeof d.detail === 'string' ? d.detail : r.status === 429 ? 'DÉCLIC écoute déjà quelqu’un. Réessaie dans un instant.' : 'La prise n’a pas pu être envoyée. Réessaie.');
+          made = await make(); if (!alive) return; if (made.seconds < 2) throw Error('C’est trop court. Joue au moins quelques secondes.');
+          const r = await R.send(`${base}/${song.id}/ecoute`, {method: 'POST', headers: {'content-type': 'audio/wav'}, body: made.file}, {alive: () => alive,
+            onWait: why => { word.textContent = why === 'busy' ? 'DÉCLIC écoute quelqu’un d’autre. Ta prise est gardée, elle passe juste après.' : 'La connexion a sauté. Ta prise est gardée, je réessaie.'; }});
+          if (!r) return; const d = await r.json().catch(() => ({})); word.textContent = 'Je cherche ta mélodie dans l’enregistrement.';
+          if (!r.ok) throw Error(typeof d.detail === 'string' ? d.detail : 'La prise n’a pas pu être envoyée.');
           const report = await R.follow(`/api/atelier/${encodeURIComponent(me.id)}/jobs/${d.token}`, {alive: () => alive});
           if (report) result(report, made);
-        } catch (e) { if (alive) ready(e.message); }
+        } catch (e) { if (alive) made && made.seconds >= 2 ? kept(made, e.message) : ready(e.message); }
+      }
+      // L'envoi a échoué : la prise est toujours là, on peut la renvoyer ou la réécouter sans rejouer.
+      function kept(made, why) {
+        const url = URL.createObjectURL(made.file), sound = h('audio', {src: url, controls: true, 'aria-label': 'Ta prise'}); clean.push(() => { sound.pause(); URL.revokeObjectURL(url); });
+        stage.replaceChildren(h('div', {class: 'listening'}, h('strong', {text: 'Ta prise est gardée'}), h('p', {class: 'lead', text: why}), sound,
+          h('div', {class: 'cluster', style: 'justify-content:center'}, h('button', {type: 'button', class: 'btn btn-primary btn-big', onclick: () => { sound.pause(); hand(async () => made); }, text: 'Renvoyer ma prise'}), h('button', {type: 'button', class: 'btn btn-big', onclick: () => { sound.pause(); ready(); }, text: 'Rejouer'}))));
       }
       const guide = melody(song);
       root.replaceChildren(h('div', {class: 'song-stage'}, h('div', {}, h('button', {type: 'button', class: 'back link-button', onclick: home}, icon('back'), 'Quitter'), h('h1', {text: song.title})), stage, guide.node));

@@ -32,6 +32,32 @@
       return {start: Math.max(0, at) / 100, seconds: b.duration};
     } finally { ctx.close().catch(() => {}); }
   };
+  // N'importe quel son ou vidéo que le navigateur sait lire devient le WAV attendu ; un WAV ou un FLAC raisonnable part tel quel.
+  DS.sound = async file => /\.(wav|flac)$/i.test(file.name) && file.size < 11e6 ? file : (await DS.recorder.fromFile(file, 59.5)).file;
+  // S'enregistrer sur place, à côté du choix d'un fichier.
+  DS.micButton = (onfile, onerror, longest = 59.5) => {
+    let take = null; const b = h('button', {type: 'button', class: 'btn', onclick: async () => {
+      if (take) return end();
+      try { take = await DS.recorder.record({longest, onLevel: (v, t) => { b.replaceChildren(`J’ai fini (${Math.floor(t)} s)`); }, onFull: end}); b.classList.add('btn-primary'); b.textContent = 'J’ai fini'; } catch (e) { onerror(e.message); }
+    }}, DS.icon('ear'), 'M’enregistrer');
+    async function end() { const t = take; take = null; if (!t) return; const made = await t.stop(); b.classList.remove('btn-primary'); b.replaceChildren(DS.icon('replay'), 'Recommencer'); if (made.seconds < 4) return onerror('C’est trop court : joue au moins quatre secondes.'); if (made.peak < .006) return onerror('Je n’entends presque rien. Rapproche-toi du micro et recommence.'); onfile(made.file); }
+    addEventListener('pagehide', () => take?.cancel()); return b;
+  };
+  /* Un morceau du répertoire comme partition : un petit fichier MIDI fabriqué ici. */
+  DS.songMidi = (song, bpm, octave = 0) => {
+    const T = 480, num = (v, n) => Array.from({length: n}, (_, i) => v >> 8 * (n - 1 - i) & 255), vlq = v => { const o = [v & 127]; while (v >>= 7) o.unshift(v & 127 | 128); return o; }, us = Math.round(6e7 / bpm);
+    const marks = song.notes.flatMap(([b, d, m]) => [[Math.round(b * T), 1, m + octave], [Math.round((b + d) * T) - 6, 0, m + octave]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    let at = 0; const body = [0, 255, 81, 3, ...num(us, 3), ...marks.flatMap(([t, on, m]) => { const w = vlq(t - at); at = t; return [...w, on ? 144 : 128, m, on ? 80 : 0]; }), 0, 255, 47, 0];
+    return new File([new Uint8Array([77, 84, 104, 100, ...num(6, 4), 0, 0, 0, 1, ...num(T, 2), 77, 84, 114, 107, ...num(body.length, 4), ...body])], 'morceau.mid', {type: 'audio/midi'});
+  };
+  /* La vitesse et le départ d'une prise, d'après les notes que DÉCLIC a reconnues : la pente médiane entre notes éloignées ne craint pas une fausse note. */
+  DS.paceOf = (song, heard) => {
+    const beats = [...new Set(song.notes.map(n => n[0]))].sort((a, b) => a - b), pts = heard.filter(x => x.t != null && x.verdict === 'played').map(x => [beats[x.i], x.t]); if (pts.length < 6) return null;
+    const mid = a => { const s = [...a].sort((x, y) => x - y), k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; }, slopes = [];
+    for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) if (pts[j][0] - pts[i][0] >= 2) slopes.push((pts[j][1] - pts[i][1]) / (pts[j][0] - pts[i][0]));
+    const spb = mid(slopes); if (!(spb > .2 && spb < 2.8)) return null;
+    return {bpm: Math.round(600 / spb) / 10, start: Math.max(0, Math.round(100 * mid(pts.map(([b, t]) => t - (b - beats[0]) * spb))) / 100)};
+  };
   DS.filePick = ({id, accept, onchange, empty = 'Choisir un fichier'}) => {
     const name = h('span', {text: empty}), input = h('input', {type: 'file', id, accept, onchange: e => { const f = e.target.files[0]; name.textContent = f ? f.name : empty; onchange(e); }});
     const box = h('div', {class: 'pick'}, DS.icon('plus'), name, input); box.ready = t => { name.textContent = t || empty; }; return box;

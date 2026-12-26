@@ -6,7 +6,7 @@
   DS.boot({page: 'workshop', title: 'Jouer dans le temps', needsProfile: true, load});
 
   async function load(ctx) {
-    const [st, past] = await Promise.all([api.coordinationStatus(), api.takes(ctx.id)]);
+    const [st, past, shelf] = await Promise.all([api.coordinationStatus(), api.takes(ctx.id), call(`/api/morceaux/${encodeURIComponent(ctx.id)}`).catch(() => ({songs: []}))]);
     if (ctx.stale()) return null;
     let takes = past.analyses;
     const result = h('section', {class: 'stack', 'aria-live': 'polite', tabindex: '-1', style: 'outline:0'}), list = h('section', {class: 'block'});
@@ -27,18 +27,22 @@
     const wanted = new URLSearchParams(location.search).get('analyse'); if (wanted && takes.some(t => t.id === wanted)) setTimeout(() => open(wanted), 0);
     return h('div', {class: 'page'}, h('a', {class: 'back', href: '/web/atelier.html'}, icon('back'), 'L’atelier'),
       h('header', {class: 'page-head tool-head'}, h('div', {class: 'stack'}, h('h1', {text: 'Jouer dans le temps'}), h('p', {text: 'Pour les instruments à cordes frottées et à vent. DÉCLIC te dit quelles notes arrivent trop tôt ou trop tard.'})), DS.plates.tool('rhythm')),
-      st.available ? form(ctx, st, a => { takes = [a, ...takes]; history(); show(a); }) : h('div', {class: 'empty'}, h('h2', {text: 'Pas disponible sur cet ordinateur'}), h('p', {text: 'Il manque une ressource. Les autres activités fonctionnent normalement.'})), result, list);
+      st.available ? form(ctx, st, shelf.songs, a => { takes = [a, ...takes]; history(); show(a); }) : h('div', {class: 'empty'}, h('h2', {text: 'Pas disponible sur cet ordinateur'}), h('p', {text: 'Il manque une ressource. Les autres activités fonctionnent normalement.'})), result, list);
   }
 
-  function form(ctx, st, done) {
-    let audio = null, score = null, parts = [], touched = false;
+  // Hauteur réelle des instruments graves : le même air sonne une ou deux octaves plus bas.
+  const OCTAVE = {violoncelle: -12, basson: -12, trombone: -12, contrebasse: -24, tuba: -24};
+  function form(ctx, st, songs, done) {
+    let audio = null, score = null, parts = [], touched = false, song = null;
     const error = h('p', {class: 'form-error', role: 'alert'}), status = h('p', {class: 'muted', role: 'status'});
-    const audioPick = DS.filePick({id: 'c-audio', accept: '.wav,.flac', onchange: e => setAudio(e.target.files[0] || null)}), scorePick = DS.filePick({id: 'c-score', accept: '.musicxml,.xml,.mxl,.mid,.midi', onchange: e => setScore(e.target.files[0] || null)});
+    const audioPick = DS.filePick({id: 'c-audio', accept: 'audio/*,video/*,.wav,.flac', onchange: e => setAudio(e.target.files[0] || null)}), mic = DS.micButton(f => { audioPick.ready('Ta prise au micro'); setAudio(f, true); }, t => { error.textContent = t; }), scorePick = DS.filePick({id: 'c-score', accept: '.musicxml,.xml,.mxl,.mid,.midi', onchange: e => setScore(e.target.files[0] || null)});
     const instrument = h('select', {id: 'c-instrument'}, h('option', {value: '', text: 'Choisis'}), st.instruments.map(i => h('option', {value: i, text: NAMES[i] || i})));
     const piece = h('input', {class: 'input', id: 'c-piece', maxlength: '80', autocomplete: 'off'}), part = h('select', {id: 'c-part'}), partBox = field('c-part', 'Quelle partie joues-tu ?', part); partBox.hidden = true;
     const tempo = h('input', {class: 'input', id: 'c-tempo', type: 'number', min: '21', max: '300', step: '0.1'}), start = h('input', {class: 'input', id: 'c-start', type: 'number', min: '0', max: '60', step: '0.01', value: '0', oninput: () => { touched = true; }});
-    const confirm = h('input', {type: 'checkbox', id: 'c-confirm'}), submit = h('button', {type: 'submit', class: 'btn btn-primary btn-big', text: 'Vérifier mon rythme'});
-    async function setAudio(f) { audio = f; error.textContent = ''; if (!f) return; if (!piece.value) piece.value = f.name.replace(/\.[^.]+$/, '').slice(0, 80);
+    const confirm = h('input', {type: 'checkbox', id: 'c-confirm'}), confirmBox = h('label', {}, confirm, ' C’est bien la partition de cet enregistrement.'), scoreBox = field('c-score', 'La partition', scorePick, 'Fichier MusicXML ou MIDI.'), submit = h('button', {type: 'submit', class: 'btn btn-primary btn-big', text: 'Vérifier mon rythme'});
+    const tune = h('select', {id: 'c-song', onchange: () => { song = songs.find(s => s.id === tune.value) || null; scoreBox.hidden = !!song; partBox.hidden = !!song || parts.length < 2; confirmBox.hidden = !!song; if (song && !piece.value) piece.value = song.title; error.textContent = ''; }}, h('option', {value: '', text: 'Non, j’ai ma partition'}), songs.map(s => h('option', {value: s.id, text: s.title})));
+    async function setAudio(f, recorded) { audio = null; error.textContent = ''; if (!f) return; const name = f.name;
+      try { f = await DS.sound(f); } catch (e) { error.textContent = e.message; return; } audio = f; if (!piece.value && !recorded) piece.value = name.replace(/\.[^.]+$/, '').slice(0, 80);
       try { const s = await DS.firstSound(f); if (!touched) start.value = String(s.start); } catch (e) { /* le serveur dira si le fichier est illisible */ } }
     async function setScore(f) {
       score = f; partBox.hidden = true; if (!f) return; status.textContent = 'Je lis la partition…';
@@ -48,26 +52,40 @@
     async function example(b) {
       b.disabled = true; status.textContent = 'Je charge l’exemple…';
       try {
-        const d = await call('/api/ensemble/demo', {timeout: 60000}), m = d.members[0], bytes = x => Uint8Array.from(atob(x), c => c.charCodeAt(0));
+        song = null; tune.value = ''; scoreBox.hidden = confirmBox.hidden = false; const d = await call('/api/ensemble/demo', {timeout: 60000}), m = d.members[0], bytes = x => Uint8Array.from(atob(x), c => c.charCodeAt(0));
         audio = new File([bytes(m.audio_b64)], m.audio_name, {type: 'audio/wav'}); await setScore(new File([bytes(d.reference_b64)], d.reference_name)); audioPick.ready('Un vrai violon'); scorePick.ready('Hark the Herald'); part.value = m.part; instrument.value = m.instrument; piece.value = 'Hark the Herald, violon'; tempo.value = d.tempo_bpm; start.value = d.start_s; touched = true; confirm.checked = true;
         status.textContent = 'Exemple prêt : un vrai violoniste. Appuie sur « Vérifier mon rythme ».';
       } catch (e) { status.textContent = ''; error.textContent = 'L’exemple n’est pas installé ici.'; } finally { b.disabled = false; }
     }
+    // Avec un morceau de DÉCLIC, ta vitesse et ton départ se trouvent tout seuls : on suit d'abord la mélodie.
+    async function follow() {
+      const at = [tempo.value ? Number(tempo.value) : null, touched && Number(start.value) ? Number(start.value) : null], tried = OCTAVE[instrument.value] || 0;
+      if (at[0] == null || at[1] == null) {
+        const r = await DS.recorder.send(`/api/morceaux/${encodeURIComponent(ctx.id)}/${song.id}/ecoute`, {method: 'POST', headers: {'content-type': 'audio/wav'}, body: await wave(audio)}), d = await r.json().catch(() => ({})); if (!r.ok) throw Error(typeof d.detail === 'string' ? d.detail : 'La prise n’a pas pu être envoyée.');
+        const got = await DS.recorder.follow(`/api/atelier/${encodeURIComponent(ctx.id)}/jobs/${d.token}`), pace = got.recognised ? DS.paceOf(song, got.notes) : null;
+        if (!pace) throw Error(`Je n’ai pas reconnu « ${song.title} » dans cette prise. Rien n’est compté.`);
+        sent = {tempo: at[0] ?? pace.bpm, start: at[1] ?? pace.start}; score = DS.songMidi(song, sent.tempo, tried + (got.shift || 0)); return;
+      }
+      score = DS.songMidi(song, at[0], tried); sent = {tempo: at[0], start: at[1]};
+    }
+    const wave = async f => /\.flac$/i.test(f.name) ? (await DS.recorder.fromFile(f, 59.5)).file : f;
+    let sent = null;
     async function send(e) {
       e.preventDefault(); error.textContent = '';
-      const lack = !audio ? 'Choisis ton enregistrement.' : !score ? 'Choisis la partition.' : !instrument.value ? 'Choisis ton instrument.' : !piece.value.trim() ? 'Donne un nom au morceau.' : !confirm.checked ? 'Coche la case : c’est bien la bonne partition.' : null;
+      const lack = !audio ? 'Choisis ton enregistrement.' : !song && !score ? 'Choisis la partition, ou un morceau de DÉCLIC.' : !instrument.value ? 'Choisis ton instrument.' : !piece.value.trim() ? 'Donne un nom au morceau.' : !song && !confirm.checked ? 'Coche la case : c’est bien la bonne partition.' : null;
       if (lack) { error.textContent = lack; return; }
       submit.disabled = true; status.replaceChildren('J’écoute chaque note…', h('progress', {'aria-label': 'Analyse en cours'}));
       try {
-        const a = await api.analyseTake({learner: ctx.id, instrument: instrument.value, piece: piece.value.trim(), confirmed: true, reference_name: score.name, reference_b64: await DS.base64(score), part: parts.length > 1 ? part.value : null, tempo_bpm: tempo.value ? Number(tempo.value) : null, start_s: Number(start.value || 0), audio_b64: await DS.base64(audio)});
+        if (song) await follow();
+        const a = await api.analyseTake({learner: ctx.id, instrument: instrument.value, piece: piece.value.trim(), confirmed: true, reference_name: score.name, reference_b64: await DS.base64(score), part: !song && parts.length > 1 ? part.value : null, tempo_bpm: song ? sent.tempo : tempo.value ? Number(tempo.value) : null, start_s: song ? sent.start : Number(start.value || 0), audio_b64: await DS.base64(audio)});
         status.textContent = ''; done(a);
       } catch (x) { status.textContent = ''; error.textContent = DS.plain(x.message); } finally { submit.disabled = false; }
     }
     return h('form', {class: 'panel stack', novalidate: true, onsubmit: send}, h('div', {class: 'cluster'}, h('button', {type: 'button', class: 'btn', onclick: e => example(e.currentTarget)}, icon('play'), 'Essayer avec un vrai violon')),
-      h('div', {class: 'at-fields'}, field('c-audio', 'Ton enregistrement', audioPick, 'Fichier WAV ou FLAC, une minute au plus.'), field('c-score', 'La partition', scorePick, 'Fichier MusicXML ou MIDI.')),
+      h('div', {class: 'at-fields'}, h('div', {class: 'stack', style: 'gap:10px'}, field('c-audio', 'Ton enregistrement', audioPick, 'Un son ou une vidéo, une minute au plus.'), h('div', {}, mic)), h('div', {class: 'stack', style: 'gap:18px'}, field('c-song', 'C’est un morceau de DÉCLIC ?', tune, 'Dans ce cas, je trouve ta vitesse tout seul.'), scoreBox)),
       h('div', {class: 'at-fields'}, field('c-instrument', 'Ton instrument', instrument), field('c-piece', 'Nom du morceau', piece), partBox),
       h('details', {}, h('summary', {text: 'Vitesse et départ'}), h('div', {class: 'at-fields'}, field('c-tempo', 'Vitesse du métronome', tempo, 'Vide : celle de la partition.'), field('c-start', 'La première note arrive à (secondes)', start, 'DÉCLIC la cherche tout seul.'))),
-      h('label', {}, confirm, ' C’est bien la partition de cet enregistrement.'), error, h('div', {class: 'cluster'}, submit), status);
+      confirmBox, error, h('div', {class: 'cluster'}, submit), status);
   }
 
   function report(a) {

@@ -24,7 +24,7 @@
   };
   // Les outils de l'atelier, avec les mêmes mots partout.
   DS.TOOLS = [['camera', 'Scanner une partition', 'Une photo, et la page devient un morceau à apprendre.', '/web/atelier.html?mode=scan'], ['pen', 'Transcrire ce que tu joues', 'Enregistre-toi : DÉCLIC écrit les notes.', '/web/atelier.html?mode=audio'],
-    ['user', 'Vérifier ta posture', 'Devant la caméra, des conseils pour jouer sans tension.', '/web/atelier.html?mode=posture'], ['hand', 'Regarder tes mains au piano', 'Quel doigt joue quelle note, et lequel changer.', '/web/atelier.html?mode=piano'],
+    ['user', 'Vérifier ta posture', 'Devant la caméra, des conseils pour jouer sans tension.', '/web/atelier.html?mode=posture'], ['hand', 'Regarder tes mains au piano', 'Quel doigt a joué quelle note, vu par la caméra.', '/web/atelier.html?mode=piano'],
     ['guitar', 'Vérifier un accord de guitare', 'Tes doigts sont-ils sur les bonnes cordes ?', '/web/atelier.html?mode=guitar'], ['rhythm', 'Jouer dans le temps', 'Trop tôt, trop tard ou juste, note par note.', '/web/coordination.html'], ['group', 'Jouer à plusieurs', 'Du duo au quatuor : êtes-vous vraiment ensemble ?', '/web/ensemble.html']];
   DS.toolList = (n = 9, from = 0) => h('div', {class: 'tools'}, DS.TOOLS.slice(from, n).map(([ic, t, d, href]) => h('a', {href}, DS.plates.tool(ic), h('span', {}, h('strong', {text: t}), h('small', {text: d})))));
   // Une partition relue, un MusicXML ou un MIDI devient un morceau du profil.

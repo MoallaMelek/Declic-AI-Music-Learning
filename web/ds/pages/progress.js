@@ -102,8 +102,14 @@
     const answers = new Map(); for (const a of t.attempts) { if (!answers.has(a.session)) answers.set(a.session, []); answers.get(a.session).push(a); }
     const row = s => { const mine = (answers.get(s.id) || []).filter(a => a.exercise !== 'hauteur-seuil'), ok = mine.filter(a => a.correct).length;
       return h('li', {}, h('a', {href: `${SESSION}?bilan=${encodeURIComponent(s.id)}`}, h('div', {}, h('h3', {text: `${fmt.KIND[s.kind]}, ${fmt.dateShort(s.created_at)}`}), h('p', {class: 'muted', text: mine.length ? `${ok} bonne${ok > 1 ? 's' : ''} réponse${ok > 1 ? 's' : ''} sur ${mine.length}` : 'Test de finesse d’oreille'})), mine.length ? viz.answerDots(mine.map(a => a.correct)) : null)); };
-    const list = h('ul', {class: 'log'}, all.slice(0, 5).map(row)), more = all.length > 5 ? h('button', {type: 'button', class: 'btn', style: 'margin-top:16px', text: `Voir les ${all.length - 5} autres leçons`, onclick: () => { list.append(...all.slice(5).map(row)); more.remove(); }}) : null;
-    return h('section', {class: 'block', id: 'seances', 'aria-labelledby': 'se'}, h('h2', {id: 'se', text: 'Tes dernières leçons'}), list, more);
+    const list = h('ul', {class: 'log'}), more = h('div', {style: 'margin-top:16px'}), kinds = [['', 'Tout'], ['seance', 'Leçons du jour'], ['ciblee', 'Exercices choisis'], ['evaluation', 'Bilans']].filter(([k]) => !k || all.some(s => s.kind === k));
+    const chips = h('div', {class: 'chips', role: 'group', 'aria-label': 'Trier les leçons', style: 'margin-bottom:16px'}, kinds.map(([k, t]) => h('button', {type: 'button', class: 'chip', 'data-k': k, text: t, onclick: () => show(k)})));
+    function show(k) {
+      [...chips.children].forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === k))); const some = all.filter(s => !k || s.kind === k); list.replaceChildren(...some.slice(0, 5).map(row));
+      more.replaceChildren(some.length > 5 ? h('button', {type: 'button', class: 'btn', text: some.length === 6 ? 'Voir la dernière' : `Voir les ${some.length - 5} autres`, onclick: () => { list.append(...some.slice(5).map(row)); more.replaceChildren(); }}) : '');
+    }
+    show('');
+    return h('section', {class: 'block', id: 'seances', 'aria-labelledby': 'se'}, h('h2', {id: 'se', text: 'Tes dernières leçons'}), kinds.length > 2 ? chips : null, list, more);
   }
 
   const WHAT = {audio: 'Notes écrites depuis un enregistrement', piano: 'Tes mains au piano', guitar: 'Ton accord de guitare', posture: 'Ta posture'};

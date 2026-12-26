@@ -5,14 +5,36 @@
   const {h} = DS, N = () => DS.notes;
   const near = (a, b, tol) => Math.abs(a - b) <= tol;
   const say = text => h('p', {class: 'feedback-text', text});
-  const answers = res => {
+  /* Le mot de tout le monde d'abord, le mot savant ensuite. Les réponses envoyées au serveur ne changent pas. */
+  const WORDS = {degres: {1: ['Place 1', 'le point de repos, la tonique'], 2: ['Place 2', 'juste au-dessus du repos'], 3: ['Place 3', 'claire et stable, la médiante'], 4: ['Place 4', 'elle veut redescendre'], 5: ['Place 5', 'solide, pleine d’élan, la dominante'], 6: ['Place 6', 'douce, un peu triste'], 7: ['Place 7', 'elle veut monter au repos, la sensible']},
+    cadences: {parfaite: ['Oui, c’est fini', 'cadence parfaite'], plagale: ['Fini, tout en douceur', 'cadence plagale'], demi: ['Non, ça reste en l’air', 'demi-cadence'], rompue: ['Une surprise à la place', 'cadence rompue']},
+    intervalles: {2: ['Tout près', 'seconde majeure'], 4: ['Un peu plus loin', 'tierce majeure'], 7: ['Loin', 'quinte juste'], 12: ['Très loin', 'octave']}};
+  DS.choiceWord = (item, value, label) => { const w = item.exercise === 'intervalles' && item.level !== 1 ? null : WORDS[item.exercise]?.[value]; return w ? {big: w[0], small: w[1]} : {big: DS.tu(String(label)), small: null}; };
+  const answers = (item, res) => {
     const d = res.details, given = d.given_label ?? d.given, expected = d.expected_label ?? d.expected;
-    if (given == null || expected == null || Array.isArray(given) || res.correct) return null;
-    const box = (label, value, c) => h('div', {class: c}, h('small', {text: label}), h('strong', {text: DS.tu(String(value))}));
-    return h('div', {class: 'answers'}, box('Ta réponse', given, 'is-ko'), box('Bonne réponse', expected, 'is-ok'));
+    if (expected == null || Array.isArray(given) || Array.isArray(expected) || res.correct || given == null && !d.skipped) return null;
+    const box = (label, value, c, w = {big: DS.tu(String(value))}) => h('div', {class: c}, h('small', {text: label}), h('strong', {text: w.big}), w.small ? h('small', {text: w.small}) : null);
+    const word = (v, l) => d.expected_label == null ? undefined : DS.choiceWord(item, v, l);
+    return h('div', {class: 'answers'}, d.skipped ? null : box('Ta réponse', given, 'is-ko', word(d.given, given)), box('Bonne réponse', expected, 'is-ok', word(d.expected, expected)));
   };
-  const row = (label, notes, ref) => h('div', {}, h('strong', {text: label}), h('ol', {}, notes.map((m, i) => { const diff = ref && ref[i] !== m;
-    return h('li', {class: diff ? 'is-diff' : null}, N().nameOf(m), diff ? h('span', {class: 'sr-only', text: ' (différente)'}) : null); })));
+  /* Le nom juste des notes : une tierce s'écrit sur trois noms de notes, une quinte sur cinq. On choisit l'écriture avec le moins de dièses et de bémols. */
+  const LETTER = ['Do', 'Ré', 'Mi', 'Fa', 'Sol', 'La', 'Si'], WHITE = [0, 2, 4, 5, 7, 9, 11], SIGN = {'-2': '♭♭', '-1': '♭', 0: '', 1: '♯', 2: '♯♯'};
+  function spell(root, parts) {
+    let best = null;
+    for (let l = 0; l < 7; l++) {
+      const names = []; let cost = 0;
+      for (const [semi, steps] of [[0, 0], ...parts]) {
+        const k = (l + steps) % 7; let alt = (((root + semi) % 12 - WHITE[k]) % 12 + 12) % 12; if (alt > 6) alt -= 12;
+        if (Math.abs(alt) > 2) { cost = 1e9; break; }
+        cost += Math.abs(alt) === 2 ? 3 : Math.abs(alt); names.push(LETTER[k] + SIGN[alt]);
+      }
+      if (cost < 1e9 && (!best || cost < best.cost)) best = {cost, names};
+    }
+    return best.names;
+  }
+  DS.spell = spell;
+  const row = (label, notes, ref, names) => h('div', {}, h('strong', {text: label}), h('ol', {}, notes.map((m, i) => { const diff = ref && ref[i] !== m;
+    return h('li', {class: diff ? 'is-diff' : null}, names ? names[i] : N().nameOf(m), diff ? h('span', {class: 'sr-only', text: ' (différente)'}) : null); })));
   // Des sons posés sur une ligne de temps.
   function beads(rows, end, label) {
     return h('div', {class: 'beads', role: 'img', 'aria-label': label}, rows.map(r => h('div', {}, h('span', {text: r.title}), h('div', {class: 'beads-track'},
@@ -26,12 +48,20 @@
   function interval(item, res) {
     const [a, b] = item.served.audio, expected = Number(res.details.expected);
     if (!a || !b || a.midi == null || b.midi == null || Math.abs(b.midi - a.midi) !== expected) return null;
-    return [h('div', {class: 'compare'}, row('Tu as entendu', [a.midi, b.midi])), say(`Sur un piano, il y a ${expected} touche${expected > 1 ? 's' : ''} d’écart, en comptant les noires.`)];
+    const steps = {1: 1, 2: 1, 3: 2, 4: 2, 5: 3, 6: 3, 7: 4, 8: 5, 9: 5, 10: 6, 11: 6, 12: 7}[expected], [low, high] = spell(Math.min(a.midi, b.midi), [[expected, steps]]), down = b.midi < a.midi, one = a.t === b.t, names = down ? [high, low] : [low, high];
+    return [h('div', {class: 'compare'}, row('Tu as entendu', [a.midi, b.midi], null, names)), say(`${one ? `${low} et ${high} sonnent ensemble` : down ? `De ${high}, on descend jusqu’à ${low}` : `De ${low}, on monte jusqu’à ${high}`} : ${expected} touche${expected > 1 ? 's' : ''} d’écart au piano, en comptant les noires.`)];
+  }
+  // Les écarts de chaque accord depuis sa note de base, avec le nombre de noms de notes qu'ils couvrent.
+  const CHORD = {maj: [[4, 2], [7, 4]], min: [[3, 2], [7, 4]], dim: [[3, 2], [6, 4]], aug: [[4, 2], [8, 4]], maj7: [[4, 2], [7, 4], [11, 6]], dom7: [[4, 2], [7, 4], [10, 6]], min7: [[3, 2], [7, 4], [10, 6]], hdim7: [[3, 2], [6, 4], [10, 6]], dim7: [[3, 2], [6, 4], [9, 6]]};
+  function chordNames(notes, d) {
+    const shape = CHORD[d.expected]; if (!shape || notes.length !== shape.length + 1) return null;
+    const base = notes[(notes.length - (d.inversion || 0)) % notes.length], names = spell(base, shape), at = new Map([[0, 0], ...shape].map(([s], i) => [s % 12, names[i]]));
+    const out = notes.map(m => at.get(((m - base) % 12 + 12) % 12)); return out.every(Boolean) ? out : null;
   }
   function chord(item, res) {
     const notes = [...new Set(item.served.audio.map(e => e.midi).filter(m => m != null))].sort((x, y) => x - y);
     const feel = {maj: 'joyeux et stable', min: 'plutôt triste', dim: 'inquiet', aug: 'étrange, en suspens', maj7: 'doux et rêveur', dom7: 'pressé d’avancer', min7: 'doux et mélancolique', hdim7: 'sombre', dim7: 'très tendu'};
-    return notes.length ? [h('div', {class: 'compare'}, row('Les notes de cet accord', notes)), feel[res.details.expected] && !res.correct ? say(`Celui-ci sonne ${feel[res.details.expected]}${feel[res.details.given] ? `. Tu as choisi un accord qui sonnerait ${feel[res.details.given]}` : ''}.`) : null] : null;
+    const names = chordNames(notes, res.details); return notes.length ? [h('div', {class: 'compare'}, row('Les notes de cet accord', notes, null, names)), feel[res.details.expected] && !res.correct ? say(`Celui-ci sonne ${feel[res.details.expected]}${feel[res.details.given] ? `. Tu as choisi un accord qui sonnerait ${feel[res.details.given]}` : ''}.`) : null] : null;
   }
   function melodies(item, res) {
     const notes = item.served.audio.map(e => e.midi);
@@ -54,7 +84,7 @@
     const expected = Number(res.details.expected), given = Number(res.details.given); if (!(expected >= 1 && expected <= 7)) return null;
     const scale = [60, 62, 64, 65, 67, 69, 71];
     return [h('ol', {class: 'scale', 'aria-label': `C’était la place ${expected}.`}, scale.map((m, i) => h('li', {class: i + 1 === expected ? 'is-ok' : i + 1 === given ? 'is-ko' : null, style: `--s:${i}`}, String(i + 1)))),
-      say(`C’était la place ${expected} de la gamme${res.correct ? '.' : `, tu as répondu la place ${given}.`}`)];
+      say(`C’était la place ${expected} de la gamme${res.correct || !given ? '.' : `, tu as répondu la place ${given}.`}`)];
   }
   const END = {parfaite: 'La musique revient à la maison : la phrase est finie.', plagale: 'Une fin toute douce, comme le « Amen » des chants d’église.', demi: 'La phrase reste en l’air, comme une question.', rompue: 'On attend la fin, et une surprise arrive à la place.'};
   const cadence = (item, res) => END[res.details.expected] ? say(END[res.details.expected]) : null;
@@ -83,9 +113,11 @@
     if (ex === 'pulsation') return ok ? 'Ton tempo est resté bien régulier.' : d.reason === 'arrêt prématuré' ? 'Tu t’es arrêté trop tôt. Continue jusqu’au son de fin.' : d.reason ? 'Certaines frappes manquent ou sont doublées. Une frappe par clic, tranquillement.'
       : d.tendency === 'presse' ? 'Tu es allé trop vite une fois les clics arrêtés.' : d.tendency === 'ralentit' ? 'Tu as ralenti une fois les clics arrêtés.' : 'La vitesse est bonne, mais tes frappes ne sont pas encore régulières.';
     if (ex === 'rythme-echo') return ok ? 'Le rythme est exactement le bon.' : d.taps !== d.expected ? `Il y avait ${d.expected} sons, tu en as tapé ${d.taps}.` : `${d.within} frappe${s(d.within)} bien placée${s(d.within)} sur ${d.expected}. En rouge, celles qui sont décalées.`;
+    if (d.skipped) return item.response_type === 'staff' ? place(item.served.staff, d.expected) : item.response_type === 'keyboard' ? 'Écoute la bonne mélodie autant de fois que tu veux.' : `C’était : ${DS.choiceWord(item, d.expected, d.expected_label).big.toLowerCase()}.`;
     if (item.response_type === 'keyboard') return ok ? 'Toutes les notes, dans le bon ordre.' : d.given.length !== d.expected.length ? `Tu as joué ${d.given.length} note${s(d.given.length)}, il en fallait ${d.expected.length}.` : `${d.right} note${s(d.right)} juste${s(d.right)} sur ${d.expected.length}. ${firstWrong(d)}`;
     if (item.response_type === 'staff') return ok ? `C’est bien ${d.expected}.` : place(item.served.staff, d.expected);
-    return ok && d.expected_label ? `${d.expected_label[0].toUpperCase()}${d.expected_label.slice(1)}, c’est ça.` : null;
+    if (!ok || !d.expected_label) return null;
+    const w = DS.choiceWord(item, d.expected, d.expected_label), t = w.big; return w.small && item.exercise === 'cadences' ? `C’est ça : une ${w.small}.` : `${t[0].toUpperCase()}${t.slice(1)}, c’est ça.`;
   };
   const NTH = ['première', 'deuxième', 'troisième', 'quatrième', 'cinquième', 'sixième', 'septième', 'huitième'];
   function firstWrong(d) { const i = d.given.findIndex((m, k) => m !== d.expected[k]); return i < 0 ? '' : `La ${NTH[i] || `${i + 1}ᵉ`} note était ${N().nameOf(d.expected[i])}, tu as joué ${N().nameOf(d.given[i])}${N().cls(d.given[i]) === N().cls(d.expected[i]) ? ', mais pas à la bonne hauteur' : ''}.`; }
@@ -100,9 +132,9 @@
   const BY = {'hauteur-comparaison': pitch, intervalles: interval, accords: chord, melodies, rythmes: rhythms, degres: degree, cadences: cadence};
   DS.review = function review(item, res, response) {
     try {
-      const parts = [item.response_type === 'choice' || item.response_type === 'staff' ? answers(res) : null];
+      const parts = [item.response_type === 'choice' || item.response_type === 'staff' ? answers(item, res) : null];
       if (BY[item.exercise]) parts.push(BY[item.exercise](item, res));
-      else if (item.response_type === 'keyboard') parts.push(h('div', {class: 'compare'}, row('La mélodie', res.details.expected), res.correct ? null : row('Toi', res.details.given, res.details.expected)));
+      else if (item.response_type === 'keyboard') parts.push(h('div', {class: 'compare'}, row('La mélodie', res.details.expected), res.correct || res.details.skipped ? null : row('Toi', res.details.given, res.details.expected)));
       else if (item.exercise === 'pulsation') parts.push(pulse(item, res, response?.taps));
       else if (item.exercise === 'rythme-echo') parts.push(rhythmEcho(item, res, response?.taps));
       const shown = parts.flat().filter(Boolean);

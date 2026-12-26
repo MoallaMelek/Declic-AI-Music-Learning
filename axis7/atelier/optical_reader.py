@@ -1010,6 +1010,13 @@ def open_staff(gray, staff, above, below, first, shared=False):
     return dict(strip=strip, clef=clef, fifths=fifths, meter=meter, header=header, notes=notes, changes=changes)
 
 
+def clef_evidence(gray, staves, most=4):
+    """How clearly a clef opens the staves, 0 to 1. A page upside down shows the ends of its lines there instead."""
+    picked = [staves[i] for i in sorted({round(k*(len(staves)-1)/max(1, most-1)) for k in range(most)})]
+    scores = [read_header(rectify(gray, s, lambda x: np.full(np.shape(x), -1e9), lambda x: np.full(np.shape(x), 1e9)), False)[0]['score'] for s in picked]
+    return float(np.median(scores)) if scores else 0.
+
+
 def ledger_evidence(strip, note):
     """How well the short lines beside a head say that it hangs from this staff and not from its neighbour."""
     rows = ledger_rows(note.step)

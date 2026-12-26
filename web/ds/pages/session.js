@@ -40,6 +40,7 @@
     if (ctx.stale()) return null;
     if (params.get('bilan')) { summaryScreen(params.get('bilan'), ctx); return placeholder(); }
     // « Reprendre » et « Commencer ma séance » du tableau de bord démarrent directement : un seul clic.
+    if (params.get('go') === '1' && params.get('new') === '1' && learner.initial_assessment_done) { begin({kind: 'seance'}); return placeholder(); }
     if ((params.get('resume') === '1' && learner.active_session) || (params.get('go') === '1' && !learner.active_session && learner.initial_assessment_done)) {
       begin({kind: 'auto'}); return placeholder();
     }
@@ -124,10 +125,9 @@
   const helpBlock = (item, s) => h('details', {class: 'more stage-help'}, h('summary', {text: 'Pourquoi cet exercice ?'}), h('div', {class: 'more-body'},
     h('p', {text: reasonFr({exercise: item.exercise, level: item.level, reason: s.block_reason || ''})}), h('div', {class: 'cluster'}, h('button', {type: 'button', class: 'btn', onclick: finishNow, text: 'Terminer la leçon maintenant'}))));
   // Un mot simple sous chaque nom savant : le même à chaque question, il ne donne donc jamais la réponse.
+  const DOWN = {1: 'tout petit pas vers le bas', 2: 'de Ré à Do', 3: 'de Mi♭ à Do', 4: 'de Mi à Do', 5: 'de Fa à Do', 6: 'de Fa♯ à Do', 7: 'de Sol à Do', 8: 'de La♭ à Do', 9: 'de La à Do', 10: 'de Si♭ à Do', 11: 'de Si à Do', 12: 'd’un Do au Do d’en dessous'};
   const HINT = {intervalles: {1: 'tout petit pas', 2: 'de Do à Ré', 3: 'de Do à Mi♭', 4: 'de Do à Mi', 5: 'de Do à Fa', 6: 'de Do à Fa♯', 7: 'de Do à Sol', 8: 'de Do à La♭', 9: 'de Do à La', 10: 'de Do à Si♭', 11: 'de Do à Si', 12: 'de Do au Do suivant'},
-    accords: {maj: 'joyeux', min: 'plutôt triste', dim: 'inquiet', aug: 'étrange, en suspens', maj7: 'doux, rêveur', dom7: 'il veut avancer', min7: 'doux et mélancolique', hdim7: 'sombre', dim7: 'très tendu'},
-    degres: {1: 'le point de repos', 2: 'juste au-dessus du repos', 3: 'claire et stable', 4: 'elle veut redescendre', 5: 'solide, pleine d’élan', 6: 'douce, un peu triste', 7: 'elle veut monter au repos'},
-    cadences: {parfaite: 'la phrase est finie', plagale: 'une fin très douce', demi: 'comme une question', rompue: 'une surprise'}};
+    accords: {maj: 'joyeux', min: 'plutôt triste', dim: 'inquiet', aug: 'étrange, en suspens', maj7: 'doux, rêveur', dom7: 'il veut avancer', min7: 'doux et mélancolique', hdim7: 'sombre', dim7: 'très tendu'}};
 
   // ------------------------------------------------------------------ une question
   /* Le déroulé de chaque tâche d'écoute : ce que l'on va entendre, dans l'ordre. Il est fixe pour un exercice donné
@@ -136,7 +136,8 @@
     melodies: ['Mélodie A', 'Mélodie B'], rythmes: ['Rythme A', 'Rythme B'], degres: ['La tonalité', 'La dernière note'], cadences: ['Une suite d’accords']};
   const frame = ex => FRAME[ex] ? h('ol', {class: 'frame', 'aria-label': 'Ce que tu vas entendre'}, FRAME[ex].map(label => h('li', {text: label}))) : null;
   function itemScreen(item, progress) {
-    const s = item.served, ex = item.exercise;
+    const s = item.served, ex = item.exercise, down = ex === 'intervalles' && item.level === 4;
+    if (ex === 'intervalles') FRAME.intervalles = item.level === 5 ? ['Deux notes ensemble'] : down ? ['Une note', 'Une autre, plus bas'] : ['Une note', 'Une autre'];
     const started = performance.now();
     let stimulusEnd = null, replays = 0, busy = false, onInvalid = null;
     const message = h('p', {class: 'form-error', role: 'alert'});
@@ -198,11 +199,12 @@
     }
     const bindKeys = (fn) => { document.addEventListener('keydown', fn); cleanup.push(() => document.removeEventListener('keydown', fn)); };
 
+    const word = o => DS.choiceWord(item, o.value, o.label);
     if (item.response_type === 'choice') {
       // Scène d'écoute : le déroulé de la tâche et le bouton d'écoute, identiques d'un essai à l'autre (aucun indice).
       body.append(...(s.audio.length ? [h('div', {class: 'scene'}, assessment ? null : frame(ex), player())] : []), h('div', {class: `options${s.options.length > 4 ? ' is-many' : ''}`, role: 'group', 'aria-label': 'Réponses possibles'},
         s.options.map((o, i) => h('button', {type: 'button', class: 'opt', 'data-value': o.value, onclick: ev => { ev.currentTarget.classList.add('is-picked'); submit({choice: o.value}); }},
-          i < 9 ? h('kbd', {text: String(i + 1)}) : null, h('span', {text: DS.tu(o.label)}), !assessment && HINT[ex]?.[o.value] ? h('small', {text: HINT[ex][o.value]}) : null))));
+          i < 9 ? h('kbd', {text: String(i + 1)}) : null, h('span', {text: word(o).big}), word(o).small ? h('small', {text: word(o).small}) : null, !assessment && HINT[ex]?.[o.value] ? h('small', {text: (down ? DOWN : HINT[ex])[o.value]}) : null))));
       bindKeys(e => { const n = Number(e.key); if (n >= 1 && n <= Math.min(9, s.options.length) && !e.repeat) submit({choice: s.options[n - 1].value}); });
       listen(true);
     } else if (item.response_type === 'staff') {
@@ -257,6 +259,8 @@
       listen(true).then(() => { mine.disabled = false; });
       body.append(phase.list, state, h('div', {class: 'listen-row'}, player(true), mine), pad, h('div', {}, validate));
     }
+    // Pendant le bilan, deviner fausserait le point de départ : on peut dire qu'on ne sait pas.
+    if (session && session.kind === 'evaluation' && item.response_type !== 'tap') body.append(h('div', {}, h('button', {type: 'button', class: 'btn btn-quiet', text: 'Je ne sais pas', onclick: () => submit({skip: true})})));
   }
 
   // ------------------------------------------------------------------ correction
@@ -272,7 +276,7 @@
     const extra = [];
     const hear = (label, events) => h('button', {type: 'button', class: 'btn btn-secondary', onclick: () => L.audio.play(events)}, icon('replay'), label);
     if (item.response_type === 'keyboard') {
-      extra.push(hear('La bonne mélodie', res.details.expected.map((m, i) => ({t: i * 0.55, d: 0.5, midi: m}))), hear('Ma réponse', res.details.given.map((m, i) => ({t: i * 0.55, d: 0.5, midi: m}))));
+      extra.push(hear('La bonne mélodie', res.details.expected.map((m, i) => ({t: i * 0.55, d: 0.5, midi: m}))), ...(res.details.given.length ? [hear('Ma réponse', res.details.given.map((m, i) => ({t: i * 0.55, d: 0.5, midi: m})))] : []));
     } else if (item.response_type === 'staff') {
       L.audio.note(res.details.reveal_midi, 0.7);
       extra.push(h('button', {type: 'button', class: 'btn btn-secondary', onclick: () => L.audio.note(res.details.reveal_midi, 0.7)}, icon('replay'), 'Réentendre la note'));
@@ -285,7 +289,7 @@
     if (item.response_type === 'staff' && item.served.staff) { staff = h('div', {class: 'staff'}); L.widgets.staff(staff, item.served.staff); }
     const told = DS.tell(item, res), again = res.coach && res.coach.context;
     show([bar(r.progress, true, item), h('article', {class: `stage feedback enter ${ok ? 'is-ok' : 'is-ko'}${item.response_type === 'keyboard' ? ' is-wide' : ''}`, 'data-family': DS.family(item.exercise)},
-      h('div', {class: 'verdict'}, h('span', {class: 'verdict-mark'}, icon(ok ? 'check' : 'close')), h('h1', {role: 'status', text: ok ? 'Juste.' : 'Pas tout à fait.'})),
+      h('div', {class: 'verdict'}, h('span', {class: 'verdict-mark'}, icon(ok ? 'check' : 'close')), h('h1', {role: 'status', text: ok ? 'Juste.' : res.details.skipped ? 'Pas de souci.' : 'Pas tout à fait.'})),
       told ? h('p', {class: 'feedback-text', text: told}) : illustrated ? null : h('p', {class: 'feedback-text', text: DS.tu(res.feedback)}), staff, illustrated,
       again ? h('p', {class: 'muted', text: again}) : null, extra.length ? h('div', {class: 'listen-row'}, extra) : null, h('div', {class: 'next'}, next))], true);
     const onKey = e => { if (e.key === 'Enter' && !e.repeat && document.activeElement?.tagName !== 'BUTTON' && document.activeElement?.tagName !== 'SUMMARY') next.click(); };
@@ -310,20 +314,21 @@
     const history = await api.timeline(learner.id).then(t => t.attempts).catch(() => []);
     if (ctx && ctx.stale()) return;
     const mine = history.filter(a => a.session === s.session.id), scored = mine.filter(a => a.exercise !== 'hauteur-seuil'), right = scored.filter(a => a.correct).length, share = scored.length ? right / scored.length : 0;
-    const title = !s.answered ? 'Pas de réponse cette fois' : !scored.length ? 'Test terminé' : share === 1 ? 'Sans une erreur.' : share >= .8 ? 'Très belle leçon.' : share >= .5 ? 'Une bonne leçon.' : 'Une leçon exigeante.';
-    const lead = !scored.length ? 'Rien à corriger ici.' : `${right} bonne${right > 1 ? 's' : ''} réponse${right > 1 ? 's' : ''} sur ${scored.length}.`;
-    const gained = s.newly_mastered, blocks = s.blocks.filter(b => b.answered), t = s.pitch_threshold, plan = s.next_plan || [];
-    const ear = t && t.threshold_cents ? t.threshold_cents <= 12 ? 'Ton oreille entend des différences minuscules. Impressionnant !' : t.threshold_cents <= 35 ? 'Ton oreille est déjà fine : tu entends de toutes petites différences.' : 'Ton oreille s’affine. Refais ce test dans quelques semaines pour comparer.' : t ? 'Il faudra refaire le test de l’oreille fine : cette fois, il ne permet pas de conclure.' : null;
+    const start = s.session.kind === 'evaluation';
+    const title = !s.answered ? 'Pas de réponse cette fois' : start ? 'Voilà ton point de départ.' : !scored.length ? 'Test terminé' : share === 1 ? 'Sans une erreur.' : share >= .8 ? 'Très belle leçon.' : share >= .5 ? 'Une bonne leçon.' : 'Une leçon exigeante.';
+    const lead = !scored.length ? 'Rien à corriger ici.' : `${right} bonne${right > 1 ? 's' : ''} réponse${right > 1 ? 's' : ''} sur ${scored.length}.${start ? ' Ce n’est pas une note : cela sert à choisir tes premières leçons.' : ''}`;
+    const gained = s.newly_mastered, blocks = s.blocks.filter((b, i, all) => b.answered && all.findIndex(x => x.exercise === b.exercise && x.level === b.level && x.answered) === i), t = s.pitch_threshold, plan = s.next_plan || [];
+    const ear = t && t.threshold_cents ? t.threshold_cents <= 12 ? 'Ton oreille entend des différences minuscules. Impressionnant !' : t.threshold_cents <= 35 ? 'Ton oreille est déjà fine : tu entends de toutes petites différences.' : 'Tu entends les écarts bien marqués ; les plus petits t’échappent encore, et c’est normal. Refais ce test dans quelques semaines pour comparer.' : t ? 'Il faudra refaire le test de l’oreille fine : cette fois, il ne permet pas de conclure.' : null;
     const big = h('section', {class: 'stagebox on-stage stack', style: 'gap:24px'}, h('div', {class: 'verdict-big'}, h('p', {text: `${fmt.KIND[s.session.kind]}, ${fmt.dateShort(s.session.created_at)}`}), h('h1', {text: title}), h('p', {text: lead})),
       scored.length ? h('div', {class: 'bigdots', role: 'img', 'aria-label': lead}, scored.map(a => h('i', {class: a.correct ? 'ok' : 'ko'}, icon(a.correct ? 'check' : 'close')))) : null,
       gained.length ? h('ul', {class: 'advice'}, gained.map(m => h('li', {}, icon('flag'), h('p', {}, h('strong', {text: 'Nouvelle étape réussie : '}), titleOf(m.exercise))))) : null,
-      h('div', {class: 'cluster'}, h('button', {type: 'button', class: 'btn btn-primary btn-big', 'data-autofocus': true, onclick: () => { params.delete('bilan'); begin({kind: 'seance'}); }}, 'Encore une leçon'), h('a', {class: 'btn btn-big', href: HOME, text: 'Accueil'}), h('a', {class: 'btn btn-quiet', href: '/web/progression.html', text: 'Mes progrès'})));
+      h('div', {class: 'cluster'}, h('button', {type: 'button', class: 'btn btn-primary btn-big', 'data-autofocus': true, onclick: () => { params.delete('bilan'); begin({kind: 'seance'}); }}, start ? 'Faire ma première leçon' : 'Encore une leçon'), h('a', {class: 'btn btn-big', href: HOME, text: 'Accueil'}), h('a', {class: 'btn btn-quiet', href: '/web/progression.html', text: 'Mes progrès'})));
     show([h('div', {class: 'page-narrow summary'}, big,
       blocks.length > 1 || ear ? h('section', {class: 'section', 'aria-labelledby': 'b-work'}, h('h2', {id: 'b-work', text: 'Exercice par exercice'}), h('ul', {class: 'log'}, blocks.map(b => {
         const list = mine.filter(a => a.exercise === b.exercise && a.level === b.level).map(a => a.correct), test = b.exercise === 'hauteur-seuil';
-        return h('li', {}, h('div', {}, h('div', {}, h('h3', {text: titleOf(b.exercise)}), h('p', {class: 'muted', text: test ? ear || 'Test fait.' : `${b.correct} sur ${b.answered}`})), test ? null : DS.viz.answerDots(list)));
+        return h('li', {}, h('div', {}, h('div', {}, h('h3', {text: titleOf(b.exercise)}), h('p', {class: 'muted', text: test ? ear || 'Test fait.' : `${list.filter(Boolean).length} sur ${list.length}`})), test ? null : DS.viz.answerDots(list)));
       }))) : null,
-      s.errors.length ? h('section', {class: 'section', 'aria-labelledby': 'b-err'}, h('h2', {id: 'b-err', text: 'À surveiller'}), h('ul', {class: 'advice'}, s.errors.slice(0, 3).map(e => h('li', {}, icon('ear'), h('p', {}, h('strong', {text: titleOf(e.exercise)}), ` ${DS.simple(e.error)}.`))))) : null,
+      s.errors.length && !start ? h('section', {class: 'section', 'aria-labelledby': 'b-err'}, h('h2', {id: 'b-err', text: 'À surveiller'}), h('ul', {class: 'advice'}, s.errors.slice(0, 3).map(e => h('li', {}, icon('ear'), h('p', {}, h('strong', {text: titleOf(e.exercise)}), ` ${DS.simple(e.error)}.`))))) : null,
       plan.length ? h('section', {class: 'section', 'aria-labelledby': 'b-next'}, h('h2', {id: 'b-next', text: 'Pour la prochaine fois'}), h('ol', {class: 'lesson'}, plan.slice(0, 3).map(b => h('li', {}, h('div', {}, h('h3', {text: titleOf(b.exercise)}), h('p', {text: reasonFr(b)})), h('a', {class: 'btn', href: `/web/seance.html?exercise=${encodeURIComponent(b.exercise)}&level=${b.level}`, text: 'Jouer'}))))) : null)], false);
   }
 })(window.DS);

@@ -43,7 +43,7 @@
         const name = h('input', {class: 'input', id: id('name'), maxlength: '40', value: m.name, oninput: e => { m.name = e.target.value; }});
         return h('fieldset', {class: 'panel stack'}, h('legend', {class: 'sr-only', text: `Musicien ${i + 1}`}), h('h3', {text: `Musicien ${i + 1}`}), field(id('name'), 'Prénom', name), field(id('instrument'), 'Instrument', pick('instrument', 'Choisis', st.instruments.map(v => [v, NAMES[v] || v]))),
           field(id('part'), 'Sa partie', pick('part', s.parts.length ? 'Choisis' : 'Ajoute d’abord la partition', s.parts.map((p, i) => [p.id, DS.partName(p, i)]))),
-          field(id('audio'), 'Son enregistrement', DS.filePick({id: id('audio'), accept: '.wav,.flac', empty: m.audio ? m.audio.name : undefined, onchange: async e => { const f = e.target.files[0]; m.audio = f ? {name: f.name, b64: await DS.base64(f)} : null; }}))); }));
+          field(id('audio'), 'Son enregistrement', DS.filePick({id: id('audio'), accept: 'audio/*,video/*,.wav,.flac', empty: m.audio ? m.audio.name : undefined, onchange: async e => { const f = e.target.files[0]; error.textContent = ''; m.audio = null; if (f) try { m.audio = {name: f.name, b64: await DS.base64(await DS.sound(f))}; } catch (x) { error.textContent = x.message; } }}))); }));
     }
     async function example(b) { b.disabled = true; status.textContent = 'Je charge l’exemple…'; error.textContent = '';
       try { const d = await call('/api/ensemble/demo', {timeout: 60000}); piece.value = 'Hark the Herald, trio'; tempo.value = d.tempo_bpm; start.value = d.start_s; resize(d.members.length); s.members = d.members.map(m => ({name: m.name, instrument: m.instrument, part: m.part, audio: {name: m.audio_name, b64: m.audio_b64}}));

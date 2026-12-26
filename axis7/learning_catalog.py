@@ -640,12 +640,32 @@ def _finite_list(values, cap):
     return out
 
 
+def _skipped(kind, served, answer):
+    """« Je ne sais pas » : an honest answer. It counts as not known, and never as a confusion between two things."""
+    details = {'given': None, 'skipped': True}
+    if kind == 'choice':
+        label = next(o['label'] for o in served['options'] if o['value'] == answer['value'])
+        details.update(expected=answer['value'], expected_label=label)
+        details.update({k: answer[k] for k in ('cents', 'contour', 'change', 'inversion', 'shift') if k in answer})
+        feedback = f'La réponse était : {label}.'
+    elif kind == 'staff':
+        name = answer['value'] + {'natural': '', 'sharp': '♯', 'flat': '♭'}[answer['accidental']]
+        details.update(expected=name, clef=served['staff']['clef'], reveal_midi=answer['midi'])
+        feedback = f'C’était {name}.'
+    else:
+        details.update(given=[], expected=answer['notes'], right=0, octave_errors=0, length_given=0)
+        feedback = 'La mélodie était : ' + ' '.join(NOTE_NAMES[n % 12] for n in answer['notes']) + '.'
+    return {'correct': False, 'score': 0.0, 'details': details, 'feedback': feedback, 'error_key': None}
+
+
 def evaluate(exercise_id, level, served, answer, response):
     """Return {'correct','score','details','feedback','error_key'}; raise InvalidResponse if unscorable."""
     ex, lv = level_spec(exercise_id, level)
     if not isinstance(response, dict):
         raise InvalidResponse('Réponse illisible.')
     kind = ex['response']
+    if response.get('skip') is True and set(response) == {'skip'} and kind != 'tap':
+        return _skipped(kind, served, answer)
     allowed = {'choice': {'choice'}, 'staff': {'choice', 'accidental'}, 'keyboard': {'notes'}, 'tap': {'taps'}}[kind]
     if set(response) - allowed:
         raise InvalidResponse('Réponse illisible : champ inattendu.')

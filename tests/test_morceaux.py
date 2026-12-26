@@ -35,7 +35,10 @@ def test_library_is_well_formed(song):
     s = SONGS[song]
     beats = [n[0] for n in s['notes']]
     assert beats == sorted(set(beats)) and all(55 <= n[2] <= 84 and n[1] > 0 for n in s['notes'])
-    assert (beats[-1]+s['notes'][-1][1]+(1 if song in ('anniversaire', 'douce-nuit') else 0)) % s['meter'] in (0, 1, 2)
+    # every bar is full, and a note crosses a bar line only when it is held for whole bars or into an upbeat
+    end = beats[-1]+s['notes'][-1][1]
+    assert end % s['meter'] == 0, end
+    assert not [n for n in s['notes'] if n[0] % s['meter']+n[1] > s['meter'] and n[1] <= s['meter']]
 
 
 @pytest.mark.parametrize('how', [dict(), dict(bpm=62, lead=9), dict(bpm=150, shift=2), dict(shift=-12), dict(noise=.02)])

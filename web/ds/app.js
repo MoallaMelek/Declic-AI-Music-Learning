@@ -83,6 +83,10 @@
   // ---------------------------------------------------------------- API
   class ApiError extends Error { constructor(message, status, kind) { super(message); this.status = status; this.kind = kind; } }
   const inflight = new Set();
+  // Sur ton ordinateur ou par internet, le remède n'est pas le même.
+  const HERE = /^(localhost|127\.|\[::1\])/.test(location.hostname);
+  const SILENT = HERE ? 'DÉCLIC ne répond pas. Relance DÉCLIC sur l’ordinateur, puis réessaie : tes résultats déjà enregistrés sont conservés.'
+    : 'La connexion avec DÉCLIC est coupée. Vérifie ton internet, puis réessaie. Si ça continue, l’ordinateur qui fait tourner DÉCLIC est sans doute éteint : préviens la personne qui t’a donné l’adresse. Tes résultats déjà enregistrés sont conservés.';
   async function call(path, {method = 'GET', body, timeout = 15000} = {}) {
     const guard = new AbortController(), timer = setTimeout(() => guard.abort('timeout'), timeout);
     const readOnly = method === 'GET';
@@ -94,10 +98,11 @@
     } catch (e) {
       if (guard.signal.reason === 'stale') { const s = new ApiError('stale', 0, 'stale'); throw s; }
       throw new ApiError(guard.signal.aborted
-        ? 'DÉCLIC met trop de temps à répondre. Vérifie qu’il est toujours ouvert, puis réessaie.'
-        : 'DÉCLIC ne répond pas. Relance DÉCLIC sur l’ordinateur, puis réessaie : tes résultats déjà enregistrés sont conservés.', 0, 'network');
+        ? `DÉCLIC met trop de temps à répondre. ${HERE ? 'Vérifie qu’il est toujours ouvert' : 'Vérifie ta connexion'}, puis réessaie.`
+        : SILENT, 0, 'network');
     } finally { clearTimeout(timer); inflight.delete(guard); }
     const data = await response.json().catch(() => null);
+    if (!HERE && !data && (response.status === 502 || response.status === 504 || response.status >= 520)) throw new ApiError(SILENT, response.status, 'network');   // le tunnel répond, pas DÉCLIC
     if (!response.ok) {
       let detail = data && data.detail, code = null;
       if (Array.isArray(detail)) detail = 'Requête refusée : ' + detail.map(d => d.msg).join(' ; ');
@@ -171,7 +176,7 @@
     const r = block.reason || '';
     let m;
     if ((m = r.match(/^Niveau \d+ en cours : (\d+)\/(\d+) réussis récemment/))) return +m[1] === 0 ? 'Pas encore trouvé : on réessaie tranquillement.' : +m[1] === +m[2] ? 'Tu y es presque : tout était juste la dernière fois.' : `Continue : ${m[1]} bonne${+m[1] > 1 ? 's' : ''} réponse${+m[1] > 1 ? 's' : ''} sur ${m[2]} pour l’instant.`;
-    if (/^Prochaine étape du parcours/.test(r)) return /Nouvel exercice/.test(r) ? 'Nouveau ! Tu viens de débloquer cet exercice.' : 'Tu as réussi l’étape d’avant, voici la suivante.';
+    if (/^Prochaine étape du parcours/.test(r)) return /Nouvel exercice/.test(r) ? 'Nouveau pour toi.' : 'Tu as réussi l’étape d’avant, voici la suivante.';
     if (/^Consolidation/.test(r)) return 'On revient un peu en arrière pour repartir plus solide.';
     if ((m = r.match(/pas retravaillé depuis (\d+) jour/))) return `Petite révision : tu ne l’as pas joué depuis ${m[1]} jour${+m[1] > 1 ? 's' : ''}.`;
     if (/^Mesure choisie|^Exercice choisi/.test(r)) return 'C’est toi qui l’as choisi.';
@@ -323,6 +328,7 @@
         h('div', {class: 'more-body'}, h('p', {class: 'hint', text: 'Classés ainsi d’après leur nom. Ils ne sont pas supprimés.'}), tests.map(item))) : null,
       h('div', {class: 'menu-sep'}),
       h('button', {type: 'button', class: 'menu-item', onclick: () => { closeMenu(false); newProfileDialog(); }}, icon('plus'), 'Créer un profil'),
+      h('button', {type: 'button', class: 'menu-item', onclick: () => { closeMenu(false); guest(); }}, icon('group'), h('span', {}, 'Faire essayer à quelqu’un', h('small', {text: 'Ouvre un profil invité, séparé du tien'}))),
       h('a', {class: 'menu-item', href: '/web/profil.html'}, icon('user'), h('span', {}, 'Paramètres et données', h('small', {text: 'Exporter, supprimer ce profil'}))),
       root.DSTheme ? h('div', {}, h('h3', {text: 'Apparence'}), themeChoice()) : null);
     const back = h('div', {class: 'backdrop', onclick: () => closeMenu()});
@@ -359,6 +365,12 @@
     document.body.append(dlg); dlg.showModal(); input.focus();
   }
 
+  // Faire essayer à quelqu'un : un profil neuf en un geste, sans toucher aux progrès de personne.
+  async function guest() {
+    const used = new Set(state.list.map(l => l.name)); let k = 1; while (used.has(k > 1 ? `Invité ${k}` : 'Invité')) k++;
+    const name = k > 1 ? `Invité ${k}` : 'Invité';
+    try { const made = await api.createLearner(name); toast(`Profil « ${name} » ouvert. Tes progrès à toi ne bougent pas.`); await activate(made.id, true); } catch (e) { toast(e.message); }
+  }
   // Changement de profil : l'écran est vidé AVANT toute requête, les requêtes en lecture en cours sont annulées,
   // et chaque réponse tardive est ignorée (compteur de génération).
   async function activate(id, isNew) {
@@ -433,6 +445,6 @@
   }
 
   Object.assign(DS, {plain, h, svg, svgText, icon, api, call, ApiError, fmt: {num, pct, ago, date, dateShort, dateTime, KIND, STATUS, plural}, SKILL, GLYPH, TITLES, titleOf, MASTERY_LABEL,
-    reasonFr, tu, simple, minutes, store, isTest, boot, reload: () => run(), activate, toast, confirmDialog, problem, skeleton, newProfileDialog,
+    reasonFr, tu, simple, minutes, store, isTest, boot, reload: () => run(), activate, toast, confirmDialog, problem, skeleton, newProfileDialog, guest,
     state, noProfileView, resolveProfile, updateProfileButton, themeChoice});
 })(window);

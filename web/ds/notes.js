@@ -8,6 +8,8 @@
   const NAMES = ['Do', 'Do♯', 'Ré', 'Mi♭', 'Mi', 'Fa', 'Fa♯', 'Sol', 'Sol♯', 'La', 'Si♭', 'Si'];
   const TOKEN = {0: 'do', 2: 're', 4: 'mi', 5: 'fa', 7: 'sol', 9: 'la', 11: 'si'};
   const STEP = [0, 0, 1, 2, 2, 3, 3, 4, 4, 5, 6, 6];       // degré écrit : la hauteur à l'écran suit le nom de la note
+  // Dans un morceau en dièses (La lettre à Élise), la même touche s'écrit Ré♯ et non Mi♭. À appeler à l'ouverture de chaque morceau.
+  const spelling = notes => { const has = new Set((notes || []).map(n => n[2] % 12)), sharp = has.has(3) && has.has(4) && !has.has(10); NAMES[3] = sharp ? 'Ré♯' : 'Mi♭'; STEP[3] = sharp ? 1 : 2; };
   const cls = m => ((m % 12) + 12) % 12;
   const nameOf = m => NAMES[cls(m)];
   const stepOf = m => STEP[cls(m)] + 7 * Math.floor(m / 12);
@@ -95,6 +97,17 @@
         });
         return row;
       }));
+      if (names) spread();
+    }
+    // Deux noms ne se recouvrent jamais : quand la place manque, un nom sur deux descend d'une ligne ; s'il ne tient toujours pas, il s'efface.
+    function spread() {
+      marks.forEach(m => m.classList.remove('is-low', 'no-name')); box.classList.remove('has-low'); const place = [];
+      for (const m of marks) { const b = m.querySelector('b'); if (b) { const r = document.createRange(); r.selectNodeContents(b.firstChild); const q = r.getBoundingClientRect(); place.push([m, q.left, q.right, m.parentElement]); } }
+      let row = null, up = -1e9, low = -1e9;
+      for (const [m, a, z, p] of place) {
+        if (p !== row) { row = p; up = low = -1e9; }
+        if (a >= up + 3) up = z; else if (a >= low + 3 && !m.querySelector('b small')) { low = z; m.classList.add('is-low'); box.classList.add('has-low'); } else m.classList.add('no-name');
+      }
     }
     function state(i, name, other) {
       const b = marks[i]; if (!b) return;
@@ -193,5 +206,5 @@
     return {close() { if (closed) return; closed = true; clearInterval(tick); stream.getTracks().forEach(t => t.stop()); ctx.close().catch(() => {}); }};
   }
 
-  DS.notes = {NAMES, nameOf, stepOf, cls, dye, colors, piano, melody, incipit, keys, ear, classes, calm, single};
+  DS.notes = {NAMES, spelling, nameOf, stepOf, cls, dye, colors, piano, melody, incipit, keys, ear, classes, calm, single};
 })(window.DS);

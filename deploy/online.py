@@ -123,6 +123,48 @@ def bring_profile(run, data):
     run.note(f'{len(kept)} profil copié, {answers} réponses. Base d’origine ouverte en lecture seule.')
 
 
+def save_copy(data, folder, keep=8):
+    """One consistent copy of the progress database, taken while it is in use. Skipped when nothing changed."""
+    import sqlite3
+    source = data/'learning.sqlite'
+    if not source.is_file():
+        return None
+    folder.mkdir(parents=True, exist_ok=True)
+    old = sorted(folder.glob('progres-*.sqlite'))
+    changed = max(p.stat().st_mtime for p in (source, data/'learning.sqlite-wal') if p.is_file())
+    if old and old[-1].stat().st_mtime >= changed:
+        return None
+    target, part = folder/time.strftime('progres-%Y-%m-%d-%Hh%M%S.sqlite'), folder/'en-cours.tmp'
+    part.unlink(missing_ok=True)
+    origin, copy = sqlite3.connect(source.resolve().as_uri()+'?mode=ro', uri=True), sqlite3.connect(part)
+    try:
+        origin.backup(copy)
+        sound = copy.execute('PRAGMA quick_check').fetchone()[0] == 'ok'
+    finally:
+        copy.close()
+        origin.close()
+    if not sound:
+        part.unlink(missing_ok=True)
+        raise ValueError('copie illisible')
+    os.replace(part, target)
+    for extra in sorted(folder.glob('progres-*.sqlite'))[:-keep]:
+        extra.unlink(missing_ok=True)
+    return target
+
+
+def guard_progress(run, data, stop, every=3*3600):
+    """Copies at start and every three hours: a mistake or a crash never costs more than an afternoon."""
+    pause = 60
+    while not stop.wait(pause):
+        pause = every
+        try:
+            made = save_copy(data, run.folder/'sauvegardes')
+            if made:
+                run.note(f'Progrès sauvegardés : {made.name}')
+        except Exception as exc:
+            run.note(f'Sauvegarde des progrès impossible ({type(exc).__name__}). Nouvel essai plus tard.')
+
+
 def quiet_environment():
     """cloudflared must ignore any personal tunnel configuration found on this computer."""
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith(('TUNNEL_', 'JURY_', 'DECLIC_', 'CLOUDFLARE'))}
@@ -343,6 +385,7 @@ def main():
     worker = threading.Thread(target=application, args=(run, port, data, keep, stop), daemon=True)
     worker.start()
     threading.Thread(target=obey, args=(run, stop), daemon=True).start()
+    threading.Thread(target=guard_progress, args=(run, data, stop), daemon=True).start()
     from deploy.selfcheck import follow
     threading.Thread(target=follow, args=(run, ROOT, args.probe, stop), daemon=True).start()
     if os.name == 'nt':

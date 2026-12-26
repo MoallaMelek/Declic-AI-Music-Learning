@@ -22,13 +22,14 @@
   }
 
   function opening(p, l, t, song, playedBefore) {
-    const active = p.active_session, fresh = !l.initial_assessment_done, plan = p.next_plan || [], hello = `${new Date().getHours() < 18 ? 'Bonjour' : 'Bonsoir'} ${p.learner.name}`;
-    const title = fresh && !active ? `${hello}, faisons connaissance.` : active ? `${hello}, reprenons où tu t’étais arrêté.` : `${hello}, on joue dix minutes ?`;
+    // Une leçon laissée ouverte depuis plus d'une semaine n'est plus la bonne : on en propose une neuve, l'ancienne reste possible.
+    const active = p.active_session, fresh = !l.initial_assessment_done, last = active && Math.max(new Date(active.created_at), new Date(l.last_activity || 0)), stale = Boolean(active && !fresh && Date.now() - last > 6048e5), plan = p.next_plan || [], hello = `${new Date().getHours() < 18 ? 'Bonjour' : 'Bonsoir'} ${p.learner.name}`;
+    const title = fresh && !active ? `${hello}, faisons connaissance.` : stale ? `${hello}, content de te revoir.` : active ? `${hello}, reprenons où tu t’étais arrêté.` : `${hello}, on joue dix minutes ?`;
     const lead = fresh && !active ? 'Dix minutes de petites questions pour savoir par où commencer. Il n’y a rien à réussir, et aucune connaissance à avoir.'
-      : active ? `Ta leçon est ouverte : ${active.answered} question${active.answered > 1 ? 's' : ''} sur ${active.total}. Tes réponses sont gardées.` : plan.length ? `Au programme : ${plan.slice(0, 2).map(b => `« ${titleOf(b.exercise)} »`).join(' puis ')}.` : 'Choisis un exercice ou un morceau.';
+      : stale ? `Ta dernière leçon date du ${new Date(active.created_at).toLocaleDateString('fr-FR', {day: 'numeric', month: 'long'})}. Le mieux est d’en commencer une neuve, adaptée à aujourd’hui.` : active ? `Ta leçon est ouverte : ${active.answered} question${active.answered > 1 ? 's' : ''} sur ${active.total}. Tes réponses sont gardées.` : plan.length ? `Au programme : ${plan.slice(0, 2).map(b => `« ${titleOf(b.exercise)} »`).join(' puis ')}.` : 'Choisis un exercice ou un morceau.';
     return h('section', {class: 'opening', 'aria-labelledby': 'hello'}, h('h1', {id: 'hello', text: title}), h('div', {class: 'opening-side'}, h('p', {class: 'lead', text: lead}),
-      h('div', {class: 'cluster'}, h('a', {class: 'btn btn-primary btn-big', href: active ? `${SESSION}?resume=1` : fresh ? SESSION : `${SESSION}?go=1`, text: active ? 'Reprendre la leçon' : fresh ? 'Commencer' : 'Commencer la leçon'}),
-        h('a', {class: 'btn btn-big', href: '/web/jouer.html', text: 'Choisir un morceau'}))));
+      h('div', {class: 'cluster'}, stale ? h('a', {class: 'btn btn-primary btn-big', href: `${SESSION}?go=1&new=1`, text: 'Commencer une nouvelle leçon'}) : null, h('a', {class: `btn btn-big${stale ? '' : ' btn-primary'}`, href: active ? `${SESSION}?resume=1` : fresh ? SESSION : `${SESSION}?go=1`, text: stale ? `Reprendre l’ancienne (${active.answered} sur ${active.total})` : active ? 'Reprendre la leçon' : fresh ? 'Commencer' : 'Commencer la leçon'}),
+        stale ? null : h('a', {class: 'btn btn-big', href: '/web/jouer.html', text: 'Choisir un morceau'}))));
   }
 
   // Le couvercle ouvert : une phrase d'un vrai morceau, à jouer sur les touches.
@@ -69,7 +70,7 @@
   function welcome(ctx) {
     const list = ctx.list.filter(x => !DS.isTest(x));
     return h('section', {class: 'opening', 'aria-labelledby': 'hello'}, h('h1', {id: 'hello', text: 'Apprends la musique, même sans instrument.'}), h('div', {class: 'opening-side'},
-      h('p', {class: 'lead', text: 'Jamais touché un piano ? C’est fait pour toi. Joue la touche marquée, juste en dessous.'}), h('div', {class: 'cluster'}, h('button', {type: 'button', class: 'btn btn-primary btn-big', onclick: DS.newProfileDialog, text: 'Créer mon profil'}), list.slice(0, 3).map(x => h('button', {type: 'button', class: 'btn btn-big', text: `Je suis ${x.name}`, onclick: () => DS.activate(x.id, false)})))));
+      h('p', {class: 'lead', text: 'Jamais touché un piano ? C’est fait pour toi. Joue la touche marquée, juste en dessous.'}), h('div', {class: 'cluster'}, h('button', {type: 'button', class: 'btn btn-primary btn-big', onclick: DS.newProfileDialog, text: 'Créer mon profil'}), list.slice(0, 3).map(x => h('button', {type: 'button', class: 'btn btn-big', text: `Je suis ${x.name}`, onclick: () => DS.activate(x.id, false)})), h('button', {type: 'button', class: 'btn btn-quiet', onclick: DS.guest, text: 'Juste essayer'}))));
   }
   const how = () => h('section', {'aria-labelledby': 'how'}, h('h2', {id: 'how', text: 'Comment ça se passe', style: 'margin-bottom:22px'}), h('ol', {class: 'lesson'}, [['Un premier bilan', 'Dix minutes pour savoir par où commencer. Il n’y a rien à réussir.'], ['Une petite leçon par jour', 'Écouter, taper un rythme, lire une note. DÉCLIC choisit ce qui t’aide le plus.'], ['De vrais morceaux', 'À l’écran ou sur ton instrument. DÉCLIC t’écoute et te dit quelle note reprendre.']].map(([a, b]) => h('li', {}, h('div', {}, h('h3', {text: a}), h('p', {text: b}))))));
 })(window.DS);

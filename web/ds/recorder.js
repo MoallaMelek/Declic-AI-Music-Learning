@@ -51,10 +51,28 @@
       cancel() { release(); ctx.close().catch(() => {}); },
     };
   }
+  /* Envoie une prise et insiste : si DÉCLIC est occupé avec quelqu'un d'autre ou si la connexion saute, on attend et on recommence.
+     La prise reste dans la page pendant ce temps ; elle n'est jamais perdue. */
+  const LATER = new Set([429, 502, 503, 504, 520, 521, 522, 523, 524, 530]);
+  async function send(path, options, {alive = () => true, onWait = () => {}, patience = 75000} = {}) {
+    const until = performance.now() + patience;
+    for (let pause = 1200; ; pause = Math.min(5000, pause * 1.5)) {
+      let r = null, note = null;
+      try { r = await fetch(path, options); } catch (e) { /* connexion coupée : on réessaie */ }
+      if (r && !LATER.has(r.status)) return r;
+      if (r && r.status === 503) { note = await r.clone().json().catch(() => null); if (note) return r; }    // une ressource absente ne reviendra pas
+      if (!alive()) return null;
+      if (performance.now() + pause > until) throw Error(r && r.status === 429 ? 'Beaucoup de monde joue en ce moment. Ta prise est gardée ici : renvoie-la dans un instant.' : 'La connexion est coupée. Ta prise est gardée ici : renvoie-la quand elle revient.');
+      onWait(r && r.status === 429 ? 'busy' : 'offline'); await new Promise(ok => setTimeout(ok, pause)); if (!alive()) return null;
+    }
+  }
   /* Attend un travail du serveur, en montrant les étapes. */
   async function follow(path, {alive = () => true, onStage = () => {}} = {}) {
-    for (let wait = 300; ; wait = Math.min(900, wait + 60)) {
-      const r = await fetch(path, {cache: 'no-store'}), s = await r.json(); if (!alive()) return null;
+    for (let wait = 300, lost = 0; ; wait = Math.min(900, wait + 60)) {
+      let r, s;
+      try { r = await fetch(path, {cache: 'no-store'}); s = await r.json(); lost = 0; }
+      catch (e) { if (++lost > 8) throw Error('La connexion est coupée. Ta prise est gardée ici : renvoie-la quand elle revient.'); await new Promise(ok => setTimeout(ok, 1500)); if (!alive()) return null; continue; }
+      if (!alive()) return null;
       if (!r.ok) throw Error(typeof s.detail === 'string' ? s.detail : 'Analyse interrompue.');
       if (s.state === 'failed') throw Error(s.message); if (s.state === 'ready') return s.result;
       onStage(s.progress); await new Promise(ok => setTimeout(ok, wait)); if (!alive()) return null;
@@ -65,5 +83,5 @@
     const {h} = DS, bars = [60, 62, 64, 65, 67, 69, 71].map(m => h('i', {style: DS.notes.dye(m)})), node = h('div', {class: 'vu', 'aria-hidden': 'true'}, bars);
     return {node, set(v) { bars.forEach((b, i) => { const on = v * 7 > i + .3; b.classList.toggle('on', on); b.style.height = on ? `${18 + i * 6}px` : '14px'; }); }};
   }
-  DS.recorder = {fromFile, record, follow, meter, wav, LONGEST};
+  DS.recorder = {fromFile, record, send, follow, meter, wav, LONGEST};
 })(window.DS);
