@@ -217,3 +217,14 @@ def test_cross_report_requires_same_audio_and_owner(env):
     url='/history?take=take'
     assert [r['id'] for r in c.get('/api/atelier/'+owner+url).json()]==['one']
     assert c.get('/api/atelier/'+other+url).status_code==404
+
+
+def test_the_guitar_crop_is_shown_the_natural_way_and_points_still_come_back():
+    import numpy as np
+    from axis7.atelier.vision import natural_side
+    crop = np.zeros((4, 8, 3), np.uint8)
+    crop[1, 2] = 255
+    turned, meta = natural_side(crop, (10., 20., 2., True, False))
+    assert turned[1, 5].all() and meta == (10., 20., 2., False, False)
+    again, back = natural_side(turned, meta)
+    assert (again == crop).all() and back[3] is True

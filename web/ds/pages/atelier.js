@@ -35,7 +35,7 @@
   }
   function calibration(video,mode) {
     const guitar=mode==='guitar', points=[];
-    const names=guitar?['le haut du manche, côté grosse corde','le haut du manche, côté petite corde','la 12ᵉ case, côté grosse corde','la 12ᵉ case, côté petite corde']:
+    const names=guitar?['la barre au bout du manche, là où est la tête, sur la grosse corde','la même barre, sur la petite corde','la 12ᵉ ligne de métal, à côté des deux points blancs, sur la grosse corde','la même ligne, sur la petite corde']:
       ['le fond du clavier, tout à gauche','le fond du clavier, tout à droite','le bord du clavier, tout à droite','le bord du clavier, tout à gauche'];
     const guide=text(''), grid=h('canvas',{'aria-label':'Calibrage sur la vidéo'});
     const frame=h('div',{class:'at-frame'},video,grid);
@@ -46,8 +46,8 @@
     const controls=cluster(button('Lecture / pause',()=>video.paused?video.play():video.pause()),
       button('Annuler le dernier',()=>{points.pop();draw();}),button('Recommencer',()=>{points.length=0;draw();}));
     const coords=[0,1].map(()=>h('input',{type:'number',min:0,max:100,step:'any'}));
-    const manual=h('details',{},h('summary',{text:'Placer les repères au clavier'}),
-      cluster(field('X en %',coords[0]),field('Y en %',coords[1]),button('Ajouter',()=>{
+    const manual=h('details',{},h('summary',{text:'Sans souris : taper la position des repères'}),
+      cluster(field('De gauche à droite, en %',coords[0]),field('De haut en bas, en %',coords[1]),button('Ajouter',()=>{
         if(coords.every(x=>x.value!==''&&x.checkValidity())&&points.length<4) {
           points.push(coords.map(x=>+x.value/100));draw();
         }
