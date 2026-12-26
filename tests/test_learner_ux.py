@@ -6,10 +6,10 @@ from axis7 import server
 from axis7.data import ROOT
 
 WEB=ROOT/'web'
-NEW=['aujourdhui','pratiquer','jouer','progression','profil','seance','atelier','coordination','ensemble']
+NEW=['aujourdhui','pratiquer','jouer','progression','profil','seance','atelier','coordination','ensemble','prediction']
 MOVED={'competences':'savoir','historique':'seances','partition':None}   # old addresses: they lead to the same content
 LEGACY=['competences','historique','partition','index','parcours','exercices','guide','labo','o08','multimodal']
-PAGES={'coordination':'coordination','ensemble':'ensemble','atelier':'atelier','jouer':'play','aujourdhui':'today','pratiquer':'practice','progression':'progress','profil':'profile'}
+PAGES={'prediction':'prediction','coordination':'coordination','ensemble':'ensemble','atelier':'atelier','jouer':'play','aujourdhui':'today','pratiquer':'practice','progression':'progress','profil':'profile'}
 client=TestClient(server.app)
 
 @pytest.mark.parametrize('name',NEW+LEGACY)

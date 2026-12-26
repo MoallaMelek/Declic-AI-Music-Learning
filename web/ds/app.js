@@ -34,6 +34,7 @@
   // Icônes dessinées (trait 1,75, bouts ronds) : pas d'emoji ni de glyphe Unicode en guise d'icône.
   const ICONS = {
     guitar: ['M12 9l7-7 3 3-7 7c1 3-1 4-3 4-1 0-1 2-2 3-5 6-12-2-6-7 1-1 3-1 3-2 0-2 2-3 5-1Z','circle:9,14,1.7','M17 4l3 3'],
+    foresee: ['M3 18a9 9 0 0 1 18 0', 'M12 18l4.500-6', 'M3 18h18'],
     today: ['M4 11l8-7 8 7', 'M6 9.5V20h12V9.5'],
     back: ['M19 12H5M11 6l-6 6 6 6'],
     camera: ['rect:3,7,18,13', 'M8.500 7l1.500-3h4l1.500 3', 'circle:12,13.5,3.6'],
@@ -281,7 +282,7 @@
 
   // ---------------------------------------------------------------- Coque : barre, navigation, profil
   const NAV = [['home', 'Accueil', '/web/aujourdhui.html', 'today'], ['practice', 'S’entraîner', '/web/pratiquer.html', 'ear'], ['play', 'Morceaux', '/web/jouer.html', 'keys'],
-    ['workshop', 'Atelier', '/web/atelier.html', 'staff'], ['progress', 'Progrès', '/web/progression.html', 'progress']];
+    ['workshop', 'Atelier', '/web/atelier.html', 'staff'], ['prediction', 'Prédiction', '/web/prediction.html', 'foresee'], ['progress', 'Progrès', '/web/progression.html', 'progress']];
   // La page des modèles appartient au laboratoire : elle garde sa navigation, pas celle de l'élève.
   const LAB = [['l1', 'Vue d’ensemble', '/web/labo.html', 'today'], ['labo', 'Modèles', '/web/modeles.html', 'progress'], ['l2', 'Rejeu O08', '/web/living.html', 'rhythm'], ['l3', 'Multimodal', '/web/multimodal.html', 'staff'], ['l4', 'Simulation', '/web/simulation.html', 'group'], ['l5', 'Temporel', '/web/temporal.html', 'rhythm']];
   const link = page => ([key, label, href, ic]) => h('a', {href, class: 'nav-top', 'aria-current': key === page ? 'page' : null}, icon(ic), h('span', {text: label}));

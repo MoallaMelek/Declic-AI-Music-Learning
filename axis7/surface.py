@@ -5,7 +5,7 @@ DECLIC_SURFACE=labo opens on the laboratory. Without the variable (development, 
 """
 import os
 
-PAGES = {f'/web/{p}.html' for p in ('index', 'aujourdhui', 'pratiquer', 'jouer', 'progression', 'profil', 'seance', 'atelier', 'coordination',
+PAGES = {f'/web/{p}.html' for p in ('index', 'aujourdhui', 'pratiquer', 'jouer', 'progression', 'prediction', 'profil', 'seance', 'atelier', 'coordination',
                                     'ensemble', 'guide', 'competences', 'historique', 'partition')}
 FILES = ('/web/ds/', '/web/fonts/', '/web/learn/core.js', '/web/learn/audio.js', '/web/learn/widgets.js', '/web/assets/omr/', '/web/assets/piano/',
          '/web/favicon.svg')

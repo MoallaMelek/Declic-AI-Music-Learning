@@ -145,8 +145,10 @@
     const prompt = h('h1', {class: 'prompt', id: 'q', text: DS.tu(s.prompt)});
     // Évaluation initiale et mesure de seuil : aucun ajout pédagogique (ni schéma de la tâche, ni zone de frappe agrandie).
     const assessment = ex === 'hauteur-seuil' || Boolean(session && session.kind === 'evaluation');
+    // La chance estimée avant la réponse. Jamais pendant une évaluation : elle pourrait changer ce que l'on mesure.
+    const chance = assessment ? {node: null, shown: () => false} : DS.foresee.before(item.primary);
     const stage = h('article', {class: `stage${item.response_type === 'keyboard' ? ' is-wide' : ''}`, 'aria-labelledby': 'q', 'data-family': DS.family(ex), 'data-type': item.response_type},
-      prompt, body, message, helpBlock(item, s));
+      prompt, body, message, chance.node, helpBlock(item, s));
     if (assessment) stage.setAttribute('data-assessment', '');
     show([bar(progress, false, item), stage], true);
 
@@ -188,7 +190,7 @@
       if (busy) return; busy = true; message.textContent = '';
       const response_ms = Math.round(performance.now() - (stimulusEnd || started));
       try {
-        const r = await api.answer(item.id, {response, response_ms, replays, estimate_shown: false});
+        const r = await api.answer(item.id, {response, response_ms, replays, estimate_shown: Boolean(chance.shown())});
         feedbackScreen(item, r, response);
       } catch (e) {
         busy = false;
@@ -287,7 +289,7 @@
     const illustrated = session && session.kind !== 'evaluation' && DS.review ? DS.review(item, res, response) : null;
     let staff = null;
     if (item.response_type === 'staff' && item.served.staff) { staff = h('div', {class: 'staff'}); L.widgets.staff(staff, item.served.staff); }
-    const told = DS.tell(item, res), again = res.coach && res.coach.context;
+    const told = DS.tell(item, res), again = [res.coach && res.coach.estimate_used ? res.coach.text : null, res.coach && res.coach.context].filter(Boolean).join(' ');
     show([bar(r.progress, true, item), h('article', {class: `stage feedback enter ${ok ? 'is-ok' : 'is-ko'}${item.response_type === 'keyboard' ? ' is-wide' : ''}`, 'data-family': DS.family(item.exercise)},
       h('div', {class: 'verdict'}, h('span', {class: 'verdict-mark'}, icon(ok ? 'check' : 'close')), h('h1', {role: 'status', text: ok ? 'Juste.' : res.details.skipped ? 'Pas de souci.' : 'Pas tout à fait.'})),
       told ? h('p', {class: 'feedback-text', text: told}) : illustrated ? null : h('p', {class: 'feedback-text', text: DS.tu(res.feedback)}), staff, illustrated,
@@ -323,7 +325,10 @@
       scored.length ? h('div', {class: 'bigdots', role: 'img', 'aria-label': lead}, scored.map(a => h('i', {class: a.correct ? 'ok' : 'ko'}, icon(a.correct ? 'check' : 'close')))) : null,
       gained.length ? h('ul', {class: 'advice'}, gained.map(m => h('li', {}, icon('flag'), h('p', {}, h('strong', {text: 'Nouvelle étape réussie : '}), titleOf(m.exercise))))) : null,
       h('div', {class: 'cluster'}, h('button', {type: 'button', class: 'btn btn-primary btn-big', 'data-autofocus': true, onclick: () => { params.delete('bilan'); begin({kind: 'seance'}); }}, start ? 'Faire ma première leçon' : 'Encore une leçon'), h('a', {class: 'btn btn-big', href: HOME, text: 'Accueil'}), h('a', {class: 'btn btn-quiet', href: '/web/progression.html', text: 'Mes progrès'})));
-    show([h('div', {class: 'page-narrow summary'}, big,
+    // Le pari du réseau : ce qu'il attendait de la leçon entière, d'après ce qu'il avait enregistré avant chaque réponse.
+    const bet = h('section', {class: 'section bet', hidden: true, 'aria-labelledby': 'b-bet'});
+    if (!start && scored.length >= 4) DS.call(`/api/learn/sessions/${encodeURIComponent(sid)}/pari`).then(b => { const node = DS.foresee.bet(b); if (node.length) { bet.replaceChildren(...node); bet.hidden = false; } }).catch(() => {});
+    show([h('div', {class: 'page-narrow summary'}, big, bet,
       blocks.length > 1 || ear ? h('section', {class: 'section', 'aria-labelledby': 'b-work'}, h('h2', {id: 'b-work', text: 'Exercice par exercice'}), h('ul', {class: 'log'}, blocks.map(b => {
         const list = mine.filter(a => a.exercise === b.exercise && a.level === b.level).map(a => a.correct), test = b.exercise === 'hauteur-seuil';
         return h('li', {}, h('div', {}, h('div', {}, h('h3', {text: titleOf(b.exercise)}), h('p', {class: 'muted', text: test ? ear || 'Test fait.' : `${list.filter(Boolean).length} sur ${list.length}`})), test ? null : DS.viz.answerDots(list)));

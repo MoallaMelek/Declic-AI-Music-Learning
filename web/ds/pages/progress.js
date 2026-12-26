@@ -71,7 +71,7 @@
     const word = v => v >= .7 ? 'Tu devrais y arriver' : v >= .45 ? 'Un bon défi' : 'Encore ambitieux';
     return h('section', {class: 'block', 'aria-labelledby': 'reach'}, h('h2', {id: 'reach', text: 'À ta portée maintenant'}), h('p', {text: 'D’après tout ce que tu as déjà répondu, voici ce que DÉCLIC attend de ta prochaine tentative.'}),
       h('ul', {class: 'log'}, list.slice(0, 5).map(u => h('li', {}, h('div', {}, h('div', {}, h('h3', {text: titleOf(u.exercise)}), h('p', {class: 'muted', text: word(u.p)})), h('a', {class: 'btn', href: `${SESSION}?exercise=${encodeURIComponent(u.exercise)}&level=${u.level}`, 'aria-label': `Essayer : ${titleOf(u.exercise)}`, text: 'Essayer'}))))),
-      h('details', {}, h('summary', {text: 'Voir les chiffres'}), h('p', {class: 'fine', text: `Chances de bonne réponse estimées : ${list.slice(0, 5).map(u => `${titleOf(u.exercise)} ${fmt.pct(u.p)}`).join(' ; ')}. C’est l’estimation du modèle de référence, une formule et pas un réseau de neurones. Ce n’est pas une note, et elle ne change pas tes leçons.`})));
+      h('details', {}, h('summary', {text: 'Voir les chiffres'}), h('p', {class: 'fine', text: `Chances de bonne réponse estimées : ${list.slice(0, 5).map(u => `${titleOf(u.exercise)} ${fmt.pct(u.p)}`).join(' ; ')}. C’est l’estimation du modèle de référence, une formule et pas un réseau de neurones. Ce n’est pas une note, et elle ne change pas tes leçons.`})), h('p', {style: 'margin-top:18px'}, h('a', {href: '/web/prediction.html', text: 'Voir toutes tes chances, et ce qu’en dit le réseau'})));
   }
 
   const TREND = {up: 'Le progrès est net.', flat: 'Ça se maintient.', down: 'Plus difficile en ce moment. Une révision t’aidera.'};

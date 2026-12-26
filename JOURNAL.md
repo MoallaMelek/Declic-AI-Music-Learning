@@ -101,3 +101,6 @@ Erreur trouvée : à la guitare, l'image était retournée dans le mauvais sens 
 ### 26 décembre, 22 h 23 : la barre réelle et les jeux de l'attente
 Demande de Melek : une barre « réellement » de 0 à 100 %, et des petits jeux au hasard pendant l'attente. Fait pour toutes les sections de l'atelier, la caméra et l'écoute d'un morceau. Le résultat arrive aussi plus vite : le programme n'attend plus que ses bibliothèques se rangent avant de répondre.
 Limite : la lecture sur Windows du dossier envoyé pendant le chargement est testée sous Linux seulement.
+
+### 26 décembre, 23 h 10 : la prédiction et le bilan croisé reviennent dans l'app
+Demande de Melek : il ne retrouvait plus son propre travail (MultimodalGRU final, bilan croisé, intégration de l'équipe). Cause : ma refonte du 23 décembre calculait encore tout, sans rien afficher. Nouvelle page « Prédiction », chance avant chaque question, pari en fin de leçon, bilan croisé après une prise, orchestre des modèles. Aucun poids modifié. Limites et chiffres dans `docs/PREDICTION.md`.

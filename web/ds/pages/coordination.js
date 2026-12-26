@@ -89,14 +89,14 @@
   }
 
   function report(a) {
-    const s = a.summary, st = DS.steady(a.notes, s.tolerance_ms), ok = st.ok, early = st.list.filter(n => n.offset_ms < -s.tolerance_ms).length, late = s.notes - ok - early, rec = a.fusion?.recommendation;
+    const s = a.summary, st = DS.steady(a.notes, s.tolerance_ms), ok = st.ok, early = st.list.filter(n => n.offset_ms < -s.tolerance_ms).length, late = s.notes - ok - early;
     const head = (title, text) => h('section', {class: 'stagebox on-stage'}, h('div', {class: 'verdict-big'}, h('h2', {text: title}), h('p', {text: `${a.piece} : ${text[0].toLowerCase()}${text.slice(1)}`})));
     if (s.alignment_suspect) return [head('Je n’arrive pas à suivre', 'La vitesse, le départ ou la partie choisie ne correspond sans doute pas à cet enregistrement.'), h('p', {text: 'Vérifie « Vitesse et départ », puis réessaie. Rien n’est compté comme une erreur.'})];
     const share = ok / s.notes, title = share >= .9 ? 'Tu es dans le temps.' : share >= .7 ? 'Presque dans le temps.' : 'Le tempo t’échappe encore.';
     const lean = ok === s.notes ? null : early > 2 * late && early > 2 ? 'Quand tu te trompes, c’est en jouant trop tôt. Respire et attends le temps.' : late > 2 * early && late > 2 ? 'Quand tu te trompes, c’est en jouant trop tard. Prépare la note suivante un peu avant.' : 'Tes écarts vont dans les deux sens : écoute bien la pulsation.';
     return [head(title, `${ok} notes au bon moment sur ${s.notes}.`), view(a, st),
-      h('ul', {class: 'advice'}, lean ? h('li', {}, icon('rhythm'), h('p', {text: lean})) : h('li', {class: 'is-good'}, icon('check'), h('p', {text: 'Aucune note mal placée sur ce passage.'})), h('li', {class: st.range <= 120 ? 'is-good' : null}, icon(st.range <= 120 ? 'check' : 'tap'), h('p', {text: speed(st)})), rec && share < .9 ? h('li', {}, icon('practice'), h('p', {}, 'Pour t’aider : ', h('a', {href: rec.href, text: DS.titleOf(rec.exercise || '') || rec.title}), '.')) : null),
-      fixes(a, st), numbers(a), h('p', {class: 'fine', text: 'C’est une estimation faite par un réseau de neurones : elle peut se tromper sur une note isolée.'})].filter(Boolean);
+      h('ul', {class: 'advice'}, lean ? h('li', {}, icon('rhythm'), h('p', {text: lean})) : h('li', {class: 'is-good'}, icon('check'), h('p', {text: 'Aucune note mal placée sur ce passage.'})), h('li', {class: st.range <= 120 ? 'is-good' : null}, icon(st.range <= 120 ? 'check' : 'tap'), h('p', {text: speed(st)})), null),
+      fixes(a, st), DS.foresee.cross(a.fusion, {summary: a.summary}), h('p', {}, h('a', {href: '/web/prediction.html#bilan', text: 'Tous tes bilans croisés'})), numbers(a), h('p', {class: 'fine', text: 'C’est une estimation faite par un réseau de neurones : elle peut se tromper sur une note isolée.'})].filter(Boolean);
   }
   // La vitesse d'ensemble : ce que fait la dérive lente entre le début, le milieu et la fin.
   function speed(st) {
