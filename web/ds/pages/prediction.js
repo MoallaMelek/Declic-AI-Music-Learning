@@ -43,7 +43,7 @@
     }
     state.listeners.push(async g => {
       title.textContent = titleOf(g.exercise); tag.textContent = `Niveau ${g.level}`; threads.classList.remove('is-live'); void threads.getBoundingClientRect(); threads.classList.add('is-live'); go.href = `/web/seance.html?exercise=${encodeURIComponent(g.exercise)}&level=${g.level}`;
-      other.textContent = g.formula == null ? 'Tu as trop peu répondu ici pour un second avis : seul le réseau ose une réponse.' : Math.abs(g.formula - g.p) >= GAP ? `La formule de référence n’est pas d’accord : elle dit ${pc(g.formula)}. À toi de les départager.` : `La formule de référence dit ${pc(g.formula)} : ils sont d’accord.`;
+      other.textContent = g.formula == null ? 'Tu as trop peu répondu ici pour un second avis : seul le réseau ose une réponse.' : Math.abs(g.formula - g.p) >= GAP ? `La formule de référence n’est pas d’accord : elle dit ${pc(g.formula)}. À toi de les départager.` : `La formule de référence dit ${pc(g.formula)} : ils sont à peu près d’accord.`;
       show(); const mine = ++turn; try { const r = await call(`${base}/prevision/regards?exercise=${encodeURIComponent(g.exercise)}&level=${g.level}`, {timeout: 60000}); if (mine !== turn) return; seen = {...r, key: `${g.exercise}@${g.level}`}; show(); } catch (e) { /* la chance reste affichée */ }
     });
     return h('section', {class: 'on-stage stagebox scene', id: 'scene', 'aria-label': 'Ta chance de réussir'},
@@ -61,8 +61,8 @@
       try {
         const r = await call(`${base}/prevision/et-si?exercise=${encodeURIComponent(g.exercise)}&level=${g.level}&suite=${run}&jours=${Number(days.value)}`, {timeout: 60000}); if (mine !== turn) return;
         draw(r); const a = r.network[0], z = r.network[r.network.length - 1], move = Math.round((z - a) * 100), good = [...run].filter(c => c === '1').length, bad = run.length - good, told = [good ? count(good, 'réussite', 'réussites') : '', bad ? count(bad, 'erreur', 'erreurs') : ''].filter(Boolean).join(' et ');
-        hint(run.length >= 2 && Math.abs(move) < 3);
-        say.textContent = !run ? `Il part de ${pc(a)}. Ajoute une réponse pour voir.` : Math.abs(move) < 1 ? `Après ${told}, il reste à ${pc(z)}. ${state.answers > 100 ? `Il a déjà vu ${state.answers} de tes réponses : quelques-unes de plus ne suffisent pas.` : ''}` : `Après ${told}, il passe de ${pc(a)} à ${pc(z)}.`;
+        hint(run.length >= 2 && Math.abs(move) < 3, good >= bad);
+                say.textContent = !run ? `Il part de ${pc(a)}. Ajoute une réponse pour voir.` : Math.abs(move) < 1 ? `Après ${told}, il reste à ${pc(z)}. ${state.answers > 100 ? `Il a déjà vu ${state.answers} de tes réponses : quelques-unes de plus ne suffisent pas.` : ''}` : `Après ${told}, il passe de ${pc(a)} à ${pc(z)}.`;
       } catch (e) { if (mine === turn) say.textContent = DS.plain(e.message); }
     }
     function draw({network, formula}) {
@@ -76,8 +76,8 @@
         svgText(x(0), H - 8, 'maintenant', {class: 'if-label'})));
     }
     // Là où il connaît bien l'élève, il bouge peu : on propose la question qu'il connaît le moins.
-    const least = state.open.length ? [...state.open].sort((a, b) => a.tried - b.tried || a.p - b.p)[0] : null;
-    const hint = flat => { const g = state.pick; nudge.replaceChildren(...(flat && least && least !== g ? ['Il est plus facile à convaincre là où il te connaît moins : ', h('button', {type: 'button', class: 'link-button', text: `essaie « ${titleOf(least.exercise)} »`, onclick: () => { const kept = run; state.choose(least); run = kept; ask(); }}), '.'] : [])); };
+    const fresh = state.open.filter(g => g.tried <= 5).sort((a, b) => a.p - b.p);
+    const hint = (flat, up) => { const g = state.pick, least = up ? fresh[0] : fresh[fresh.length - 1]; nudge.replaceChildren(...(flat && least && least !== g ? ['Il est plus facile à convaincre là où il te connaît moins : ', h('button', {type: 'button', class: 'link-button', text: `essaie « ${titleOf(least.exercise)} »`, onclick: () => { const kept = run; state.choose(least); run = kept; ask(); }}), '.'] : [])); };
     state.listeners.push(g => { run = ''; name.textContent = `« ${titleOf(g.exercise)} » niveau ${g.level}`; ask(); });
     return h('section', {class: 'block', 'aria-labelledby': 'si'}, h('h2', {id: 'si', text: 'Essaie de le faire changer d’avis'}), h('p', {}, 'Imagine tes prochaines réponses à ', name, '. Le réseau refait son vrai calcul. Rien n’est enregistré.'),
       h('div', {class: 'if'}, h('div', {class: 'if-keys'}, yes, no), chart, h('div', {class: 'stack'}, say, nudge, h('div', {class: 'if-days'}, h('label', {for: 'if-days', text: 'Et si je reviens'}), days, read, clear)),
