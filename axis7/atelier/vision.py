@@ -196,6 +196,21 @@ def guitar(frames, points, chord):
                 coverage=round(sum(x['end']-x['start'] for x in positions)/max(.1,times[-1]),3))
 
 
+def visible(xy, vis):
+    """The 17 points of the body in shares of the picture; a point the camera cannot see is left out."""
+    return [[round(float(x),3),round(float(y),3)] if v>=.35 and -.05<=x<=1.05 and -.05<=y<=1.05 else None for (x,y),v in zip(xy,vis)]
+
+
+def parts_of(r):
+    """The parts of the body the coach is correcting on this picture. Empty: nothing wrong."""
+    found = []
+    for key,level,_ in r.get('items') or []:
+        part = next((p for p in ('back','head','sh','arms','pos') if key.startswith(p)),None)
+        if level and part and part not in found:
+            found.append(part)
+    return found
+
+
 def posture(frames, instrument, feedback=None):
     folder = ASSETS/'posture'
     sys.path.insert(0,str(folder))
@@ -242,24 +257,42 @@ def posture(frames, instrument, feedback=None):
             else:
                 hidden = None
             if feedback:
-                feedback({'message':r['msg'], 'stage': r['stage'], 'points':xy.round(3).tolist()})
-            if r['stage']=='coach' and r['score'] is not None and (not samples or t-samples[-1]['start']>=.5):
+                bad = parts_of(r)
+                feedback({'message':r['msg'], 'stage': r['stage'], 'points':visible(xy,vis),
+                          'state': None if r['stage']!='coach' else 'bad' if bad else 'ok', 'parts':bad})
+            if live and r['stage']=='coach' and r['score'] is not None and (not samples or t-samples[-1]['start']>=.5):
                 pred = opinion.predict(xy,vis,w,h,instrument) if opinion else None
                 samples.append(dict(start=round(t,2),rule=r['msg'],partial=bool(r.get('partial')),
                                     neural=pred[0] if pred else None,confidence=round(pred[1],3) if pred else None))
-    general = False
-    if kept and not samples:
-        # Too short, or never still enough, to measure a personal reference. The delivered coach has a mode for that
-        # (`no_calib`, `image_mode`): the general rules alone, without comparing the player with herself.
-        coach = Coach(instrument)
-        coach.auto, coach.seated_override, coach.image_mode, coach.no_calib = False, True, True, True
+    general, overlay, rules = False, [], []
+    if kept:
+        # A recording is judged from its first second, once the reference measured above is known. Too short, or never
+        # still enough, to measure one: the delivered coach has a mode for that (`no_calib`, `image_mode`), the general
+        # rules alone, without comparing the player with herself.
+        general = coach.ref is None
+        again = Coach(instrument)
+        again.auto, again.seated_override = False, assumed or general or coach.seated_override
+        if general:
+            again.image_mode, again.no_calib = True, True
+        else:
+            again.refs, again.ref, again.group = dict(coach.refs), coach.ref, coach.group
+        # The coach needs a few pictures to settle (which way the player faces, smoothed angles). It gets the opening
+        # second once for nothing, so that the first judged picture is not an artefact of its own start.
+        for xy,vis,w,h,t,world in [k for k in kept if k[4]-kept[0][4]<1.5]:
+            again.step(xy,vis,w,h,t-1.6,world)
         for xy,vis,w,h,t,world in kept:
-            r = coach.step(xy,vis,w,h,t,world)
-            if r['ok'] and r['stage']=='coach' and r['score'] is not None and (not samples or t-samples[-1]['start']>=.5):
+            r = again.step(xy,vis,w,h,t,world)
+            judged = bool(r['ok'] and r['stage']=='coach' and r['score'] is not None)
+            bad = parts_of(r) if judged else []
+            if judged and r['msg'] not in rules:
+                rules.append(r['msg'])
+            overlay.append([round(t,3), visible(xy,vis), 'bad' if bad else 'ok' if judged else None, bad,
+                            rules.index(r['msg']) if judged else None])
+            if judged and (not samples or t-samples[-1]['start']>=.5):
                 pred = opinion.predict(xy,vis,w,h,instrument) if opinion else None
                 samples.append(dict(start=round(t,2),rule=r['msg'],partial=bool(r.get('partial')),
                                     neural=pred[0] if pred else None,confidence=round(pred[1],3) if pred else None))
-        general = assumed = bool(samples)
-    return dict(general_rules=general, samples=samples, frames=count, seen=seen, coverage=round(seen/max(1,count),3),
+        assumed, general = assumed or general, general and bool(samples)
+    return dict(general_rules=general, overlay=overlay, rules=rules, samples=samples, frames=count, seen=seen, coverage=round(seen/max(1,count),3),
                 calibrated=bool(coach.ref), neural_available=opinion is not None,
                 seated_assumed=assumed and bool(samples), guide=max(guides,key=guides.get) if guides else None)

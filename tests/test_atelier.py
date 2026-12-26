@@ -279,3 +279,15 @@ def test_rotation_is_read_with_old_and_new_pyav():
     one = 65536
     assert [upright(N(side_data=[Matrix(*m)])) for m in ((one, 0), (0, -one), (0, one), (-one, 0))] == [0, 1, 3, 2]
     assert upright(N(side_data=[])) == 0
+
+
+def test_the_skeleton_names_what_is_wrong_and_is_never_kept():
+    import inspect
+    import numpy as np
+    from axis7.atelier import api
+    from axis7.atelier.vision import parts_of, visible
+    assert parts_of({}) == [] and parts_of({'items': []}) == []
+    assert parts_of({'items': [('backfwd', 2, 'x'), ('sh', 1, 'y'), ('backside', 1, 'z'), ('head', 0, 'w')]}) == ['back', 'sh']
+    assert visible(np.array([[.5, .25], [.5, .5], [1.4, .5]]), np.array([.9, .1, .9])) == [[.5, .25], None, None]
+    # body landmarks belong to the moment: a saved take never holds them
+    assert "k not in ('overlay','rules')" in inspect.getsource(api.archive)

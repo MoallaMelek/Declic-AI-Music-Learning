@@ -433,6 +433,8 @@ def archive(learner:str,token:str):
             saved['engraving']={k:v for k,v in saved['engraving'].items() if k!='preview'}
         if 'guitar' in saved:
             saved['guitar']={k:v for k,v in saved['guitar'].items() if k!='overlay'}
+        if 'posture' in saved:
+            saved['posture']={k:v for k,v in saved['posture'].items() if k not in ('overlay','rules')}
         db.execute('''INSERT INTO atelier(id,learner,created_at,title,mode,source_sha256,report)
                       VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING''',
                    (job['id'],learner,job['created_at'],job['title'],report['mode'],report['source_sha256'],json.dumps(saved)))

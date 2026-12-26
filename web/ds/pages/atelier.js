@@ -163,19 +163,65 @@
       all.length > 1 ? h('details', {}, h('summary', {text: `Voir ${all.length > 2 ? `les ${Math.min(5, all.length - 1)} autres positions` : 'l’autre position'}`}), h('ul', {class: 'log'}, all.slice(1, 6).map(p => h('li', {}, h('div', {}, h('p', {text: words(p).join(' ; ')}), see(p)))))) : null,
       text('Essai en cours de mise au point : la caméra se trompe parfois d’une case ou d’une corde. Ton oreille décide : chaque corde sonne clair ?', 'fine')];
   }
+  /* Le squelette posé sur la vidéo : vert quand la posture est bonne, rouge dès que le coach corrige quelque chose, blanc tant
+     qu'il ne juge pas. La partie en cause est plus épaisse, et le conseil est écrit dessous : la couleur n'est jamais seule. */
+  const BONES = [[5, 7, 'arms'], [7, 9, 'arms'], [6, 8, 'arms'], [8, 10, 'arms'], [5, 6, 'sh'], [11, 12, 'back'], [5, 11, 'back'], [6, 12, 'back'], [11, 13, 'pos'], [13, 15, 'pos'], [12, 14, 'pos'], [14, 16, 'pos']];
+  const TINT = {ok: '#2fe07f', bad: '#ff2f45', none: '#ffffff'};
+  function bones(pen, W, H, pts, state, parts) {
+    pen.clearRect(0, 0, W, H); if (!pts) return;
+    const at = i => pts[i] && [pts[i][0] * W, pts[i][1] * H], mid = (a, b) => a && b ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] : a || b, color = TINT[state || 'none'], unit = Math.max(3, W / 210);
+    const line = (a, b, part) => { if (!a || !b) return; const hot = state === 'bad' && parts.includes(part), w = unit * (hot ? 2 : 1.15);
+      for (const [c, k] of [['rgba(10,8,12,.72)', w + unit * .9], [color, w]]) { pen.strokeStyle = c; pen.lineWidth = k; pen.lineCap = 'round'; pen.beginPath(); pen.moveTo(...a); pen.lineTo(...b); pen.stroke(); } };
+    const face = [0, 1, 2, 3, 4].map(at).filter(Boolean), neck = mid(at(5), at(6)), hips = mid(at(11), at(12)), head = face.length ? [face.reduce((s, p) => s + p[0], 0) / face.length, face.reduce((s, p) => s + p[1], 0) / face.length] : null;
+    // De profil, les deux côtés se superposent : la colonne suffit.
+    const side = at(5) && at(6) && neck && hips && Math.hypot(at(5)[0] - at(6)[0], at(5)[1] - at(6)[1]) < .3 * Math.hypot(neck[0] - hips[0], neck[1] - hips[1]);
+    for (const [a, b, part] of BONES) if (!(side && (a === 5 && b === 11 || a === 6 && b === 12))) line(at(a), at(b), part);
+    line(neck, hips, 'back');
+    if (head && neck) { const far = Math.hypot(head[0] - neck[0], head[1] - neck[1]), r = far * .5, k = Math.max(0, 1 - r / Math.max(far, 1)); line(neck, [neck[0] + (head[0] - neck[0]) * k, neck[1] + (head[1] - neck[1]) * k], 'head');
+      const hot = state === 'bad' && parts.includes('head'); for (const [c, w] of [['rgba(10,8,12,.72)', unit * (hot ? 2.9 : 2)], [color, unit * (hot ? 2 : 1.15)]]) { pen.strokeStyle = c; pen.lineWidth = w; pen.beginPath(); pen.arc(...head, r, 0, 2 * Math.PI); pen.stroke(); } }
+    for (let i = 5; i < 17; i++) { const p = at(i); if (!p) continue; pen.beginPath(); pen.arc(...p, unit * 1.7, 0, 2 * Math.PI); pen.fillStyle = '#fff'; pen.fill(); pen.lineWidth = unit * .9; pen.strokeStyle = color; pen.stroke(); }
+  }
+  function skeleton(p, media) {
+    const list = p.overlay || []; if (!media || !list.some(x => x[1].some(Boolean))) return null;
+    const canvas = h('canvas', {'aria-hidden': 'true', style: 'pointer-events:none'}), word = h('strong'), tip = h('span'), badge = h('p', {class: 'pose-say'}, word, tip), old = media.closest('.at-frame'), frame = h('div', {class: 'at-frame'}), box = h('div', {class: 'stack pose-box'}, frame, badge,
+      h('div', {class: 'legend pose-key'}, [['ok', 'bonne posture'], ['bad', 'à corriger'], ['none', 'pas encore jugé']].map(([k, t]) => h('span', {}, h('i', {style: `background:${TINT[k]}`, 'aria-hidden': 'true'}), t))));
+    (old ? old.closest('.pose-box') || old : media).replaceWith(box); frame.append(media, canvas); media.setAttribute('controlslist', 'nofullscreen');
+    let last = '';
+    function draw() {
+      if (media.videoWidth) frame.style.maxWidth = `calc(66vh * ${media.videoWidth / media.videoHeight})`;
+      const W = canvas.width = Math.min(1280, media.videoWidth || 1280), H = canvas.height = Math.round(W * (media.videoHeight || 9) / (media.videoWidth || 16)), t = media.currentTime;
+      let k = 0; while (k + 1 < list.length && list[k + 1][0] <= t + .02) k++;
+      const a = list[k], b = list[k + 1], near = Math.abs(a[0] - t) < .35; if (!near) { pen().clearRect(0, 0, W, H); return say(null); }
+      const gap = b ? b[0] - a[0] : 0, u = b && gap < .3 ? Math.max(0, Math.min(1, (t - a[0]) / gap)) : 0, pts = a[1].map((q, i) => q && b && u && b[1][i] ? [q[0] + (b[1][i][0] - q[0]) * u, q[1] + (b[1][i][1] - q[1]) * u] : q);
+      bones(pen(), W, H, pts, a[2], a[3]); say(a);
+    }
+    const pen = () => canvas.getContext('2d');
+    function say(a) {
+      const hit = a && a[2] === 'bad' && POSE.find(([re]) => re.test(p.rules[a[4]] || '')), key = a ? `${a[2]}${hit ? hit[1] : ''}` : 'rien'; if (key === last) return; last = key;
+      badge.dataset.state = a ? a[2] || 'none' : 'none'; word.textContent = !a ? 'Hors de la partie regardée' : a[2] === 'ok' ? 'Bonne posture' : a[2] === 'bad' ? hit ? hit[1] : 'À corriger' : 'Pas encore jugé'; tip.textContent = hit && hit[2] ? hit[2] : '';
+    }
+    const follow = () => { if (!canvas.isConnected) return; draw(); if (!media.paused && !media.ended) (media.requestVideoFrameCallback ? media.requestVideoFrameCallback(follow) : requestAnimationFrame(follow)); };
+    for (const e of ['play', 'pause', 'seeked', 'loadeddata', 'timeupdate']) media.addEventListener(e, e === 'play' ? follow : draw);
+    draw();
+    // Un instant où ce conseil s'applique vraiment : le début du plus long passage, juste après qu'il a commencé.
+    return {go(re) {
+      let best = null, run = null; for (const x of list) { if (x[2] === 'bad' && re.test(p.rules[x[4]] || '')) { run = run ? {from: run.from, to: x[0]} : {from: x[0], to: x[0]}; if (!best || run.to - run.from > best.to - best.from) best = run; } else run = null; }
+      if (!best) return false; media.pause(); media.currentTime = Math.min(best.to, best.from + .12); box.scrollIntoView({block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); return true;
+    }};
+  }
   /* Un seul conseil principal, le plus fréquent ; les autres dessous. Ce qui va bien et ce qui n'a pas été vu sont dits à part. */
   const GUIDE = [[/^Rapproche-toi/, 'Rapproche-toi un peu : tu es trop petit dans l’image.'], [/^Eloigne-toi/, 'Recule un peu : je dois voir ta tête, tes épaules et tes hanches.'], [/^Montre tes genoux/, 'La vidéo est trop courte. Il me faut une dizaine de secondes, en restant immobile au début.'], [/^Assieds-toi/, 'Je te vois debout. Cet instrument se joue assis : vérifie l’instrument choisi.']];
   const guideOf = s => (GUIDE.find(([re]) => re.test(s || '')) || [0, 'Il me faut une dizaine de secondes de profil, en restant immobile au début : je m’en sers comme point de départ.'])[1];
   function posture(p, media) {
     if (!p.samples.length && p.coverage >= .6) return [h('p', {class: 'big-fact', text: 'Je te vois, mais pas assez pour te conseiller'}), text(guideOf(p.guide))];
     if (!p.samples.length || p.coverage < .3) return [h('p', {class: 'big-fact', text: 'Je ne t’ai pas bien vu'}), text('Recule un peu : la tête, le dos et les genoux doivent être dans l’image. Reste immobile les six premières secondes.')];
-    const tips = new Map(), unseen = new Set(); let fine = 0, judged = 0;
+    const body = skeleton(p, media), tips = new Map(), unseen = new Set(); let fine = 0, judged = 0;
     for (const s of p.samples) {
       const hit = POSE.find(([re]) => re.test(s.rule)); for (const [re, t] of UNSEEN) if (re.test(s.rule)) unseen.add(t);
-      if (hit) { judged++; if (!tips.has(hit[1])) tips.set(hit[1], {title: hit[1], say: hit[2], n: 0, at: s.start}); tips.get(hit[1]).n++; } else if (FINE.test(s.rule)) { judged++; fine++; }
+      if (hit) { judged++; if (!tips.has(hit[1])) tips.set(hit[1], {title: hit[1], say: hit[2], n: 0, at: s.start, re: hit[0]}); tips.get(hit[1]).n++; } else if (FINE.test(s.rule)) { judged++; fine++; }
     }
     if (!judged) return [h('p', {class: 'big-fact', text: 'Je ne peux pas encore te conseiller'}), text(`Je n’ai pas pu voir ${[...unseen].join(', ni ') || 'ton corps en entier'}.`)];
-    const list = [...tips.values()].sort((a, b) => b.n - a.n), often = x => x.n >= .8 * judged ? 'presque tout le temps' : x.n >= .4 * judged ? 'une bonne partie du temps' : 'par moments', see = x => media ? button('Voir ce moment', () => { media.currentTime = x.at; media.play(); }, 'link-button') : null;
+    const list = [...tips.values()].sort((a, b) => b.n - a.n), often = x => x.n >= .8 * judged ? 'presque tout le temps' : x.n >= .4 * judged ? 'une bonne partie du temps' : 'par moments', see = x => media ? button('Voir ce moment', () => { if (!body || !body.go(x.re)) { media.currentTime = x.at; media.play(); } }, 'link-button') : null;
     const [first, ...rest] = list, good = fine / judged;
     return [h('p', {class: 'big-fact', text: !first || good >= .9 ? 'Tu te tiens bien !' : good >= .5 ? 'Bien, dans l’ensemble.' : `${first.title}.`}),
       first && good < .9 ? h('div', {class: 'stack'}, h('p', {class: 'lead', text: `${good >= .5 ? `Un point à surveiller : ${first.title[0].toLowerCase()}${first.title.slice(1)}. ` : ''}${first.say ? `${first.say} ` : ''}C’était le cas ${often(first)}.`}), see(first)) : text('Dos, tête et épaules sont bien placés. Continue comme ça.', 'lead'),
@@ -454,9 +500,7 @@
                 if(!stream)continue;
                 await fetch(path+'/frame',{method:'PUT',body:jpeg});
                 pen.clearRect(0,0,640,480);
-                for(const [x,y] of p.feedback?.points||[]) {
-                  pen.fillStyle='#76f7cf';pen.beginPath();pen.arc(x*640,y*480,5,0,Math.PI*2);pen.fill();
-                }
+                if(p.feedback?.points)bones(pen,640,480,p.feedback.points,p.feedback.state,p.feedback.parts||[]);
               }
               await new Promise(resolve=>setTimeout(resolve,110));
             }
