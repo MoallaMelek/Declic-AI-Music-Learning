@@ -4,7 +4,7 @@
 (function (DS) {
   const {h, icon, call, fmt, titleOf} = DS, enc = encodeURIComponent, pc = p => `${Math.round(p * 100)} %`, sec = ms => `${fmt.num(Math.abs(ms) / 1000, 2)} seconde`;
   const face = l => h('span', {class: 'avatar', 'aria-hidden': 'true', text: l.name.trim().charAt(0).toUpperCase()});
-  const badge = l => l.simulated ? h('span', {class: 'tag', text: 'Profil simulé'}) : null;
+  const badge = l => l.simulated ? h('span', {class: 'tag', text: 'Démo'}) : null;
 
   function sheet(build) {
     return new Promise(resolve => {
@@ -14,7 +14,7 @@
   }
   function codeField(l) {
     const input = h('input', {class: 'input code-input', id: 'p-code', type: 'password', inputmode: 'numeric', maxlength: '12', autocomplete: 'off', required: true});
-    const demo = l.simulated && l.demo_code ? h('div', {class: 'notice demo-code'}, h('p', {}, `${l.name} n’existe pas : c’est un profil simulé, pour essayer. Son code est `, h('strong', {text: l.demo_code}), '.'), h('button', {type: 'button', class: 'btn', text: 'Remplir le code', onclick: () => { input.value = l.demo_code; input.focus(); }})) : null;
+    const demo = l.simulated && l.demo_code ? h('div', {class: 'notice demo-code'}, h('p', {}, 'Profil de démo. Son code est ', h('strong', {text: l.demo_code}), '.'), h('button', {type: 'button', class: 'btn', text: 'Remplir le code', onclick: () => { input.value = l.demo_code; input.focus(); }})) : null;
     return {input, node: h('div', {class: 'stack', style: 'margin-top:18px'}, h('div', {class: 'field'}, h('label', {for: 'p-code', text: 'Ton code personnel'}), input), demo)};
   }
 

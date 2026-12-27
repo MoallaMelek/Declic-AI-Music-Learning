@@ -218,7 +218,7 @@
     clear() { try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } },
   };
   // Profils de test/démonstration reconnus à leur nom (heuristique affichée comme telle) : séparés, jamais supprimés.
-  const activity = l => l.simulated ? 'Profil simulé, pour essayer' : l.protected && !l.opened ? 'Protégé par un code' : l.last_activity ? `${plural(l.answers, 'réponse', 'réponses')} · dernière activité ${ago(l.last_activity)}` : 'Pas encore d’activité';
+  const activity = l => l.simulated ? 'Démo' : l.protected && !l.opened ? 'Protégé par un code' : l.last_activity ? `${plural(l.answers, 'réponse', 'réponses')} · dernière activité ${ago(l.last_activity)}` : 'Pas encore d’activité';
   const isTest = l => /(^|[\s_\-\[(])(test|tests|e2e|simul\w*|tmp|jetable)([\s_\-\])\d]|$)/i.test(l.name || '');
   async function resolveProfile() {
     const list = (await api.learners()).learners;
@@ -410,7 +410,7 @@
       real.length ? h('div', {class: 'panel divide'}, real.map(l => h('div', {class: 'row'}, h('div', {class: 'row-main'}, h('h3', {text: l.name}), h('p', {text: activity(l)})),
         h('button', {type: 'button', class: 'btn btn-primary', text: 'Ouvrir', onclick: () => openProfile(l.id)})))) : null,
       h('div', {}, h('button', {type: 'button', class: 'btn btn-secondary', onclick: newProfileDialog}, icon('plus'), 'Créer un profil')),
-      sims.length ? h('div', {class: 'stack'}, h('h2', {text: 'Essayer comme quelqu’un d’autre'}), h('p', {text: 'Trois profils simulés, avec chacun un long parcours.'}), h('div', {class: 'cluster'}, sims.map(l => h('button', {type: 'button', class: 'btn', text: l.name, onclick: () => openProfile(l.id)})))) : null,
+      sims.length ? h('div', {class: 'stack'}, h('h2', {text: 'Essayer comme quelqu’un d’autre'}), h('p', {text: 'Trois profils de démo, avec chacun un long parcours.'}), h('div', {class: 'cluster'}, sims.map(l => h('button', {type: 'button', class: 'btn', text: l.name, onclick: () => openProfile(l.id)})))) : null,
       tests.length ? h('details', {class: 'more'}, h('summary', {text: `Profils de test (${tests.length})`}), h('div', {class: 'more-body'}, tests.map(l => h('button', {type: 'button', class: 'btn btn-quiet', text: l.name, onclick: () => activate(l.id, false)})))) : null));
   }
 
