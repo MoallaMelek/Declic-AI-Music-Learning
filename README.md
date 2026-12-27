@@ -111,8 +111,8 @@ Demande le zip à l’équipe. Il contient tout, Python et modèles compris. Sou
 <br>
 
 ```powershell
-git clone https://github.com/MoallaMelek/Declic.git
-cd Declic
+git clone https://github.com/MoallaMelek/Declic-AI-Music-Learning.git
+cd Declic-AI-Music-Learning
 python -m venv .venv
 .\.venv\Scripts\python -m pip install -e ".[test,atelier]" --extra-index-url https://download.pytorch.org/whl/cpu
 .\.venv\Scripts\python -m uvicorn axis7.server:app --port 8000
@@ -225,7 +225,7 @@ L’application et son intégration ont été développées avec l’assistance 
 
 ## 🤝 Contribuer
 
-1. Envoie ton nom d’utilisateur GitHub à Melek, puis accepte l’invitation sur [cette page](https://github.com/MoallaMelek/Declic/invitations).
+1. Envoie ton nom d’utilisateur GitHub à Melek, puis accepte l’invitation sur [cette page](https://github.com/MoallaMelek/Declic-AI-Music-Learning/invitations).
 2. Crée une branche : `git switch -c ma-modification`.
 3. Vérifie : `python -m pytest -q`.
 4. Ouvre une *pull request*. Le [guide](CONTRIBUTING.md) donne les règles, en une page.
