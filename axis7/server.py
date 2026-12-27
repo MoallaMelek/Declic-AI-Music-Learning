@@ -295,6 +295,14 @@ app.add_middleware(O08BodyLimit,max_bytes=49_100_000,prefixes=('/api/atelier',),
 from .morceaux.api import router as _songs_router
 app.include_router(_songs_router)
 app.add_middleware(O08BodyLimit,max_bytes=8_200_000,prefixes=('/api/morceaux',),label='Morceaux')
+from .identity import router as _identity_router, Doors
+app.include_router(_identity_router)
+from .advice import router as _advice_router
+app.include_router(_advice_router)
+from .examples import router as _examples_router
+app.include_router(_examples_router)
+app.add_middleware(O08BodyLimit,max_bytes=16384,prefixes=('/api/identite','/api/conseil'),label='Identité')
+app.add_middleware(Doors)
 app.mount('/web',StaticFiles(directory=ROOT/'web'),name='web')
 from .surface import Surface
 app.add_middleware(Surface)

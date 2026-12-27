@@ -24,8 +24,10 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
+from . import advice
 from . import coordination_service as coord
 from . import fusion
+from . import identity
 from . import learning
 from .atelier import meter
 from .atelier.suivi import follow as following
@@ -254,6 +256,7 @@ class Member(BaseModel):
     part: str = Field(min_length=1, max_length=80)
     audio_b64: str = Field(max_length=16_100_000)
     learner: str | None = Field(default=None, max_length=80)
+    accord: str | None = Field(default=None, max_length=80)      # that person's agreement for this group (axis7/identity.py)
 
 
 class Body(BaseModel):
@@ -291,8 +294,12 @@ def record(body):
         _refuse('profil', 'Un même profil Pupitre ne peut être associé qu’à un seul musicien.')
     with learning.connect() as conn:
         learning._learner(conn, body.owner)
-        for lid in linked:
-            learning._learner(conn, lid)
+        for m in body.members:
+            if m.learner and m.learner != body.owner:
+                if not conn.execute('SELECT 1 FROM learners WHERE id=?', (m.learner,)).fetchone():
+                    raise HTTPException(404, 'Profil inconnu sur cet ordinateur.')
+                if not identity.agreed(conn, m.learner, body.owner, m.accord):
+                    raise HTTPException(403, {'code': 'accord', 'detail': f'{m.name} doit confirmer son identité et donner son accord avant que son parcours soit utilisé.'})
     try:
         data = coord._decode(body.reference_b64, 500_000, 'Partition')
         score = coord.read_score(body.reference_name, data)
@@ -329,7 +336,7 @@ def record(body):
                                 'detail': 'Décalages si grands que cette piste et la partition ne sont sans doute pas alignées : piste écartée.'}); continue
             enriched = [{**n, 'q': by_t[n['expected_s']]['q'], 'measure': by_t[n['expected_s']]['measure']} for n in res['notes']]
             members.append({'key': key, 'name': m.name, 'label': f'{m.name} ({coord_name(m.instrument)})', 'instrument': m.instrument,
-                            'part': m.part, 'learner': m.learner, 'audio': res['audio'], 'notes': enriched, 'summary': res['summary'],
+                            'part': m.part, 'learner': m.learner, 'accord': m.accord if m.learner and m.learner != body.owner else None, 'audio': res['audio'], 'notes': enriched, 'summary': res['summary'],
                             'notes_after_end': res['notes_after_end']})
     finally:
         coord._lock.release()
@@ -357,6 +364,9 @@ def record(body):
             own = ([a for a in learning.mm_analyses(conn, m['learner']) if a['at'] < created] +
                    [{'id': m['key'], 'at': created, 'offsets': [n['offset_ms'] for n in m['notes']], 'source': 'collective (ta piste seulement)'}]) if m['learner'] else []
             bilans[m['key']] = member_bilan(m, history, bool(m['learner']), relative, created, own)
+            name = conn.execute('SELECT name FROM learners WHERE id=?', (m['learner'],)).fetchone()['name'] if m['learner'] else m['name']
+            take = {'id': m['key'], 'at': created, 'notes': m['notes'], 'relative': relative.get(m['key'])}
+            bilans[m['key']]['conseil'] = advice.study(take, m['learner'], name, history, own)
     for m in members:
         m['relative'] = relative.get(m['key'])
     report = {'version': SCHEMA, 'kind': 'règles explicites sur les sorties du réseau (non entraînées)', 'conclusion': concl,
@@ -392,7 +402,7 @@ def _public(conn, row, detail=False):
             m['learner'] = None
             b = report['members'].get(m['key'])
             if b:
-                b.update(recommendation=None, history_note=None, history_answers=None, profile=False)
+                identity.forget(b)
     out = {'id': row['id'], 'created_at': row['created_at'], 'piece': row['piece'], 'size': row['size'], 'attempt': row['attempt'],
            'reference': json.loads(row['reference']), 'metrics': json.loads(row['metrics']), 'conclusion': report['conclusion'],
            'members': [{k: v for k, v in m.items() if detail or k != 'notes'} for m in members], 'model_sha256': row['model_sha256'],

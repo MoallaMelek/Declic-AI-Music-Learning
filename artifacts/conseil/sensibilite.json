@@ -1,0 +1,86 @@
+[
+ {
+  "K": 5,
+  "share": 0,
+  "simulateur-A": 0.5229,
+  "simulateur-B": 0.5639,
+  "vrai-eleve": 0.551
+ },
+ {
+  "K": 5,
+  "share": 0.01,
+  "simulateur-A": 0.5226,
+  "simulateur-B": 0.5641,
+  "vrai-eleve": 0.5528
+ },
+ {
+  "K": 5,
+  "share": 0.02,
+  "simulateur-A": 0.5229,
+  "simulateur-B": 0.5645,
+  "vrai-eleve": 0.5532
+ },
+ {
+  "K": 5,
+  "share": 0.05,
+  "simulateur-A": 0.5234,
+  "simulateur-B": 0.5651,
+  "vrai-eleve": 0.5546
+ },
+ {
+  "K": 10,
+  "share": 0,
+  "simulateur-A": 0.5224,
+  "simulateur-B": 0.5637,
+  "vrai-eleve": 0.5511
+ },
+ {
+  "K": 10,
+  "share": 0.01,
+  "simulateur-A": 0.522,
+  "simulateur-B": 0.5636,
+  "vrai-eleve": 0.5472
+ },
+ {
+  "K": 10,
+  "share": 0.02,
+  "simulateur-A": 0.5223,
+  "simulateur-B": 0.5638,
+  "vrai-eleve": 0.5479
+ },
+ {
+  "K": 10,
+  "share": 0.05,
+  "simulateur-A": 0.5228,
+  "simulateur-B": 0.5643,
+  "vrai-eleve": 0.5502
+ },
+ {
+  "K": 20,
+  "share": 0,
+  "simulateur-A": 0.5224,
+  "simulateur-B": 0.5634,
+  "vrai-eleve": 0.5517
+ },
+ {
+  "K": 20,
+  "share": 0.01,
+  "simulateur-A": 0.5219,
+  "simulateur-B": 0.563,
+  "vrai-eleve": 0.5509
+ },
+ {
+  "K": 20,
+  "share": 0.02,
+  "simulateur-A": 0.5222,
+  "simulateur-B": 0.5633,
+  "vrai-eleve": 0.5516
+ },
+ {
+  "K": 20,
+  "share": 0.05,
+  "simulateur-A": 0.5228,
+  "simulateur-B": 0.5638,
+  "vrai-eleve": 0.5536
+ }
+]

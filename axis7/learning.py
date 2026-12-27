@@ -31,6 +31,9 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from . import dl_shadow
 from . import coaching
+from . import council
+from . import identity
+from . import words
 from . import multimodal_predictor as mmp
 from . import learning_catalog as cat
 from . import learning_model as lm
@@ -122,6 +125,9 @@ def _prepare(conn, path):
     conn.execute('''CREATE TABLE IF NOT EXISTS mm_predictions(item_id TEXT PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
         learner TEXT NOT NULL, computed_at TEXT NOT NULL, model TEXT NOT NULL, status TEXT NOT NULL, reason TEXT, p REAL,
         members TEXT, modalities TEXT, latency_ms REAL, history_n INTEGER NOT NULL, shown_before INTEGER)''')
+    conn.execute('''CREATE TABLE IF NOT EXISTS council_predictions(item_id TEXT PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+        learner TEXT NOT NULL, computed_at TEXT NOT NULL, version TEXT NOT NULL, p REAL NOT NULL, voices TEXT NOT NULL, shares TEXT NOT NULL)''')
+    identity.ensure(conn)
     if 'shown_before' not in {r[1] for r in conn.execute('PRAGMA table_info(dl_predictions)')}:
         conn.execute('ALTER TABLE dl_predictions ADD COLUMN shown_before INTEGER')
         conn.commit()
@@ -186,6 +192,7 @@ def _learner(conn, learner_id):
     row = conn.execute('SELECT * FROM learners WHERE id=?', (learner_id,)).fetchone()
     if not row:
         raise HTTPException(404, 'Profil inconnu sur cet ordinateur.')
+    identity.check(conn, learner_id)
     return dict(row)
 
 
@@ -194,6 +201,7 @@ def _session(conn, session_id):
     if not row:
         raise HTTPException(404, 'Séance inconnue.')
     s = dict(row)
+    identity.check(conn, s['learner'])
     s['plan'] = json.loads(s['plan'])
     return s
 
@@ -460,9 +468,36 @@ def _record_mm(item_id, learner_id, exercise, level, skill, created, served):
         logging.getLogger(__name__).warning('Estimation MultimodalGRU non enregistrée', exc_info=True)
 
 
+def _record_council(item_id, learner_id):
+    """The council's forecast for this question, stored before the answer. Only when the MultimodalGRU spoke: without it, the formula alone."""
+    try:
+        with connect() as conn:
+            item = conn.execute('SELECT * FROM items WHERE id=?', (item_id,)).fetchone()
+            mm = conn.execute("SELECT p FROM mm_predictions WHERE item_id=? AND status='ok'", (item_id,)).fetchone()
+            if not mm or item['answered_at'] or conn.execute('SELECT 1 FROM council_predictions WHERE item_id=?', (item_id,)).fetchone():
+                return
+            history, analyses = _history(conn, learner_id, before=item['created_at']), mm_analyses(conn, learner_id)
+            stored = {r['item_id']: json.loads(r['voices']) for r in conn.execute('SELECT item_id, voices FROM council_predictions WHERE learner=? ORDER BY computed_at DESC LIMIT 60', (learner_id,))}
+            second = conn.execute("SELECT p FROM dl_predictions WHERE item_id=? AND status='ok'", (item_id,)).fetchone()
+        formula = json.loads(item['prediction'])
+        _, group, seen = council.of(learner_id, history, analyses, stored)
+        said = dict(reseau=mm['p'], second=second['p'] if second else None, formule=formula.get('p') if formula.get('status') == 'ok' else None,
+                    repere=council.anchored(mm['p'], seen.get((item['exercise'], item['level']), [])))
+        p, shares = group.say(said)
+        with connect(write=True) as conn:
+            conn.execute('INSERT OR IGNORE INTO council_predictions VALUES(?,?,?,?,?,?,?)', (item_id, learner_id, _iso(_now()), council.VERSION, p, json.dumps(said), json.dumps(shares)))
+    except Exception:
+        logging.getLogger(__name__).warning('Estimation du conseil non enregistrée', exc_info=True)
+
+
 def _primary(conn, item_row):
-    """What is shown before the answer: MultimodalGRU when it answered, else the Elo formula (explicit fallback)."""
+    """What is shown before the answer: the council when it spoke, else MultimodalGRU, else the Elo formula (explicit fallback)."""
     mm = conn.execute('SELECT * FROM mm_predictions WHERE item_id=?', (item_row['id'],)).fetchone()
+    joint = conn.execute('SELECT * FROM council_predictions WHERE item_id=?', (item_row['id'],)).fetchone()
+    if joint:
+        return {'status': 'ok', 'p': joint['p'], 'source': 'conseil', 'model': joint['version'], 'voices': json.loads(joint['voices']), 'shares': json.loads(joint['shares']),
+                'modalities': json.loads(mm['modalities']) if mm and mm['modalities'] else None, 'history_n': mm['history_n'] if mm else None,
+                'before': {'state': 'ok', 'title': 'Probabilité de réussite, conseil des modèles', 'text': f"Chance estimée de réussite : {coaching.pct(joint['p'])}", 'p': joint['p']}}
     if mm and mm['status'] == 'ok':
         mods = json.loads(mm['modalities']) if mm['modalities'] else None
         return {'status': 'ok', 'p': mm['p'], 'source': 'multimodal', 'model': mm['model'], 'members': json.loads(mm['members']),
@@ -518,7 +553,9 @@ def list_learners():
         for r in rows:
             last = conn.execute('SELECT MAX(answered_at) FROM items WHERE learner=?', (r['id'],)).fetchone()[0]
             n = conn.execute('SELECT COUNT(*) FROM items WHERE learner=? AND answered_at IS NOT NULL', (r['id'],)).fetchone()[0]
-            out.append({'id': r['id'], 'name': r['name'], 'created_at': r['created_at'], 'last_activity': last, 'answers': n})
+            door = identity.public(conn, r['id'])
+            shown = door['opened'] or door['simulated']          # a closed profile keeps its activity to itself
+            out.append({'id': r['id'], 'name': r['name'], 'created_at': r['created_at'], 'last_activity': last if shown else None, 'answers': n if shown else None, **door})
     return {'learners': out}
 
 
@@ -603,6 +640,7 @@ def next_item(session_id: str):
         if not has_mm:
             _record_mm(iid, s['learner'], open_item['exercise'], open_item['level'], open_item['skill'], open_item['created_at'],
                        json.loads(open_item['served']))
+        _record_council(iid, s['learner'])
         with connect() as conn:
             response['item']['neural'] = _neural_before(conn, iid)
             response['item']['primary'] = _primary(conn, conn.execute('SELECT * FROM items WHERE id=?', (iid,)).fetchone())
@@ -646,6 +684,7 @@ def next_item(session_id: str):
     # It is stored once (INSERT OR IGNORE on the item id) and then only read: a reload shows the same figure.
     _record_neural(iid, s['learner'], history, exercise, level, ex['skill'], cents, created)
     _record_mm(iid, s['learner'], exercise, level, ex['skill'], created, served)
+    _record_council(iid, s['learner'])
     with connect() as conn:
         response['item']['neural'] = _neural_before(conn, iid)
         response['item']['primary'] = _primary(conn, conn.execute('SELECT * FROM items WHERE id=?', (iid,)).fetchone())
@@ -699,10 +738,14 @@ def answer_item(item_id: str, body: Answer):
         shown = bool(body.estimate_shown) and primary['status'] == 'ok'
         # The EnhancedGRU estimate is no longer displayed: recorded as unexposed. The displayed one (MultimodalGRU) carries the flag.
         conn.execute('UPDATE dl_predictions SET shown_before=0 WHERE item_id=? AND shown_before IS NULL', (item_id,))
-        conn.execute('UPDATE mm_predictions SET shown_before=? WHERE item_id=? AND shown_before IS NULL', (int(shown and primary['source'] == 'multimodal'), item_id))
+        conn.execute('UPDATE mm_predictions SET shown_before=? WHERE item_id=? AND shown_before IS NULL', (int(shown and primary['source'] in ('conseil', 'multimodal')), item_id))
         same = [h['correct'] for h in _history(conn, row['learner']) if h['exercise'] == row['exercise']]
         result['coach'] = coaching.message(item_id, result['correct'], primary, shown, same)
         result['coach']['source'] = primary['source']
+        past, who = _history(conn, row['learner']), conn.execute('SELECT name FROM learners WHERE id=?', (row['learner'],)).fetchone()['name']
+        spoken = [((h['result'] or {}).get('mot') or {}).get('kind') for h in past[-4:]]
+        # A measurement never comments on itself while it runs.
+        result['mot'] = None if row['exercise'] == 'hauteur-seuil' else words.after_answer(item_id, who, row['exercise'], row['level'], result['correct'], result.get('error_key'), body.response_ms, past, answered, spoken)
         prediction = json.loads(row['prediction'])
         result['prediction'] = {'status': prediction['status'], 'p': prediction.get('p'), 'baseline': prediction.get('baseline'),
                                 'n_skill': prediction.get('n_skill'), 'needed': prediction.get('needed')}
@@ -893,6 +936,15 @@ def progress(learner_id: str):
         },
         'next_plan': plan_session(history, 'seance'),
     }
+
+
+@router.get('/learners/{learner_id}/mots')
+def remarks(learner_id: str):
+    """Precise remarks for the home page, each one from this person's own answers."""
+    with connect() as conn:
+        who = _learner(conn, learner_id)
+        history = _history(conn, learner_id)
+    return words.today(who['name'], history, _now(), mastery(history))
 
 
 @router.get('/learners/{learner_id}/timeline')

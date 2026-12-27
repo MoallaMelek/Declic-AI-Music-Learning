@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 import numpy as np
 from fastapi import APIRouter, HTTPException, Query
 
-from . import dl_shadow, learning
+from . import council, dl_shadow, learning
 from . import learning_catalog as cat
 from . import learning_model as elo
 from . import multimodal_predictor as mmp
@@ -85,29 +85,31 @@ def _loss(pairs, i):
     return -sum(math.log(max(p[i], eps)) if p[0] else math.log(max(1-p[i], eps)) for p in pairs)/len(pairs)
 
 
-def replay(history, analyses):
-    """What the network says before each past answer when it is shown only what came before, and what happened."""
+def replay(history, rows):
+    """What the council and the network say before each past answer when shown only what came before, and what happened."""
     if not history:
         return None
-    rows, _ = mmp.build_rows(history, dict(exercise=history[-1]['exercise'], level=history[-1]['level'], skill=history[-1]['skill'], served=None,
-                                           created_at=(datetime.fromisoformat(history[-1]['answered_at'])+timedelta(seconds=1)).isoformat()), analyses)
-    p = _run([_encoded(rows)])[0][:-1]
-    done = []
-    for h, v in zip(history, p):
-        formula = h['prediction'].get('p') if h['prediction'].get('status') == 'ok' else None
-        done.append(dict(p=round(float(v), 4), formula=None if formula is None else round(formula, 4), ok=bool(h['correct']), at=h['answered_at'],
-                         exercise=h['exercise'], level=h['level']))
-    bands = []
-    for low, high in ((0, .2), (.2, .4), (.4, .6), (.6, .8), (.8, 1.01)):
-        inside = [d for d in done if low <= d['p'] < high]
-        if len(inside) >= 8:                      # fewer answers than that would only show luck
-            bands.append(dict(low=low, high=min(high, 1.), n=len(inside), announced=sum(d['p'] for d in inside)/len(inside), real=sum(d['ok'] for d in inside)/len(inside)))
-    pairs = [(d['ok'], d['p'], d['formula']) for d in done if d['formula'] is not None]
+    done = [dict(p=round(r['conseil'], 4), network=r['reseau'], formula=r['formule'], ok=r['correct'], at=h['answered_at'], exercise=h['exercise'], level=h['level'])
+            for h, r in zip(history, rows) if r['conseil'] is not None and r['reseau'] is not None]
+    if not done:
+        return None
+    bands = _bands(done, 'p')
+    pairs = [(d['ok'], d['p'], d['network'], d['formula']) for d in done if d['formula'] is not None]
     compared = None
     if len(pairs) >= 30:
-        compared = dict(n=len(pairs), network=_loss(pairs, 1), formula=_loss(pairs, 2))
-        compared['closer'] = 'network' if compared['network'] < compared['formula'] else 'formula'
-    return dict(n=len(done), bands=bands, compared=compared, last=done[-60:])
+        compared = dict(n=len(pairs), conseil=_loss(pairs, 1), network=_loss(pairs, 2), formula=_loss(pairs, 3))
+    every = [(d['ok'], d['p'], d['network']) for d in done]
+    return dict(n=len(done), bands=bands, network_bands=_bands(done, 'network'), compared=compared, conseil=_loss(every, 1), network=_loss(every, 2),
+                last=[dict(d, network=round(d['network'], 4)) for d in done[-60:]])
+
+
+def _bands(done, key):
+    bands = []
+    for low, high in ((0, .2), (.2, .4), (.4, .6), (.6, .8), (.8, 1.01)):
+        inside = [d for d in done if low <= d[key] < high]
+        if len(inside) >= 8:                      # fewer answers than that would only show luck
+            bands.append(dict(low=low, high=min(high, 1.), n=len(inside), announced=sum(d[key] for d in inside)/len(inside), real=sum(d['ok'] for d in inside)/len(inside)))
+    return bands
 
 
 _cache, _lock = {}, threading.Lock()
@@ -140,14 +142,16 @@ def prevision(learner_id: str):
     tried = {}
     for h in history:
         tried[(h['exercise'], h['level'])] = tried.get((h['exercise'], h['level']), 0)+1
-    grid = [dict(exercise=ex['id'], title=ex['title'], skill=ex['skill'], skill_label=SKILL[ex['skill']], level=lv, p=v, formula=_formula(history, ex, lv),
+    past, group, seen = council.of(learner_id, history, analyses)
+    said = [council.ask(history, group, seen, v, ex['id'], lv, ex['skill'], at.isoformat()) for (ex, lv), v in zip(targets, p)]
+    grid = [dict(exercise=ex['id'], title=ex['title'], skill=ex['skill'], skill_label=SKILL[ex['skill']], level=lv, p=q['p'], network=v, formula=q['voices']['formule'], voices=q['voices'], shares=q['shares'],
                  label=next(x['label'] for x in ex['levels'] if x['level'] == lv), tried=tried.get((ex['id'], lv), 0),
                  mastered=state[(ex['id'], lv)]['status'] == 'maitrise' or bool(state[(ex['id'], lv)].get('covered_by')),
-                 now=(front.get(ex['id']) or {}).get('level') == lv) for (ex, lv), v in zip(targets, p)]
+                 now=(front.get(ex['id']) or {}).get('level') == lv) for (ex, lv), v, q in zip(targets, p, said)]
     plan = [b for b in learning.plan_session(history, 'seance') if b['exercise'] != MEASURE]
     first = plan[0] if plan else dict(exercise='hauteur-comparaison', level=1)
     recent = [a for a in sorted(analyses, key=lambda a: a['at'])][-1:]
-    out = dict(next=dict(exercise=first['exercise'], level=first['level']), grid=grid, replay=replay(history, analyses),
+    out = dict(next=dict(exercise=first['exercise'], level=first['level']), grid=grid, replay=replay(history, past), council=dict(version=council.VERSION, names=council.SAY, weights=group.w, study=council_results()),
                heard=dict(answers=len(history), last_answer=history[-1]['answered_at'] if history else None,
                           coordination=report['coordination'], recording=recent[0]['at'] if recent else None),
                network=dict(parameters=mmp.PARAMETERS, members=len(mmp.SEEDS), version=mmp._state['version'], trained_on='1 000 élèves simulés',
@@ -156,6 +160,20 @@ def prevision(learner_id: str):
     with _lock:
         _cache.clear() if len(_cache) > 40 else None
         _cache[key] = out
+    return out
+
+
+def council_results():
+    """The three evaluations announced in docs/PROTOCOLE-CONSEIL.md, read from their files."""
+    out = []
+    for key, label in (('vrai-eleve', 'Le vrai élève'), ('simulateur-A', 'Élèves simulés neufs'), ('simulateur-B', 'Autre simulateur, jamais vu')):
+        try:
+            d = json.loads((mmp.ART.parent/'conseil'/f'{key}.json').read_text(encoding='utf-8'))
+            v = d['conseil_vs']
+            out.append(dict(id=key, label=label, answers=v['reseau']['n'], learners=d['learners'], network=v['reseau']['b'], conseil=v['reseau']['a'], gain=v['reseau']['gain'], low=v['reseau']['low'], high=v['reseau']['high'],
+                            formula=dict(conseil=v['formule']['a'], formula=v['formule']['b'], low=v['formule']['low'], high=v['formule']['high'], n=v['formule']['n'])))
+        except (OSError, ValueError, KeyError):
+            continue
     return out
 
 
@@ -183,9 +201,14 @@ def senses(learner_id: str, exercise: str, level: int):
     history, analyses = _state_of(learner_id)
     _ready()
     at = learning._now()
-    ask = lambda h, a: chances(h, [(ex, level)], a, at)[0][0]
-    full = ask(history, analyses)
-    return dict(p=full, formula=_formula(history, ex, level), without=dict(history=ask([], analyses), coordination=ask(history, [])))
+    _, group, seen = council.of(learner_id, history, analyses)
+
+    def ask(h, a):
+        network = chances(h, [(ex, level)], a, at)[0][0]
+        q = council.ask(h, group if h else council.Council(), seen if h else {}, network, exercise, level, ex['skill'], at.isoformat())
+        return q['p'], network
+    full, no_history, no_take = ask(history, analyses), ask([], analyses), ask(history, [])
+    return dict(p=full[0], network=full[1], formula=_formula(history, ex, level), without=dict(history=no_history[0], coordination=no_take[0]))
 
 
 @router.get('/learners/{learner_id}/prevision/et-si')
@@ -200,7 +223,19 @@ def what_if(learner_id: str, exercise: str, level: int, suite: str = Query(defau
     rows, _ = mmp.build_rows([*history, *imagined], _target(ex, level, start+timedelta(minutes=len(suite))), analyses)
     network = _run([_encoded(rows)])[0][len(history):]
     formula = [_formula([*history, *imagined[:i]], ex, level) for i in range(len(suite)+1)]
-    return dict(network=[float(v) for v in network], formula=formula)
+    # The council lives each imagined answer too: its voices speak, then the ones that saw it coming gain weight.
+    _, group, seen = council.of(learner_id, history, analyses)
+    joint, mine = council.Council(), {k: list(v) for k, v in seen.items()}
+    joint.w, both = dict(group.w), []
+    known = f'{exercise}@{level}' in mmp._state['vocab']
+    for i in range(len(suite)+1):
+        when = (start+timedelta(minutes=i)).isoformat()
+        q = council.ask([*history, *imagined[:i]], joint, mine, float(network[i]) if known else None, exercise, level, ex['skill'], when)
+        both.append(q['p'])
+        if i < len(suite):
+            joint.hear(q['voices'], imagined[i]['correct'])
+            mine.setdefault((exercise, level), []).append(imagined[i]['correct'])
+    return dict(conseil=both, network=[float(v) for v in network], formula=formula)
 
 
 @router.get('/sessions/{session_id}/pari')
@@ -208,7 +243,7 @@ def bet(session_id: str):
     """After a lesson: how many right answers the network expected, from what it stored before each one, and how many there were."""
     with learning.connect() as conn:
         s = learning._session(conn, session_id)
-        rows = conn.execute("""SELECT m.p, i.correct FROM mm_predictions m JOIN items i ON i.id=m.item_id
+        rows = conn.execute("""SELECT COALESCE(c.p, m.p) AS p, i.correct FROM mm_predictions m JOIN items i ON i.id=m.item_id LEFT JOIN council_predictions c ON c.item_id=i.id
                                WHERE i.session=? AND i.answered_at IS NOT NULL AND i.exercise<>? AND m.status='ok' AND m.computed_at<i.answered_at""", (session_id, MEASURE)).fetchall()
     if s['kind'] == 'evaluation' or len(rows) < 4:
         return dict(n=len(rows), expected=None, got=None)

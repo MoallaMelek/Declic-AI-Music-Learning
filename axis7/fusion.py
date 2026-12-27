@@ -237,6 +237,22 @@ def compute(conn, row):
     return build(_analysis(row), previous, history, analyses)
 
 
+def personal(conn, row):
+    """The personal recommendation of axis7/advice.py for this take, or None: it never blocks the report."""
+    from . import advice
+    try:
+        who = row['learner']
+        past = conn.execute('SELECT attempt, summary FROM coordination_analyses WHERE learner=? AND reference_sha256=? AND created_at<? ORDER BY created_at DESC LIMIT 1',
+                            (who, row['reference_sha256'], row['created_at'])).fetchone()
+        previous = dict(attempt=past['attempt'], median_offset_ms=json.loads(past['summary'])['median_offset_ms']) if past else None
+        take = {'id': row['id'], 'at': row['created_at'], 'notes': json.loads(row['notes'])}
+        name = conn.execute('SELECT name FROM learners WHERE id=?', (who,)).fetchone()['name']
+        return advice.study(take, who, name, learning._history(conn, who, before=row['created_at']), learning.mm_analyses(conn, who), previous=previous)
+    except Exception:
+        logging.getLogger(__name__).warning('Conseil personnel non calculé', exc_info=True)
+        return None
+
+
 def record(analysis_id):
     """Compute and store the report of one analysis. Never blocks or alters the analysis itself."""
     try:
@@ -246,6 +262,7 @@ def record(analysis_id):
                 return None
             report = compute(conn, row)
             report['computed_at'] = learning._iso(learning._now())
+            report['conseil'] = personal(conn, row)
             conn.execute('INSERT OR REPLACE INTO fusion_reports(analysis_id,learner,computed_at,cutoff,version,report) VALUES(?,?,?,?,?,?)',
                          (analysis_id, row['learner'], report['computed_at'], row['created_at'], VERSION,
                           json.dumps(report, ensure_ascii=False)))
