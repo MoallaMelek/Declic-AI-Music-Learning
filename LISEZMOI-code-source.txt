@@ -1,0 +1,13 @@
+CODE SOURCE DE DÉCLIC
+
+Pour utiliser DÉCLIC, ne lance rien ici : les lanceurs sont un dossier plus haut (DECLIC.cmd).
+Ce dossier sert à lire, tester et faire évoluer le code. Git y garde tout l'historique depuis le 9 octobre 2026.
+
+axis7        le serveur, les exercices, les modèles, la prédiction, les analyses
+web          les pages
+deploy       ce qui fabrique et met en ligne DeclicProject (deploy/DeclicProject)
+tests        les tests automatiques
+docs         la documentation, étape par étape
+artifacts    les résultats mesurés et les modèles entraînés
+notebooks    les notebooks d'entraînement et de résultats
+scripts      les scripts d'étude et de contrôle

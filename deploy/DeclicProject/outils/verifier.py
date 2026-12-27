@@ -11,16 +11,24 @@ sys.path.insert(0, str(APP))
 os.environ.update(DO_NOT_TRACK='1', HF_HUB_OFFLINE='1', DECLIC_OMR_ROOT=str(APP/'runtime/producers/omr-original'))
 os.chdir(APP)
 problems = []
+(ROOT/'progres').mkdir(exist_ok=True)
+report = (ROOT/'progres/verification.txt').open('w', encoding='utf8')
+
+
+def tell(text):
+    print(text, flush=True)
+    report.write(text+'\n')
+    report.flush()
 
 
 def step(name, action):
     start = time.monotonic()
     try:
         detail = action()
-        print(f'  ok   {name}  {detail or ""}  ({time.monotonic()-start:.1f} s)', flush=True)
+        tell(f'  ok   {name}  {detail or ""}  ({time.monotonic()-start:.1f} s)')
     except BaseException as exc:
         problems.append(name)
-        print(f'  NON  {name}  {type(exc).__name__}: {exc}', flush=True)
+        tell(f'  NON  {name}  {type(exc).__name__}: {exc}')
 
 
 def where(name):
@@ -53,7 +61,7 @@ def notation():
         where(name)
 
 
-print(f'\n  Python {sys.version.split()[0]}  {sys.executable}\n')
+tell(f'{time.strftime("%Y-%m-%d %H:%M")}\n  Python {sys.version.split()[0]}  {sys.executable}\n')
 for library in ('fastapi', 'uvicorn', 'httpx', 'multipart', 'numpy', 'scipy', 'sklearn', 'pandas', 'torch', 'torchaudio', 'torchvision', 'av', 'cv2',
                 'mediapipe', 'soundfile', 'librosa', 'mido', 'matplotlib', 'PIL', 'yaml', 'pypdfium2'):
     step(library, lambda: where(library))
@@ -61,7 +69,5 @@ step('calcul', inference)
 step('modèles', resources)
 step('partitions', notation)
 step('application', lambda: where('axis7.atelier.worker'))
-print('\n  '+('TOUT EST BON.' if not problems else 'À CORRIGER : '+', '.join(problems))+'\n')
-(ROOT/'progres').mkdir(exist_ok=True)
-(ROOT/'progres/verification.txt').write_text(time.strftime('%Y-%m-%d %H:%M ')+('OK' if not problems else 'NON : '+', '.join(problems))+'\n', encoding='utf8')
+tell('\n  '+('TOUT EST BON.' if not problems else 'À CORRIGER : '+', '.join(problems))+'\n')
 sys.exit(bool(problems))
