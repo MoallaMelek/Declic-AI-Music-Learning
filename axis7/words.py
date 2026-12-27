@@ -236,3 +236,9 @@ def today(name, history, now, mastery=None):
     if s:
         out.append(dict(kind='force', text=f'Ce qui marche le mieux chez toi : {title(s[2])}, {s[3]} sur {s[4]}.'))
     return out[:3]
+
+
+def reason(exc):
+    """The message of an error, without the folders of this computer."""
+    name = getattr(exc, 'filename', None)
+    return f'file not installed: {str(name).replace(chr(92), "/").rsplit("/", 1)[-1]}' if name else str(exc)

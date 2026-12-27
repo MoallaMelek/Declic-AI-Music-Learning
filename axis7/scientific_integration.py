@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel,ConfigDict,Field
 from .data import ROOT
 from . import selected_dl
+from .words import reason
 
 router=APIRouter(prefix='/api/science',tags=['Scientific integration'])
 CONTROL=ROOT/'runtime/coordination';EVIDENCE=ROOT/'artifacts/multimodal/coordination-control-evidence.json'
@@ -37,7 +38,7 @@ def coordination_status():
           'saved_control_max_difference_ms':next(r['max_difference_vs_saved_ms'] for r in ev['inferences'] if r['example']=='original_saved_validation_clip'),
           'inference_endpoint':'/api/science/coordination/control','scientific_superiority':'not established by execution'}
     except (OSError,ValueError,KeyError,TypeError,StopIteration) as exc:
-        return {'status':'unavailable','executable':False,'reason':str(exc),'paired_longitudinal_o08':False}
+        return {'status':'unavailable','executable':False,'reason':reason(exc),'paired_longitudinal_o08':False}
 
 def control_inference():
     status=coordination_status()
@@ -101,7 +102,7 @@ def archive_report(report_id:str):
 def infer_control():
     if not _lock.acquire(blocking=False):raise HTTPException(409,'An inference control is already running')
     try:return control_inference()
-    except (ValueError,OSError,RuntimeError,KeyError) as exc:raise HTTPException(503,str(exc)) from exc
+    except (ValueError,OSError,RuntimeError,KeyError) as exc:raise HTTPException(503,reason(exc)) from exc
     finally:_lock.release()
 
 @router.get('/coordination/audio')
@@ -119,4 +120,4 @@ class CandidateInput(BaseModel):
 @router.post('/selected-dl/forecast')
 def selected_forecast(body:CandidateInput):
     try:return selected_dl.predict(body.source,body.task,body.inputs,body.information_contract)
-    except (ValueError,KeyError,TypeError,RuntimeError,OSError) as exc:raise HTTPException(422,str(exc)) from exc
+    except (ValueError,KeyError,TypeError,RuntimeError,OSError) as exc:raise HTTPException(422,reason(exc)) from exc

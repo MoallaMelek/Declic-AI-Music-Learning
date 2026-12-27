@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse,JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel,Field
 from .data import ROOT
+from .words import reason
 from .schema import Attempt,to_record,MUSIC_SKILLS
 from .inference import TwinEngine,uses_items
 from .contracts import AttemptV2,resolve_event,registry
@@ -29,7 +30,7 @@ def _engine_locked(domain):
     if domain not in ('music-mock','forget-se'):raise HTTPException(404,'Unknown domain')
     if domain not in engines:
         try:engines[domain]=TwinEngine(domain)
-        except FileNotFoundError as e:raise HTTPException(503,str(e)) from e
+        except FileNotFoundError as e:raise HTTPException(503,reason(e)) from e
     e=engines[domain]
     index=ROOT/'artifacts/v2/index.json'
     if index.exists():
