@@ -135,6 +135,12 @@ MXL = '''<?xml version="1.0"?><score-partwise version="3.1"><part-list><score-pa
 
 
 def test_a_score_becomes_its_melody_and_belongs_to_one_learner(client):
+    from axis7 import coordination_service
+    try:
+        coordination_service.read_score('valse.musicxml', MXL.encode())
+    except coordination_service.Refused as exc:
+        if exc.code == 'lecteur_indisponible':
+            pytest.skip('le lecteur MusicXML est livré avec les gros modèles, hors de Git')
     me = client.post('/api/learn/learners', json={'name': 'Essai'}).json()['id']
     other = client.post('/api/learn/learners', json={'name': 'Autre'}).json()['id']
     made = client.post(f'/api/morceaux/{me}?titre=Ma%20valse&tempo=100', content=MXL.encode())

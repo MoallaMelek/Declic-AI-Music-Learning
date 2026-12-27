@@ -48,21 +48,11 @@ jobs:
           python -m pip install -e '.[test,atelier]' --extra-index-url https://download.pytorch.org/whl/cpu
           npm ci
           npx playwright install --with-deps chromium
-      - name: Real HTTP and Chromium with synthetic histories and copied trained tensors
-        env:
-          OMP_NUM_THREADS: '1'
-          MKL_NUM_THREADS: '1'
+      - name: Every page in a real browser, with the real server
         run: npm run test:browser
-      - name: Preserve labeled evidence even on failure
+      - name: Keep screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: phase8-synthetic-integration-real-weights
-          path: |
-            runtime/e2e/results.json
-            runtime/e2e/server.log
-            runtime/e2e/*.png
-            runtime/e2e-learner/results.json
-            runtime/e2e-learner/*.png
-            runtime/e2e-simulation/results.json
-            runtime/e2e-simulation/*.png
+          name: captures
+          path: runtime/e2e-pages/*.png

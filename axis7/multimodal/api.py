@@ -133,8 +133,10 @@ def hanon():
     try:
         r=import_reference(p,provenance='Published Hanon1 notation rendered/encoded symbolically; not OMR',
                            instrument='piano',tempo_verified=True)
-    except (Unavailable,FileNotFoundError) as exc:
+    except Unavailable as exc:
         return {'status':'unavailable','reason':str(exc)}
+    except FileNotFoundError:                              # never the path: it names the computer's folders
+        return {'status':'unavailable','reason':'reference file not installed'}
     return {'status':'symbolic_reference','reference':r.model_dump(mode='json'),'features':score_features(r),
             'coordination_status':_hanon_coordination(),'alignment_status':'audio_to_note_alignment_not_confirmed',
             'native_optical_success':False}
