@@ -10,13 +10,13 @@
 **Une application d’apprentissage de la musique qui écoute, regarde, corrige et prévoit.**<br>
 Elle réunit plus de dix modèles d’IA dans une seule interface, et tout tourne sur ton ordinateur.
 
-![Python](https://img.shields.io/badge/Python-3.12+-8c0c19?logo=python&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-8c0c19?logo=fastapi&logoColor=white)
-![PyTorch](https://img.shields.io/badge/PyTorch-8c0c19?logo=pytorch&logoColor=white)
-![OpenCV](https://img.shields.io/badge/OpenCV-8c0c19?logo=opencv&logoColor=white)
-![MediaPipe](https://img.shields.io/badge/MediaPipe-8c0c19?logo=google&logoColor=white)
-![JavaScript](https://img.shields.io/badge/JavaScript-8c0c19?logo=javascript&logoColor=white)
-![SQLite](https://img.shields.io/badge/SQLite-8c0c19?logo=sqlite&logoColor=white)
+<img src="docs/assets/badges/python-3-12.svg" alt="Python 3.12+">
+<img src="docs/assets/badges/fastapi.svg" alt="FastAPI">
+<img src="docs/assets/badges/pytorch.svg" alt="PyTorch">
+<img src="docs/assets/badges/opencv.svg" alt="OpenCV">
+<img src="docs/assets/badges/mediapipe.svg" alt="MediaPipe">
+<img src="docs/assets/badges/javascript.svg" alt="JavaScript">
+<img src="docs/assets/badges/sqlite.svg" alt="SQLite">
 
 [Fonctionnalités](#fonctionnalités) · [Architecture](#architecture) · [Modèles](#modèles-dia) · [Résultats](#résultats) · [Installation](#installation) · [Documentation](#documentation) · **[English](README.en.md)**
 
