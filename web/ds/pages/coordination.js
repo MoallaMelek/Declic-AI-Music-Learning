@@ -92,11 +92,11 @@
     const head = (title, text) => h('section', {class: 'stagebox on-stage'}, h('div', {class: 'verdict-big'}, h('h2', {text: title}), h('p', {text: `${a.piece} : ${text[0].toLowerCase()}${text.slice(1)}`})));
     if (s.alignment_suspect) return [head('Je n’arrive pas à suivre', 'La vitesse, le départ ou la partie choisie ne correspond sans doute pas à cet enregistrement.'), h('p', {text: 'Vérifie « Vitesse et départ », puis réessaie. Rien n’est compté comme une erreur.'})];
     const share = ok / s.notes, lag = s.median_offset_ms, shifted = share >= .7 && Math.abs(lag) >= s.tolerance_ms, title = shifted ? `Régulier, mais en ${lag > 0 ? 'retard' : 'avance'}.` : share >= .9 ? 'Tu es dans le temps.' : share >= .7 ? 'Presque dans le temps.' : 'Le tempo t’échappe encore.';
-    const lean = ok === s.notes ? null : early > 2 * late && early > 2 ? 'Quand tu te trompes, c’est en jouant trop tôt. Respire et attends le temps.' : late > 2 * early && late > 2 ? 'Quand tu te trompes, c’est en jouant trop tard. Prépare la note suivante un peu avant.' : 'Tes écarts vont dans les deux sens : écoute bien la pulsation.';
+    const lean = shifted ? lag > 0 ? 'Tes notes s’enchaînent bien, mais tout arrive après le temps. Prépare la première note un peu avant.' : 'Tes notes s’enchaînent bien, mais tout arrive avant le temps. Écoute la pulsation avant de partir.' : ok === s.notes ? null : early > 2 * late && early > 2 ? 'Quand tu te trompes, c’est en jouant trop tôt. Respire et attends le temps.' : late > 2 * early && late > 2 ? 'Quand tu te trompes, c’est en jouant trop tard. Prépare la note suivante un peu avant.' : 'Tes écarts vont dans les deux sens : écoute bien la pulsation.';
     const c = a.fusion && a.fusion.conseil, me = {key: null, name: ctx.learner.name, learner: ctx.id};
-    return [head(title, shifted ? `${ok} notes bien espacées sur ${s.notes}, mais l’ensemble arrive ${fmt.num(Math.abs(lag) / 1000, 2)} seconde trop ${lag > 0 ? 'tard' : 'tôt'}.` : `${ok} notes au bon moment sur ${s.notes}.`), c && c.status === 'ok' ? h('section', {class: 'block', 'aria-labelledby': 'toi'}, h('h2', {id: 'toi', text: 'Rien que pour toi'}), DS.people.letter(c)) : null, view(a, st),
+    return [head(title, shifted ? `${ok} notes bien espacées sur ${s.notes}, mais l’ensemble arrive ${fmt.num(Math.abs(lag) / 1000, 2)} seconde trop ${lag > 0 ? 'tard' : 'tôt'}.` : `${ok} notes au bon moment sur ${s.notes}.`), c && c.status === 'ok' ? h('section', {class: 'block', 'aria-labelledby': 'toi'}, h('h2', {id: 'toi', text: 'Rien que pour toi'}), DS.people.letter(c)) : null, view(a, st, shifted),
       h('ul', {class: 'advice'}, lean ? h('li', {}, icon('rhythm'), h('p', {text: lean})) : h('li', {class: 'is-good'}, icon('check'), h('p', {text: 'Aucune note mal placée sur ce passage.'})), h('li', {class: st.range <= 120 ? 'is-good' : null}, icon(st.range <= 120 ? 'check' : 'tap'), h('p', {text: speed(st)})), null),
-      fixes(a, st), DS.foresee.cross(a.fusion, {summary: a.summary}), DS.people.proof({analysis: a.id, members: [me]}), h('p', {}, h('a', {href: '/web/prediction.html#bilan', text: 'Tous tes bilans croisés'})), numbers(a), h('p', {class: 'fine', text: 'C’est une estimation faite par un réseau de neurones : elle peut se tromper sur une note isolée.'})].filter(Boolean);
+      shifted ? null : fixes(a, st), DS.foresee.cross(a.fusion, {summary: a.summary}), DS.people.proof({analysis: a.id, members: [me]}), h('p', {}, h('a', {href: '/web/prediction.html#bilan', text: 'Tous tes enregistrements'})), numbers(a), h('p', {class: 'fine', text: 'C’est une estimation : elle peut se tromper sur une note isolée.'})].filter(Boolean);
   }
   // La vitesse d'ensemble : ce que fait la dérive lente entre le début, le milieu et la fin.
   function speed(st) {
@@ -104,11 +104,11 @@
     const a = st.middle - st.start, b = st.end - st.middle, move = v => v > 60 ? 'tu ralentis' : v < -60 ? 'tu accélères' : 'tu tiens la vitesse';
     return a > 60 && b > 60 ? 'Ta vitesse baisse petit à petit.' : a < -60 && b < -60 ? 'Ta vitesse monte petit à petit.' : Math.abs(a) <= 60 && Math.abs(b) <= 60 ? 'Ta vitesse bouge un peu en cours de route. C’est vivant, mais garde l’oreille sur la pulsation.' : `Au début ${move(a)}, puis ${move(b)}. C’est courant dans une phrase musicale : à toi de voir si tu le voulais.`;
   }
-  function view(a, st) {
+  function view(a, st, shifted) {
     const slot = h('div'), say = h('p', {class: 'fine'}), sets = [['Note par note', st.list, 'Chaque note comparée à celles qui l’entourent.'], ['Avec un métronome', a.notes, 'La même prise face à un métronome qui ne bouge jamais : une vitesse qui respire paraît décalée.']];
     const bar = h('div', {class: 'chips', role: 'group', 'aria-label': 'Comparer'}, sets.map(([t], i) => h('button', {type: 'button', class: 'chip', text: t, onclick: () => show(i)})));
     function show(i) { [...bar.children].forEach((b, k) => b.setAttribute('aria-pressed', String(k === i))); say.textContent = sets[i][2]; slot.replaceChildren(DS.timing(sets[i][1], a.summary.tolerance_ms)); }
-    show(0); return h('div', {class: 'stack'}, h('div', {class: 'cluster'}, bar, say), slot);
+    show(shifted ? 1 : 0); return h('div', {class: 'stack'}, h('div', {class: 'cluster'}, bar, say), slot);
   }
   const bar = m => m ? `Mesure ${m}` : 'Note';
   function fixes(a, st) {

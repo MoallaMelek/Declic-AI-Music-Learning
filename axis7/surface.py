@@ -11,7 +11,7 @@ FILES = ('/web/ds/', '/web/fonts/', '/web/learn/core.js', '/web/learn/audio.js',
          '/web/favicon.svg')
 API = ('/api/learn/', '/api/atelier/', '/api/morceaux/', '/api/coordination/', '/api/ensemble/', '/api/identite/', '/api/conseil/', '/api/exemples')
 EXACT = {'/', '/api/health', '/api/readiness', '/healthz'}
-LAB = ('/web/ds/lab-note.js', '/web/ds/pages/modeles.js', '/web/ds/lab.css', '/api/learn/models')
+LAB = ('/web/ds/lab-note.js', '/web/ds/pages/modeles.js', '/web/ds/pages/conseil.js', '/web/ds/lab.css', '/api/learn/models')
 
 
 def allowed(path):

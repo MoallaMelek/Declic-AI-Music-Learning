@@ -284,22 +284,23 @@
   const NAV = [['home', 'Accueil', '/web/aujourdhui.html', 'today'], ['practice', 'S’entraîner', '/web/pratiquer.html', 'ear'], ['play', 'Morceaux', '/web/jouer.html', 'keys'],
     ['workshop', 'Atelier', '/web/atelier.html', 'staff'], ['prediction', 'Prédiction', '/web/prediction.html', 'foresee'], ['progress', 'Progrès', '/web/progression.html', 'progress']];
   // La page des modèles appartient au laboratoire : elle garde sa navigation, pas celle de l'élève.
-  const LAB = [['l1', 'Vue d’ensemble', '/web/labo.html', 'today'], ['labo', 'Modèles', '/web/modeles.html', 'progress'], ['l2', 'Rejeu O08', '/web/living.html', 'rhythm'], ['l3', 'Multimodal', '/web/multimodal.html', 'staff'], ['l4', 'Simulation', '/web/simulation.html', 'group'], ['l5', 'Temporel', '/web/temporal.html', 'rhythm']];
+  const LAB = [['l1', 'Vue d’ensemble', '/web/labo.html', 'today'], ['labo', 'Modèles', '/web/modeles.html', 'progress'], ['l6', 'Prédiction', '/web/conseil.html', 'foresee'], ['l2', 'Rejeu O08', '/web/living.html', 'rhythm'], ['l3', 'Multimodal', '/web/multimodal.html', 'staff'], ['l4', 'Simulation', '/web/simulation.html', 'group'], ['l5', 'Temporel', '/web/temporal.html', 'rhythm']];
   const link = page => ([key, label, href, ic]) => h('a', {href, class: 'nav-top', 'aria-current': key === page ? 'page' : null}, icon(ic), h('span', {text: label}));
   let main = null, cfg = null, menuOpen = null;
 
   function buildBar(page, immersive) {
+    const lab = LAB.some(x => x[0] === page);
     const nav = h('nav', {class: 'main-nav', 'aria-label': 'Navigation principale'},
-      (page === 'labo' ? LAB : NAV).map(link(page)));
+      (lab ? LAB : NAV).map(link(page)));
     const profileBtn = h('button', {type: 'button', class: 'profile-btn', id: 'profile-btn', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', onclick: toggleMenu},
       h('span', {class: 'avatar', id: 'avatar', 'aria-hidden': 'true', text: '?'}), h('span', {class: 'pname', id: 'pname', text: 'Profil'}), h('span', {class: 'sr-only', text: ', profil et paramètres'}), icon('down'));
     const bar = h('header', {class: 'app-bar'}, h('div', {class: 'app-bar-in'},
-      h('a', {class: 'wordmark', href: page === 'labo' ? '/web/labo.html' : '/web/aujourdhui.html', 'aria-label': page === 'labo' ? 'DÉCLIC, laboratoire' : 'DÉCLIC, accueil', translate: 'no'}, 'DÉCLIC'),
+      h('a', {class: 'wordmark', href: lab ? '/web/labo.html' : '/web/aujourdhui.html', 'aria-label': lab ? 'DÉCLIC, laboratoire' : 'DÉCLIC, accueil', translate: 'no'}, 'DÉCLIC'),
       immersive ? null : nav,
       h('div', {class: 'bar-end'},
         root.DSTheme ? h('button', {type: 'button', class: 'icon-btn', id: 'theme-btn', onclick: () => root.DSTheme.set(root.DSTheme.current() === 'dark' ? 'light' : 'dark')}) : null, profileBtn)));
     const bottom = h('nav', {class: 'bottom-nav', 'aria-label': 'Navigation principale (mobile)'},
-      (page === 'labo' ? LAB.slice(0, 5) : NAV).map(link(page)));
+      (lab ? LAB.slice(0, 5) : NAV).map(link(page)));
     return {bar, bottom};
   }
   function updateProfileButton() {

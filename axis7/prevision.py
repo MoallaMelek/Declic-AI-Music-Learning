@@ -112,6 +112,12 @@ def _bands(done, key):
     return bands
 
 
+def _lately(rows):
+    """The last ten answers to one question, for the plain sentence under the chance."""
+    last = rows[-council.K:]
+    return dict(recent=len(last), right=sum(bool(h['correct']) for h in last), last_at=last[-1]['answered_at'] if last else None)
+
+
 _cache, _lock = {}, threading.Lock()
 
 
@@ -141,11 +147,11 @@ def prevision(learner_id: str):
     state, front = learning.mastery(history), learning.frontier(history)
     tried = {}
     for h in history:
-        tried[(h['exercise'], h['level'])] = tried.get((h['exercise'], h['level']), 0)+1
+        tried.setdefault((h['exercise'], h['level']), []).append(h)
     past, group, seen = council.of(learner_id, history, analyses)
     said = [council.ask(history, group, seen, v, ex['id'], lv, ex['skill'], at.isoformat()) for (ex, lv), v in zip(targets, p)]
     grid = [dict(exercise=ex['id'], title=ex['title'], skill=ex['skill'], skill_label=SKILL[ex['skill']], level=lv, p=q['p'], network=v, formula=q['voices']['formule'], voices=q['voices'], shares=q['shares'],
-                 label=next(x['label'] for x in ex['levels'] if x['level'] == lv), tried=tried.get((ex['id'], lv), 0),
+                 label=next(x['label'] for x in ex['levels'] if x['level'] == lv), tried=len(tried.get((ex['id'], lv), [])), **_lately(tried.get((ex['id'], lv), [])),
                  mastered=state[(ex['id'], lv)]['status'] == 'maitrise' or bool(state[(ex['id'], lv)].get('covered_by')),
                  now=(front.get(ex['id']) or {}).get('level') == lv) for (ex, lv), v, q in zip(targets, p, said)]
     plan = [b for b in learning.plan_session(history, 'seance') if b['exercise'] != MEASURE]

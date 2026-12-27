@@ -26,6 +26,9 @@ L’étude du 9 décembre (0,473 contre 0,531 pour la formule) posait des questi
 
 Refaire le calcul : `python -m axis7.council_study sortie.json session base.sqlite`.
 
+### Où voir tout cela
+Les modèles, leurs poids et ces résultats sont au **laboratoire** (`DECLIC-Labo.cmd`, page « Prédiction »). L’application de l’élève n’en parle jamais : elle donne une chance, la raison en mots simples et quoi faire ensuite. Un test (`test_learner_pages_never_name_a_model`) l’empêche de revenir.
+
 ## 2. Un conseil qui dépend de la personne et du retard
 
 `axis7/advice.py`. Chaque exercice reçoit trois notes entre 0 et 1 :
@@ -41,7 +44,7 @@ Exemple réel, même prise de violon :
 | Ahmed (simulé) | Tape le rythme | Tape le rythme | Quelle est cette note ? |
 | Youssef (simulé) | Garde le tempo | Garde le tempo | Garde le tempo |
 
-La page le recalcule en direct (« Et si c’était quelqu’un d’autre ? »). Les trois coefficients et le lien entre une faute et un exercice sont des **hypothèses pédagogiques**, pas le résultat d’une étude. Les séances du jour restent choisies par les règles et la formule.
+La page le recalcule en direct (« Pourquoi ce conseil, et pas un autre ? », sous le résultat d’une prise). Les trois coefficients et le lien entre une faute et un exercice sont des **hypothèses pédagogiques**, pas le résultat d’une étude. Les séances du jour restent choisies par les règles et la formule.
 
 `axis7/words.py` écrit les messages. Chacun part d’un fait vérifiable (un retard, une mesure, un score, une date) ; sans ce fait, la phrase n’est pas écrite.
 

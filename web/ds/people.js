@@ -76,10 +76,10 @@
     const picks = members.length > 1 ? h('div', {class: 'chips', role: 'group', 'aria-label': 'La prise de'}, members.map(m => h('button', {type: 'button', class: 'chip', text: m.name, onclick: () => start(m)}))) : null;
     const all = h('details', {ontoggle: () => { if (all.open && !table.children.length) grid(); }}, h('summary', {text: 'Comparer tout le monde d’un coup'}), table);
     function start(m) { s.m = m; s.who = own(); s.shift = 0; range.value = 0; base = null; say(); chips.replaceChildren(...options().map(([id, name]) => h('button', {type: 'button', class: 'chip', 'data-who': String(id), text: id && id === own() ? `${name}, le vrai` : name, onclick: () => { s.who = id; show(); }}))); if (picks) [...picks.children].forEach((b, i) => b.setAttribute('aria-pressed', String(members[i] === m))); table.replaceChildren(); all.open = false; show(); }
-    start(members.find(m => m.learner) || members[0]);
-    return h('section', {class: 'block proof', 'aria-labelledby': 'pr'}, h('h2', {id: 'pr', text: 'Et si c’était quelqu’un d’autre ?'}), h('p', {text: 'Ce conseil dépend du parcours et du retard. Vérifie-le : garde la même prise, change la personne ou le moment où elle joue.'}),
+    const inside = h('div', {class: 'stack'}, h('p', {text: 'Ce conseil dépend de ton parcours et du moment où tu joues. Change l’un ou l’autre, et regarde ce qui se passe.'}),
       h('div', {class: 'proof-in'}, picks ? h('div', {class: 'stack'}, h('h3', {text: 'La prise de'}), picks) : null, h('div', {class: 'stack'}, h('h3', {text: 'Avec le parcours de'}), chips), h('div', {class: 'stack'}, h('label', {for: 'pr-shift', class: 'proof-label', text: 'En jouant'}), h('div', {class: 'if-days'}, h('span', {class: 'fine', text: 'plus tôt'}), range, h('span', {class: 'fine', text: 'plus tard'}), read))), out, all,
-      h('p', {class: 'fine', text: 'Règle écrite : la moitié pour ton jeu, 30 % pour ton parcours, 20 % pour viser 70 % de chances. C’est une hypothèse pédagogique, pas le résultat d’une étude. Rien n’est enregistré ici.'}));
+      h('p', {class: 'fine', text: 'Rien n’est enregistré ici.'}));
+    const box = h('details', {class: 'proof', ontoggle: () => { if (box.open && !box.dataset.ready) { box.dataset.ready = '1'; start(members.find(m => m.learner) || members[0]); } }}, h('summary', {text: 'Pourquoi ce conseil, et pas un autre ?'}), inside); return box;
   }
 
   // ---------------------------------------------------------------- les exemples prêts à essayer

@@ -20,7 +20,7 @@
       h('div', {class: 'facts'}, h('div', {}, h('b', {text: n(week.count, 'jour', 'jours')}), h('span', {text: `cette semaine. ${week.say}`}), week.node), gain(n(dates.steps.length, 'étape', 'étapes'), 'franchies aux exercices'), gain(n(dates.days.length, 'jour', 'jours'), 'de pratique en tout'), gain(fmt.num(dates.right.length, 0), 'bonnes réponses')),
       t.attempts.length ? h('section', {class: 'on-stage stagebox', 'aria-labelledby': 'climb'}, h('h2', {id: 'climb', text: 'Le chemin parcouru'}), h('p', {class: 'muted', text: 'Une note par jour de pratique. Plus elle est haute, plus tu as franchi d’étapes. En doré, les jours où tu en as franchi une. Touche-les, ou écoute le tout.'}), viz.climb(t.attempts, p.mastery, {last: 30})) : null,
       marks(base2), h('section', {class: 'block two', 'aria-labelledby': 'cal'}, h('div', {class: 'stack'}, h('h2', {id: 'cal', text: 'Douze semaines de musique'}), h('p', {class: 'muted', text: 'Chaque note est un jour. Pleine : tu as joué. Dorée : une grosse journée, trente réponses ou plus.'}), h('p', {text: `Ton objectif : trois jours par semaine. ${week.say}`})), viz.calendar(t.attempts, shelf.recent))]],
-      ['savoir', 'Ce que tu sais faire', () => t.attempts.length ? [skills(cat, p, t), reach(p), curve(t, p), compare(t), mistakes(p)] : [h('div', {class: 'empty'}, h('p', {text: 'Fais une première leçon : tes points forts apparaîtront ici.'}), h('a', {class: 'btn btn-primary', href: '/web/pratiquer.html', text: 'Voir les exercices'}))]],
+      ['savoir', 'Ce que tu sais faire', () => t.attempts.length ? [skills(cat, p, t), reach(ctx), curve(t, p), compare(t), mistakes(p)] : [h('div', {class: 'empty'}, h('p', {text: 'Fais une première leçon : tes points forts apparaîtront ici.'}), h('a', {class: 'btn btn-primary', href: '/web/pratiquer.html', text: 'Voir les exercices'}))]],
       ['morceaux', 'Tes morceaux', () => [songs(shelf)]], ['seances', 'Historique', () => [sessions(p, t), recordings(takes, solo, group) || (p.sessions.length ? null : h('p', {class: 'muted', text: 'Rien à relire pour l’instant.'}))]]];
     return h('div', {class: 'page'}, head, tabbed(tabs));
   }
@@ -63,15 +63,12 @@
           r.last.length ? viz.answerDots(r.last) : h('span'), h('span', {class: `level-word is-${r.g}`, text: viz.WORD[r.g]}), h('a', {class: 'btn', href: target(r), 'aria-label': `S’entraîner : ${DS.SKILL[r.s.id]}`, text: 'S’entraîner'})); }))));
   }
 
-  /* Ce que DÉCLIC prévoit pour la prochaine question de chaque exercice (estimations du serveur, faites avant chaque réponse).
-     En mots pour tout le monde ; les chiffres sont là pour qui les veut. */
-  function reach(p) {
-    const list = ((p.o08 && p.o08.upcoming) || []).filter(u => u.available && u.status === 'ok' && u.p != null).sort((a, b) => b.p - a.p);
-    if (list.length < 2) return null;
-    const word = v => v >= .7 ? 'Tu devrais y arriver' : v >= .45 ? 'Un bon défi' : 'Encore ambitieux';
-    return h('section', {class: 'block', 'aria-labelledby': 'reach'}, h('h2', {id: 'reach', text: 'À ta portée maintenant'}), h('p', {text: 'D’après tout ce que tu as déjà répondu, voici ce que DÉCLIC attend de ta prochaine tentative.'}),
-      h('ul', {class: 'log'}, list.slice(0, 5).map(u => h('li', {}, h('div', {}, h('div', {}, h('h3', {text: titleOf(u.exercise)}), h('p', {class: 'muted', text: word(u.p)})), h('a', {class: 'btn', href: `${SESSION}?exercise=${encodeURIComponent(u.exercise)}&level=${u.level}`, 'aria-label': `Essayer : ${titleOf(u.exercise)}`, text: 'Essayer'}))))),
-      h('details', {}, h('summary', {text: 'Voir les chiffres'}), h('p', {class: 'fine', text: `Chances de bonne réponse estimées : ${list.slice(0, 5).map(u => `${titleOf(u.exercise)} ${fmt.pct(u.p)}`).join(' ; ')}. C’est l’estimation du modèle de référence, une formule et pas un réseau de neurones. Ce n’est pas une note, et elle ne change pas tes leçons.`})), h('p', {style: 'margin-top:18px'}, h('a', {href: '/web/prediction.html', text: 'Voir toutes tes chances, et ce qu’en dit le réseau'})));
+  /* Ce qui est à portée aujourd'hui, en mots : la même estimation que la page Prédiction, chargée après le reste. */
+  function reach(ctx) {
+    const slot = h('section', {class: 'block', hidden: true, 'aria-labelledby': 'reach'}), word = v => v >= .7 ? 'Tu devrais y arriver' : v >= .45 ? 'Un bon défi' : 'Encore ambitieux';
+    call(`/api/learn/learners/${encodeURIComponent(ctx.id)}/prevision`, {timeout: 60000}).then(d => { const list = d.grid.filter(g => g.now && g.p != null).sort((a, b) => b.p - a.p); if (list.length < 2 || ctx.stale()) return; slot.hidden = false;
+      slot.replaceChildren(h('h2', {id: 'reach', text: 'À ta portée maintenant'}), h('p', {text: 'D’après tout ce que tu as déjà répondu.'}), h('ul', {class: 'log'}, list.slice(0, 5).map(g => h('li', {}, h('div', {}, h('div', {}, h('h3', {text: titleOf(g.exercise)}), h('p', {class: 'muted', text: word(g.p)})), h('a', {class: 'btn', href: `${SESSION}?exercise=${encodeURIComponent(g.exercise)}&level=${g.level}`, 'aria-label': `Essayer : ${titleOf(g.exercise)}`, text: 'Essayer'}))))),
+        h('p', {style: 'margin-top:18px'}, h('a', {href: '/web/prediction.html', text: 'Voir toutes tes chances'}))); }).catch(() => {}); return slot;
   }
 
   const TREND = {up: 'Le progrès est net.', flat: 'Ça se maintient.', down: 'Plus difficile en ce moment. Une révision t’aidera.'};

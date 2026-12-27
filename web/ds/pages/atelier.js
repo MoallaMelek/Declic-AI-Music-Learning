@@ -313,14 +313,13 @@
     const pc = x => Math.round(x * 100) + ' %', ms = x => x == null ? 'non mesuré' : Math.round(x) + ' ms', rows = [];
     if (r.alignment) rows.push(['Décalage médian', ms(r.alignment.median_ms)], ['Dispersion médiane', ms(r.alignment.mad_ms)], ['Notes en plus', r.alignment.extra.length]);
     if (r.comparison?.state === 'compared') rows.push(['Écart médian, avant puis maintenant', `${ms(r.comparison.before_ms)}, ${ms(r.comparison.after_ms)}`]);
-    if (r.coordination) rows.push(['Attaques évaluées par GraphNet', r.coordination.summary.notes], ['Décalage médian GraphNet', ms(r.coordination.summary.median_offset_ms)], [`Attaques à moins de ${r.coordination.summary.tolerance_ms} ms`, pc(r.coordination.summary.within_tolerance)]);
+    if (r.coordination) rows.push(['Attaques évaluées', r.coordination.summary.notes], ['Décalage médian de ces attaques', ms(r.coordination.summary.median_offset_ms)], [`Attaques à moins de ${r.coordination.summary.tolerance_ms} ms`, pc(r.coordination.summary.within_tolerance)]);
     if (r.notation) rows.push(['Tempo écrit', `${Math.round(r.notation.bpm)} à la noire`], ['Mesure', r.notation.meter]);
     if (r.piano) rows.push(['Notes avec main visible', pc(r.piano.coverage)], ['Doigtés retenus', r.piano.confident]);
     if (r.guitar) rows.push(['Images analysées', r.guitar.frames], ['Positions stables', r.guitar.positions.length]);
     if (r.posture) rows.push(['Corps détecté', pc(r.posture.coverage)], ['Calibration', r.posture.calibrated ? 'faite' : 'incomplète']);
-    if (r.posture?.samples.some(s => s.neural)) rows.push(['Avis du réseau, indicatif', [...new Set(r.posture.samples.filter(s => s.neural).map(s => s.neural))].slice(0, 3).join(', ')]);
+    if (r.posture?.samples.some(s => s.neural)) rows.push(['Second avis, indicatif', [...new Set(r.posture.samples.filter(s => s.neural).map(s => s.neural))].slice(0, 3).join(', ')]);
     if (r.elapsed_s) rows.push(['Temps de calcul', `${Math.round(r.elapsed_s)} s`]);
-    if (r.models) rows.push(['Modèles', Object.values(r.models).join(', ')]);
     const labels = {not_visible: 'main masquée', uncertain: 'incertain', likely_appropriate: 'usuel', review_recommended: 'moins courant (avis indicatif, souvent trop sévère)'};
     const table = r.notes?.length ? h('div', {class: 'at-scroll', tabindex: '0', style: 'max-height:340px;overflow:auto', role: 'group', 'aria-label': 'Note par note'}, h('table', {}, h('thead', {}, h('tr', {}, ['Début', 'Note', 'Durée', r.alignment ? 'Écart' : null, r.piano ? 'Doigt' : null, r.piano ? 'Confiance' : null].filter(Boolean).map(x => h('th', {scope: 'col', text: x})))),
       h('tbody', {}, r.notes.slice(0, 400).map(n => h('tr', {}, h('td', {text: `${n.start.toFixed(2)} s`}), h('td', {text: `${nameOf(n.pitch)}${Math.floor(n.pitch / 12) - 1}`}), h('td', {text: `${(n.end - n.start).toFixed(2)} s`}), r.alignment ? h('td', {text: n.delta_ms == null ? 'en plus' : ms(n.delta_ms)}) : null, r.piano ? h('td', {text: n.detector >= .5 ? `${n.finger.replace('L', 'G').replace('R', 'D')}, ${labels[n.verdict] || ''}` : 'non vu'}) : null, r.piano ? h('td', {text: n.detector == null ? '' : pc(n.detector)}) : null))))) : null;
@@ -408,7 +407,7 @@
       return new Promise((ok,no)=>canvas.toBlob(x=>x?ok(x):no(Error('Image illisible.')),'image/jpeg',.92));
     }
     function original(r) {
-      return h('div', {class: 'stack'}, text('Voici ce qu’a repéré le réseau de neurones de l’équipe. Il sert de second regard : la partition au-dessus ne vient pas de lui.'), h('img', {class: 'at-scan', src: 'data:image/jpeg;base64,' + r.preview, alt: 'Symboles repérés par le réseau'}));
+      return h('div', {class: 'stack'}, text('Voici les symboles repérés sur ta page, en second regard. La partition au-dessus ne vient pas d’eux.'), h('img', {class: 'at-scan', src: 'data:image/jpeg;base64,' + r.preview, alt: 'Symboles repérés sur la page'}));
     }
     function scanPage(current){
       const input=h('input',{type:'file',accept:'image/png,image/jpeg,image/webp','aria-label':'Page de musique'});

@@ -43,14 +43,25 @@ def test_profile_switch_invalidates_stale_state_and_is_not_presented_as_authenti
 
 def test_learner_o08_is_never_called_a_neural_network():
     # Real networks are named where they work: reading a page, GraphNet on an audio take. Everywhere the learner's forecast is shown, none is claimed.
-    real=('score-reader.js','coordination.js','ensemble.js','atelier.js','modeles.js')
+    real=('score-reader.js','coordination.js','ensemble.js','atelier.js','modeles.js','conseil.js')
     t='\n'.join(p.read_text(encoding='utf8') for p in (WEB/'ds').rglob('*.js') if p.name not in real).lower()
     for bad in ('neural network','deep learning','intelligence artificielle'):assert bad not in t
     # The reference formula is never called neural; the only network named is the shadow one, always 'expérimental'.
     for m in re.finditer('réseau de neurones',t):
         before,after=t[max(0,m.start()-7):m.start()],t[m.end():m.end()+13]
         assert before=='pas un ' or before.endswith('sans ') or after==' expérimental',t[m.start()-40:m.end()+20]
-    assert 'modèle de référence' in t
+
+def test_learner_pages_never_name_a_model():
+    # A learner wants to know whether they will succeed, not what computed it. Names, networks and losses belong to the laboratory.
+    lab=('modeles.js','conseil.js','lab-note.js','app.js')
+    for p in (WEB/'ds').rglob('*.js'):
+        if p.name in lab: continue
+        t=re.sub(r'/\*.*?\*/','',p.read_text(encoding='utf8'),flags=re.S); t='\n'.join(re.sub(r'(^|\s)//.*$','',l) for l in t.splitlines())
+        for bad in ('MultimodalGRU','EnhancedGRU','GraphNet','réseau de neurones','du réseau','le réseau','modèle de référence','formule de référence','logarithmique','conseil des modèles','simulateur'):
+            assert bad.lower() not in t.lower(),(p.name,bad)
+    from axis7 import surface
+    for path in ('/web/conseil.html','/web/ds/pages/conseil.js','/web/modeles.html'): assert not surface.allowed(path)
+    assert '/web/conseil.html' in (WEB/'labo.html').read_text(encoding='utf8')
 
 def test_old_addresses_lead_to_the_same_content():
     for name,view in MOVED.items():

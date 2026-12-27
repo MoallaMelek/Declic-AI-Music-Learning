@@ -97,6 +97,6 @@
       DS.people.proof({analysis: a.id, members: a.members.map(x => ({key: x.key, name: x.name, learner: x.learner}))}),
       h('details', {}, h('summary', {text: 'Détails pour musiciens'}), h('div', {class: 'stack'}, h('table', {}, h('tbody', {}, [['Notes communes analysées', `${m.common_attacks}${m.common_attacks_expected ? ` sur ${m.common_attacks_expected}` : ''}`], ['Écart typique entre musiciens', `${fmt.num(m.spread_median_ms, 0)} ms`], ['Décalage commun sur la partition', `${fmt.num(m.group_offset_ms, 0)} ms`]].map(([k, v]) => h('tr', {}, h('th', {scope: 'row', text: k}), h('td', {text: v}))))),
         h('div', {class: 'at-scroll'}, h('table', {}, h('thead', {}, h('tr', {}, ['Musicien', 'À moins de 80 ms du métronome', 'Écart médian', 'Dispersion', 'Par rapport aux autres'].map(x => h('th', {scope: 'col', text: x})))), h('tbody', {}, a.members.map(x => h('tr', {}, h('th', {scope: 'row', text: x.name}), h('td', {text: fmt.pct(x.summary.within_tolerance)}), h('td', {text: `${fmt.num(x.summary.median_offset_ms, 0)} ms`}), h('td', {text: `${fmt.num(x.summary.dispersion_ms, 0)} ms`}), h('td', {text: x.relative?.median_ms == null ? '' : `${fmt.num(x.relative.median_ms, 0)} ms`})))))), h('p', {class: 'fine', text: DS.plain(a.conclusion.text)}))),
-      h('p', {class: 'fine', text: 'C’est une estimation faite par un réseau de neurones : elle peut se tromper sur une note isolée.'})];
+      h('p', {class: 'fine', text: 'C’est une estimation : elle peut se tromper sur une note isolée.'})];
   }
 })(window.DS);

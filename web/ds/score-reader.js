@@ -291,7 +291,7 @@ window.ScoreReader = (function () {
         feedback, h('details', {}, h('summary', {text: 'Télécharger pour un logiciel de musique'}), h('div', {class: 'cluster'},
           out('Partition MusicXML', m => save(new Blob([m.xml], {type: 'application/xml'}), '.musicxml')), out('Fichier MIDI', m => save(new Blob([Uint8Array.from(atob(m.midi), c => c.charCodeAt(0))], {type: 'audio/midi'}), '.mid'))))),
       h('details', {}, h('summary', {text: 'Pour les curieux : comment DÉCLIC lit une page'}), h('p', {class: 'at-caption', text: 'Il redresse chaque ligne, compare chaque signe à des formes connues, puis vérifie que les durées remplissent la mesure. Il ne lit pas encore les triolets ni les petites notes. Ton image n’est pas gardée. Dessins des signes : Leipzig, Bravura, Gootville et Leland, licence libre OFL.'}),
-        h('button', {type: 'button', class: 'btn', text: 'Voir ce que repère le réseau de neurones', onclick: detail})), h('button', {type: 'button', class: 'btn', style: 'justify-self:start', text: 'Scanner une autre page', onclick: again}));
+        h('button', {type: 'button', class: 'btn', text: 'Voir les symboles repérés', onclick: detail})), h('button', {type: 'button', class: 'btn', style: 'justify-self:start', text: 'Scanner une autre page', onclick: again}));
     draw();
     return {view, dispose: () => sound.close()};
   }

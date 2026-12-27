@@ -67,8 +67,8 @@
     call(`/api/learn/learners/${encodeURIComponent(ctx.id)}/prevision`, {timeout: 60000}).then(d => {
       const open = d.grid.filter(g => g.now && g.p != null), g = open.sort((a, b) => Math.abs(a.p - .65) - Math.abs(b.p - .65))[0]; if (!g || ctx.stale()) return;
       const arc = DS.foresee.fan({size: 'small'}); slot.hidden = false;
-      slot.replaceChildren(arc.node, h('div', {class: 'stack'}, h('h2', {id: 'odds', text: 'Et si on savait déjà ?'}), h('p', {}, 'Prochain défi : ', h('strong', {text: `« ${titleOf(g.exercise)} », niveau ${g.level}`}), `. Le conseil des modèles te donne ${DS.foresee.outOf(g.p)}.`),
-        h('div', {class: 'cluster'}, h('a', {class: 'btn btn-primary', href: `${SESSION}?exercise=${encodeURIComponent(g.exercise)}&level=${g.level}`, text: 'Lui donner tort ou raison'}), h('a', {class: 'btn', href: '/web/prediction.html', text: 'Voir toutes mes chances'})))); arc.set(g.p);
+      slot.replaceChildren(arc.node, h('div', {class: 'stack'}, h('h2', {id: 'odds', text: 'Et si on savait déjà ?'}), h('p', {}, 'Prochain défi : ', h('strong', {text: `« ${titleOf(g.exercise)} », niveau ${g.level}`}), `. Tu as ${DS.foresee.outOf(g.p)} de réussir.`),
+        h('div', {class: 'cluster'}, h('a', {class: 'btn btn-primary', href: `${SESSION}?exercise=${encodeURIComponent(g.exercise)}&level=${g.level}`, text: 'Essayer maintenant'}), h('a', {class: 'btn', href: '/web/prediction.html', text: 'Voir toutes mes chances'})))); arc.set(g.p);
     }).catch(() => {}); return slot;
   }
 
