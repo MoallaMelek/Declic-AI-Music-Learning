@@ -58,13 +58,13 @@ def test_short_history_and_unknown_questions_get_plain_words_not_figures(env, fr
 
 
 def test_exposure_is_recorded_and_the_message_recalls_only_a_displayed_estimate(env, fresh_state):
-    """The displayed estimate is now the primary one (MultimodalGRU, Elo fallback); EnhancedGRU is recorded as unexposed."""
+    """The displayed estimate is now the primary one (council of models, Elo fallback); EnhancedGRU is recorded as unexposed."""
     client, _, db = env
     learner = new_learner(client)
     sid = targeted(client, learner)
     shown_item, shown = step(client, db, sid, True, shown=True)
     hidden_item, hidden = step(client, db, sid, False, shown=False)
-    assert shown['primary']['source'] == 'multimodal'
+    assert shown['primary']['source'] == 'conseil'
     assert shown['result']['coach']['estimate_used'] and coaching.pct(shown['primary']['p']) in shown['result']['coach']['text']
     assert not hidden['result']['coach']['estimate_used'] and not PCT.search(hidden['result']['coach']['text'])
     with sqlite3.connect(db) as c:

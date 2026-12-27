@@ -197,3 +197,20 @@ def test_progress_is_copied_while_in_use_and_old_copies_leave(tmp_path):
     save_copy(data, kept, keep=3)
     assert len(list(kept.glob('progres-*.sqlite'))) == 3 and not (kept/'en-cours.tmp').exists()
     live.close()
+
+
+def test_the_application_receives_only_the_key_of_a_protected_profile():
+    """The session cookie stops at the door; a kept profile's code cannot be changed from outside."""
+    _, c, code = door(keep=['moi'])
+    enter(c, code)
+    c.cookies.set('declic_ouvert', 'k'*43)
+    seen.clear()
+    c.get('/api/learn/learners')
+    assert [v for k, v in seen[-1]['headers'] if k == b'cookie'] == [b'declic_ouvert='+b'k'*43]
+    c.cookies.set('declic_ouvert', 'trop court')
+    seen.clear()
+    c.get('/api/learn/learners')
+    assert not [v for k, v in seen[-1]['headers'] if k == b'cookie']
+    for verb in ('POST', 'DELETE'):
+        assert c.request(verb, '/api/identite/moi/code', headers={'origin': SITE}).status_code == 403
+        assert c.request(verb, '/api/identite/autre/code', headers={'origin': SITE}).status_code == 200

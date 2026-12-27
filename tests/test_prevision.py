@@ -66,10 +66,11 @@ def test_imagined_answers_go_through_the_real_network(env):
 def test_the_replay_never_sees_what_comes_next(env):
     client, who, _ = practised(env)
     history, analyses = prevision._state_of(who)
-    whole, part = prevision.replay(history, analyses)['last'], prevision.replay(history[:6], analyses)['last']
+    replay = lambda h: prevision.replay(h, prevision.council.voices(h, analyses)[0])['last']
+    whole, part = replay(history), replay(history[:6])
     assert [d['p'] for d in whole[:6]] == pytest.approx([d['p'] for d in part], abs=1e-4)
     turned = [dict(h, correct=not h['correct']) if i == 5 else h for i, h in enumerate(history)]
-    assert prevision.replay(turned, analyses)['last'][5]['p'] == whole[5]['p']
+    assert replay(turned)[5]['p'] == whole[5]['p'] and replay(turned)[5]['network'] == whole[5]['network']
 
 
 def test_a_new_learner_gets_an_honest_answer(env):
@@ -107,7 +108,7 @@ def test_the_bet_of_a_lesson_uses_what_was_stored_before_each_answer(env):
     import sqlite3
     with sqlite3.connect(db) as c:
         sid = c.execute('SELECT id FROM sessions WHERE learner=?', (who,)).fetchone()[0]
-        stored = c.execute("SELECT sum(m.p), count(*), sum(i.correct) FROM mm_predictions m JOIN items i ON i.id=m.item_id WHERE i.session=?", (sid,)).fetchone()
+        stored = c.execute("SELECT sum(m.p), count(*), sum(i.correct) FROM council_predictions m JOIN items i ON i.id=m.item_id WHERE i.session=?", (sid,)).fetchone()
     b = client.get(f'/api/learn/sessions/{sid}/pari').json()
     assert b == dict(n=stored[1], expected=round(stored[0], 2), got=stored[2])
     assert client.get('/api/learn/sessions/absente/pari').status_code == 404

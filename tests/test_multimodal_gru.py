@@ -104,10 +104,10 @@ def test_questions_carry_the_multimodal_estimate_and_fall_back_to_elo(env, monke
     learner = new_learner(client)
     sid = client.post(f'/api/learn/learners/{learner}/sessions', json={'kind': 'ciblee', 'exercise': 'intervalles', 'level': 1}).json()['session']['id']
     item = client.post(f'/api/learn/sessions/{sid}/next').json()['item']
-    assert item['primary']['source'] == 'multimodal' and item['primary']['before']['title'].endswith('MultimodalGRU')
+    assert item['primary']['source'] == 'conseil' and 'conseil des modèles' in item['primary']['before']['title']
     with sqlite3.connect(db) as c:
         stored = c.execute('SELECT p, model FROM mm_predictions WHERE item_id=?', (item['id'],)).fetchone()
-    assert stored[0] == item['primary']['p'] and stored[1].startswith('declic-multimodal-gru')
+    assert stored[0] == item['primary']['voices']['reseau'] and stored[1].startswith('declic-multimodal-gru')
     again = client.post(f'/api/learn/sessions/{sid}/next').json()['item']
     assert again['primary']['p'] == item['primary']['p']
     for k in range(6):

@@ -1,5 +1,7 @@
 # Prédiction et bilan croisé (26 décembre 2026)
 
+**Depuis le 27 décembre**, le chiffre affiché est celui du conseil des modèles, dont le MultimodalGRU est la voix principale : voir `CONSEIL.md`. Ce document décrit le réseau seul, inchangé.
+
 La page **Prédiction** (`/web/prediction.html`) remet au premier plan le travail du 9 décembre : le **MultimodalGRU** final (`c68691e`), le **bilan croisé** et l’intégration des modèles de l’équipe. La refonte du 23 décembre avait gardé les calculs et cessé de les afficher. C’était une erreur.
 
 Aucun entraînement. Aucun poids modifié. Les empreintes des deux réseaux sont vérifiées au chargement.

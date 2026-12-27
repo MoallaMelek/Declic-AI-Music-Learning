@@ -432,7 +432,8 @@ def _neural_before(conn, item_id):
 DECISION_POLICY = {
     'decisions': 'règles pédagogiques (prérequis, frontière, maîtrise) ; estimations de référence : formule Elo',
     'multimodal_decisions': False,
-    'reason': ('MultimodalGRU est la prédiction principale affichée, mais il ne pilote pas les décisions : sur l’historique réel '
+    'personal_advice': 'conseil après une prise (axis7/advice.py) : règle écrite, 20 % du total vient de la probabilité du conseil des modèles',
+    'reason': ('Le conseil des modèles (axis7/council.py) est la prédiction affichée. MultimodalGRU seul ne pilote pas les séances : sur l’historique réel '
                'disponible (365 réponses communes), sa perte logarithmique est 0,639 contre 0,514 pour Elo (IC 95 % de la '
                'différence [+0,047 ; +0,207]) et il surestime fortement certains exercices. Voir artifacts/multimodal-gru/replay-real-history.json.'),
     'switch': 'DECLIC_DECISION_ENGINE=multimodal est refusé tant que cette évaluation n’est pas favorable ; rien à annuler pour revenir à Elo.',
