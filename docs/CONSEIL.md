@@ -4,7 +4,7 @@
 
 `axis7/council.py`. Quatre voix parlent avant chaque question : le MultimodalGRU, le même recalé sur les dix dernières réponses à cette question, les cinq EnhancedGRU, la formule de référence. Après la réponse, celle qui avait vu juste compte plus pour cet élève. C’est une moyenne bayésienne d’experts avec part redistribuée (Herbster et Warmuth, 1998). Aucun poids de réseau ne change.
 
-Méthode et constantes enregistrées dans git (`3da36d4`) **avant** la première évaluation : `PROTOCOLE-CONSEIL.md`.
+Méthode et constantes enregistrées dans git (`5d8eac4`) **avant** la première évaluation : `PROTOCOLE-CONSEIL.md`.
 
 | Jeu de données | Réponses | Réseau seul | Conseil | Gain, intervalle à 95 % |
 |---|---|---|---|---|

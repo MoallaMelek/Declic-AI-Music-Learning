@@ -1,6 +1,6 @@
 # V2 : lancement, vérifications et limites
 
-Branche locale `design/interactive-music-identity` (partie de `ux/learner-redesign` @ `a474cc0`). Rien n'a été poussé ni déployé.
+Branche locale `design/interactive-music-identity` (partie de `ux/learner-redesign` @ `8cb6c63`). Rien n'a été poussé ni déployé.
 
 ## Lancer (PowerShell, sur cette machine)
 ```powershell
@@ -10,7 +10,7 @@ $env:PYTHONPATH='.'
 ```
 Puis ouvrir http://127.0.0.1:8000/. La base utilisée est la copie `runtime\learning.sqlite` de ce dossier, pas la base d'origine.
 
-Revenir à la V1 : branche `ux/learner-redesign`. Version d'avant les refontes : commit `225c53c`, intact.
+Revenir à la V1 : branche `ux/learner-redesign`. Version d'avant les refontes : commit `d95e925`, intact.
 
 ## Vérifié (preuves dans `09-preuves/` du zip)
 - Suite complète : 665 réussis, 1 ignoré, aucun échec (référence V1 : 650 réussis, 1 ignoré).

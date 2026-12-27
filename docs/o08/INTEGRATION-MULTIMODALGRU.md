@@ -1,6 +1,6 @@
 # Intégration du MultimodalGRU (benchmark Kaggle final) dans Pupitre
 
-Branche `multimodal/gru-integration`, partie de `2293f71` (tag `avant-multimodal-2293f71`). Aucun entraînement, aucun nouveau benchmark. Poids d'EnhancedGRU, de GraphNet et de l'OMR inchangés.
+Branche `multimodal/gru-integration`, partie de `9deb0ec` (tag `avant-multimodal-9deb0ec`). Aucun entraînement, aucun nouveau benchmark. Poids d'EnhancedGRU, de GraphNet et de l'OMR inchangés.
 
 ## 1. Ce qui a été inspecté
 
@@ -88,5 +88,5 @@ Sources : `DECLIC_O08_FINAL_RESULTS.zip` (code `benchmark.py`, checkpoints, voca
 ## 8. Lancement et retour arrière
 
 - **Lancer** : ferme toutes les fenêtres DÉCLIC, puis lance `declic-resolution\Lancer VERSION FINALE.cmd`.
-- **Revenir à la version précédente** : `git switch ensemble/jouer-ensemble` (`2293f71`). La table `mm_predictions` ajoutée est ignorée par l'ancienne version. Base sauvegardée : `2026-12-08\backups\avant-multimodal\learning.sqlite`.
+- **Revenir à la version précédente** : `git switch ensemble/jouer-ensemble` (`9deb0ec`). La table `mm_predictions` ajoutée est ignorée par l'ancienne version. Base sauvegardée : `2026-12-08\backups\avant-multimodal\learning.sqlite`.
 - Les fichiers de reproduction Kaggle (`runtime\multimodal-gru-repro\`) ne sont pas versionnés. Le test de reproduction est ignoré s'ils sont absents.

@@ -6,7 +6,7 @@
 $env:PYTHONPATH='.'; python -m uvicorn axis7.server:app --port 8000
 # puis ouvrir http://127.0.0.1:8000/
 ```
-Version de secours instantanée : le commit `225c53c` (branche `academic/multimodal-validation`) reste intact et lançable tel quel.
+Version de secours instantanée : le commit `d95e925` (branche `academic/multimodal-validation`) reste intact et lançable tel quel.
 
 ## Vérifié (voir 17-tests-et-preuves)
 - 38 tests ajoutés (`tests/test_learner_ux.py`) ; suite complète rejouée.
@@ -21,4 +21,4 @@ Version de secours instantanée : le commit `225c53c` (branche `academic/multimo
 - Le type d'exercice « Reproduire un rythme » n'a pas été joué dans l'évaluation de 30 questions (il n'en fait pas partie) ; il est couvert par la séance ciblée uniquement si présent dans les captures.
 - Pas de renommage de profil (le serveur ne le propose pas) ; les profils de test sont reconnus par leur nom (heuristique).
 - Les profils de démonstration utilisés pour les captures sont des copies de base de données ; la base réelle n'a jamais été écrite.
-- Les captures « avant » proviennent du dossier de captures précédent (version 225c53c).
+- Les captures « avant » proviennent du dossier de captures précédent (version d95e925).

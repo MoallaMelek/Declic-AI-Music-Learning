@@ -1,6 +1,6 @@
 # Phase 9 · Refonte UX de DÉCLIC
 
-Branche `phase9/declic-ux-rebirth`, partie de `main` @ `831ca85` (stabilisation Phase 8, durcissement du 17/10 et Phase 8 déjà fusionnés).
+Branche `phase9/declic-ux-rebirth`, partie de `main` @ `bebfeba` (stabilisation Phase 8, durcissement du 17/10 et Phase 8 déjà fusionnés).
 Périmètre : **frontend uniquement**. Aucun modèle, cible, protocole d'évaluation, jeu de données ni contrat d'API n'est modifié.
 
 ## 1. Audit de l'interface existante
@@ -183,7 +183,7 @@ Un agent neuf, sans accès à la conversation de conception, a relu le diff en l
 * Données : les deux fichiers préparés de la machine de livraison (`runtime/musical-demo`, SingPAD et Yousician), lus avec les poids actifs du registre, sans modification.
 * `pytest` avec ces données présentes : **428 réussis**, 2 ignorés (intégration PowerShell, Windows seulement). Le test Phase 8 qui exige les données privées passe.
 * Playwright en mode `real_held_out_data` : **16/16 scénarios**.
-* Machine de livraison : clone principal passé sur `main` (branche locale `latest`, qui suit `origin/main` ; aucun fichier non suivi touché), lancé par double-clic. Le lanceur annonce « DÉCLIC prêt », données privées, 8 parcours par base. Visite manuelle : accueil (« Démonstration prête… parcours réels du jeu de test »), Parcours SingPAD au groupe 8 sur 28 avec révélation (prévu 77,8 %, observé 91,7 %, écart affiché), Laboratoire (modèles servis, génération, révision `b4c5cd0`).
+* Machine de livraison : clone principal passé sur `main` (branche locale `latest`, qui suit `origin/main` ; aucun fichier non suivi touché), lancé par double-clic. Le lanceur annonce « DÉCLIC prêt », données privées, 8 parcours par base. Visite manuelle : accueil (« Démonstration prête… parcours réels du jeu de test »), Parcours SingPAD au groupe 8 sur 28 avec révélation (prévu 77,8 %, observé 91,7 %, écart affiché), Laboratoire (modèles servis, génération, révision `f05129f`).
 * La copie temporaire des données utilisée pour les tests a été supprimée ensuite ; elle n'a jamais été versionnée.
 
 ## 8. Lancer

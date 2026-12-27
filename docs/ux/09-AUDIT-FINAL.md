@@ -1,4 +1,4 @@
-# Audit de Pupitre V2 (commit 4e8ce69, étiquette `pupitre-v2`)
+# Audit de Pupitre V2 (commit 95deb50, étiquette `pupitre-v2`)
 
 Relevé sur l'application lancée avec une copie de la base (profil Melek : 374 réponses, 7 jours de pratique), thème clair, 390 et 1440 px, plus les captures V2 des douze exercices et des bilans.
 Hauteurs mesurées à 390 px : Aujourd'hui 3432, Pratiquer 5226, Compétences 4502, Progression 3615, Historique 3731, Profil 1716 ; laboratoire 9896 avec 92 px de débordement horizontal.

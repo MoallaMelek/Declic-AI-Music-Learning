@@ -1,7 +1,7 @@
 # Codex final review · Phase 8 (fresh read-only session)
 
 Command: `codex exec review -c 'sandbox_mode="read-only"' --base phase7/personalized-musical-learning`
-(custom instructions cannot be combined with `--base` in this CLI version). Reviewed commits 8f85973 and 3b2592f.
+(custom instructions cannot be combined with `--base` in this CLI version). Reviewed commits 2c3535a and b518076.
 
 Codex ran its own backend checks: state/reveal/inspection consistency passed for both sources (32 checks each),
 and confirmed a reveal receipt older than 30 minutes returns 409.

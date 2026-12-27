@@ -21,10 +21,10 @@ Les résultats agrégés sont dans [la synthèse machine](validation/phase8-stab
 
 | Commit | Réalisation |
 |---|---|
-| 2a2ed69 | Identité canonique, validation sur octets cohérents, inférence épinglée, reçus, disponibilité, lanceur et régressions Python |
-| c10419f | Epochs, identité client, agrégations compatibles, copie factuelle, liens et récupération des quatre vues |
-| 64c78ae | CI HTTP/Chromium réelle, fixtures étiquetées, dépendance navigateur verrouillée et nettoyage |
-| bac46e7 | Ancien état de récupération effacé après succès ; régression issue de la première CI |
+| b427270 | Identité canonique, validation sur octets cohérents, inférence épinglée, reçus, disponibilité, lanceur et régressions Python |
+| a293d41 | Epochs, identité client, agrégations compatibles, copie factuelle, liens et récupération des quatre vues |
+| 75c0523 | CI HTTP/Chromium réelle, fixtures étiquetées, dépendance navigateur verrouillée et nettoyage |
+| c6a5ee3 | Ancien état de récupération effacé après succès ; régression issue de la première CI |
 
 La première CI navigateur (38884283670) a échoué sur un vrai défaut de récupération ; le défaut a été corrigé puis le pipeline réussi. La revue indépendante source-only a trouvé deux P2, corrigés avec régressions ; la clôture statique n’a trouvé aucune autre anomalie actionnable dans son périmètre. Codex desktop a écrit et testé ; les sessions Codex CLI étaient fraîches, en lecture seule, sans accès aux données privées.
 

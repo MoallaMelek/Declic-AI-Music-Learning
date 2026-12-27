@@ -1,6 +1,6 @@
 # Pupitre · refonte « Liquid Glass » (branche `design/liquid-glass`)
 
-Refonte visuelle, de composition et d’interaction de l’espace apprenant Pupitre et du Laboratoire. Base : `c68691e`
+Refonte visuelle, de composition et d’interaction de l’espace apprenant Pupitre et du Laboratoire. Base : `35e296f`
 (branche `multimodal/gru-integration`), inchangée et récupérable à tout moment.
 
 Rien n’est modifié dans le backend, les API, la base, les modèles (MultimodalGRU, EnhancedGRU, GraphNet), les poids,
@@ -50,7 +50,7 @@ sert de motif discret dans les zones d’accueil.
 
 ## Performance
 
-Mesuré le 9 décembre 2026 avec Edge headless (CDP), 1440 × 900, même base de test, version stable (`c68691e`, port 8796)
+Mesuré le 9 décembre 2026 avec Edge headless (CDP), 1440 × 900, même base de test, version stable (`35e296f`, port 8796)
 contre cette branche (port 8795). Pour chaque page, médiane de deux mesures après un chargement de chauffe.
 « Prête » : délai jusqu’à l’affichage des données de la page. « load » : fin du chargement du document.
 
@@ -83,7 +83,7 @@ c’est à vérifier sur la machine de démonstration.
 |---|---|
 | `pytest` (suite complète) | 760 réussis, 1 ignoré (identique à la version stable ; dont les tests du rejeu vivant, après correction de `living.html`) |
 | Empreintes SHA-256 des points de contrôle, poids et bases (1 056 fichiers) | identiques avant / après |
-| Fichiers modifiés depuis `c68691e` | uniquement `web/` et `docs/` ; seul script de page touché : `web/ds/pages/modeles.js` |
+| Fichiers modifiés depuis `35e296f` | uniquement `web/` et `docs/` ; seul script de page touché : `web/ds/pages/modeles.js` |
 | Parcours fonctionnel (Edge headless, base de test isolée) | 11 pages apprenant et Laboratoire démarrent sans erreur JS ; menu profil, dialogue de création ouvert puis annulé ; bascule clair / sombre ; visionneuse de figures (14 vignettes, image chargée, fermeture) ; sections synthétique et réelle présentes |
 | Séance | estimation MultimodalGRU affichée **avant** la réponse (43 %, 4 modalités indiquées) ; réponse au clavier → correction « Pas encore… 2 notes justes sur 3 » et message du coach |
 | Captures | 12 pages × bureau / mobile × clair / sombre dans `docs/assets/liquid-glass/` (`before-*` = version stable, `after-*` = cette branche, `overview-desktop.png` = planche) |
@@ -99,8 +99,8 @@ git switch design/liquid-glass
 ## Revenir à la version stable
 
 ```powershell
-git switch multimodal/gru-integration   # c68691e, inchangée
+git switch multimodal/gru-integration   # 35e296f, inchangée
 ```
 
 Sur cette branche, retirer les balises `glass.css`, `glass-pages.css` et `glass-lab.css` des pages rend l’ancienne
-apparence (sauf `modeles.js`, à restaurer depuis `c68691e`).
+apparence (sauf `modeles.js`, à restaurer depuis `35e296f`).

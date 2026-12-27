@@ -1,6 +1,6 @@
 # DÉCLIC · Expérience apprenant O08 : résumé, preuves, limites
 
-Branche `experience/o08-learner`, partie de `bb1d8b5` (tag `avant-experience-bb1d8b5`). Aucun entraînement, aucun benchmark, aucun nouveau dataset. Aucun push.
+Branche `experience/o08-learner`, partie de `97b97b8` (tag `avant-experience-97b97b8`). Aucun entraînement, aucun benchmark, aucun nouveau dataset. Aucun push.
 
 ## 1. Résumé exécutif
 

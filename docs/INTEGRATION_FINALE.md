@@ -1,6 +1,6 @@
 # Version unifiée pour la validation
 
-Référence produit : `design/product-perfection`, `913cde8`. Implémentation et vérification de l'intégration : Codex, sans sous-agent. La transmission de Claude (`docs/ux/12-TRANSMISSION-WORK.md`), la passe de perfectionnement et la passation multimodale ont été lues avant intervention. Aucune nouvelle revue par Claude n'est revendiquée.
+Référence produit : `design/product-perfection`, `3b22110`. Implémentation et vérification de l'intégration : Codex, sans sous-agent. La transmission de Claude (`docs/ux/12-TRANSMISSION-WORK.md`), la passe de perfectionnement et la passation multimodale ont été lues avant intervention. Aucune nouvelle revue par Claude n'est revendiquée.
 
 ## Démarrer
 

@@ -1,6 +1,6 @@
 # DÉCLIC · soutenance du 14 décembre 2026
 
-Cette version locale poursuit la branche `integration/atelier-pupitre` après `849ce95`. Le [guide de l’Atelier](ATELIER.md), la [fiche violon](VIOLON.md) et les expériences O08 sont conservés. Les vérifications ci-dessous complètent les mesures initiales. Les références à un composant absent dans les anciens comptes rendus décrivent la version testée à l’époque.
+Cette version locale poursuit la branche `integration/atelier-pupitre` après `ca1fe3e`. Le [guide de l’Atelier](ATELIER.md), la [fiche violon](VIOLON.md) et les expériences O08 sont conservés. Les vérifications ci-dessous complètent les mesures initiales. Les références à un composant absent dans les anciens comptes rendus décrivent la version testée à l’époque.
 
 ## Démonstration en six minutes
 

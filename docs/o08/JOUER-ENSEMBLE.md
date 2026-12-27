@@ -1,6 +1,6 @@
 # Jouer ensemble : analyse collective à partir du réseau de coordination
 
-Branche `ensemble/jouer-ensemble`, partie de `4c3e3d1` (tag `avant-ensemble-4c3e3d1`). Aucun entraînement ; poids de GraphNet et d'EnhancedGRU inchangés (empreintes avant/après dans `artifacts/ensemble/`).
+Branche `ensemble/jouer-ensemble`, partie de `0eaf63d` (tag `avant-ensemble-0eaf63d`). Aucun entraînement ; poids de GraphNet et d'EnhancedGRU inchangés (empreintes avant/après dans `artifacts/ensemble/`).
 
 ## 1. Le travail original, relu là où c'était utile
 
@@ -81,4 +81,4 @@ Le réseau est comparé aux **mêmes calculs faits sur les annotations humaines*
 ## 5. Lancement et retour arrière
 
 - **Lancer** : `declic-resolution\Lancer VERSION FINALE.cmd`. Ferme d'abord les anciennes fenêtres DÉCLIC (instances sur les ports 8000 et 8001) pour charger le nouveau code.
-- **Revenir à la version précédente** : `git switch experience/o08-learner`, qui contient `4c3e3d1` (tag `avant-ensemble-4c3e3d1`). La table `ensemble_analyses` ajoutée à la base est ignorée par l'ancienne version. Base sauvegardée avant cette mission : `2026-12-08\backups\avant-ensemble\learning.sqlite`.
+- **Revenir à la version précédente** : `git switch experience/o08-learner`, qui contient `0eaf63d` (tag `avant-ensemble-0eaf63d`). La table `ensemble_analyses` ajoutée à la base est ignorée par l'ancienne version. Base sauvegardée avant cette mission : `2026-12-08\backups\avant-ensemble\learning.sqlite`.

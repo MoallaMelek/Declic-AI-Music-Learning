@@ -5,7 +5,7 @@ Rédigé par Claude. Un seul auteur, aucun sous-agent, aucune dépense, aucun en
 ## État de départ vérifié
 - 114/114 empreintes de `transfer-20261222` valides (le manifeste est en CRLF, à normaliser avant `sha256sum -c`).
 - Neuf fichiers OMR en attente identiques entre `transfer-20261222/pending` et ce dépôt.
-- Original `pupitre` propre à 82b57a8, bases `learning.sqlite` 28814117… et `events.sqlite` c3ada678… inchangées.
+- Original `pupitre` propre à 2576b66, bases `learning.sqlite` 28814117… et `events.sqlite` c3ada678… inchangées.
 - `cf18.exe` est octet pour octet le cloudflared officiel 2026.12.2 (empreinte publiée par GitHub).
 
 ## Environnement de travail

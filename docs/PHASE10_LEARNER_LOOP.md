@@ -117,10 +117,10 @@ Les réponses du « learner » scripté sont lues dans la base de test : ce sont
 
 Faite le 28/10/2026, vers 3 h du matin, sur le PC de Melek (Windows) :
 - dans le navigateur intégré de l'app Claude ;
-- version `main` 8cd6e3c, avec les vraies données de recherche (`private_research_data`, prêt) ;
-- serveur redémarré par **Redemarrer DECLIC**. Le script a arrêté l'ancien serveur (révision b4c5cd0), et seulement lui.
+- version `main` 0bafeea, avec les vraies données de recherche (`private_research_data`, prêt) ;
+- serveur redémarré par **Redemarrer DECLIC**. Le script a arrêté l'ancien serveur (révision f05129f), et seulement lui.
 
-À la demande de Melek, le profil de test a ensuite été renommé « Melek ». Ses 42 réponses, données pour la plupart par le script, restent donc dans son historique. Le PC a été mis à jour sur `main` b2eefe0 (corrections de la PR #11) et relancé par **Redemarrer DECLIC**. Résultat vérifié ensuite : aucun point fort, et « rythme » et « lecture » classés à travailler, conformément à la nouvelle règle.
+À la demande de Melek, le profil de test a ensuite été renommé « Melek ». Ses 42 réponses, données pour la plupart par le script, restent donc dans son historique. Le PC a été mis à jour sur `main` 4771864 (corrections de la PR #11) et relancé par **Redemarrer DECLIC**. Résultat vérifié ensuite : aucun point fort, et « rythme » et « lecture » classés à travailler, conformément à la nouvelle règle.
 
 | Étape du critère d'acceptation | Résultat observé sur le PC |
 |---|---|

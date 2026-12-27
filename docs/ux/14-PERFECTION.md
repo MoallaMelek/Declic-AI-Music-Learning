@@ -1,4 +1,4 @@
-# Passe de perfectionnement (branche `design/product-perfection`, base `e1141e1`)
+# Passe de perfectionnement (branche `design/product-perfection`, base `f752f50`)
 
 ## Données incohérentes : causes et corrections
 
