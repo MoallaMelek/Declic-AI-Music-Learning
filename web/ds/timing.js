@@ -20,7 +20,7 @@
   DS.timing = (notes, tolerance) => {
     const word = v => v < -tolerance ? 'trop tôt' : v > tolerance ? 'trop tard' : 'au bon moment';
     return h('div', {class: 'timing on-stage stagebox', role: 'img', 'aria-label': notes.map(n => `${nameOf(n.midi)} ${word(n.offset_ms)}`).join(', ')}, h('div', {class: 'timing-words', 'aria-hidden': 'true'}, h('span', {text: 'Trop tôt'}), h('span', {text: 'Au bon moment'}), h('span', {text: 'Trop tard'})),
-      h('div', {class: 'timing-scroll', tabindex: '0', 'aria-hidden': 'true'}, h('div', {class: 'timing-in'}, notes.map(n => { const v = Math.max(-1, Math.min(1, n.offset_ms / (tolerance * 3))); return h('i', {class: Math.abs(n.offset_ms) <= tolerance ? null : 'is-off', style: `${dye(n.midi)};--v:${v}`, title: `${nameOf(n.midi)} : ${word(n.offset_ms)}`}, nameOf(n.midi)); }))));
+      h('div', {class: 'timing-scroll', tabindex: '0', role: 'img', 'aria-label': 'La frise de tes notes, du début à la fin'}, h('div', {class: 'timing-in'}, notes.map(n => { const v = Math.max(-1, Math.min(1, n.offset_ms / (tolerance * 3))); return h('i', {class: Math.abs(n.offset_ms) <= tolerance ? null : 'is-off', style: `${dye(n.midi)};--v:${v}`, title: `${nameOf(n.midi)} : ${word(n.offset_ms)}`}, nameOf(n.midi)); }))));
   };
   // Le premier son d'un enregistrement : évite de demander à quelqu'un de le chercher.
   DS.firstSound = async file => {

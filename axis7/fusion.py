@@ -242,8 +242,8 @@ def personal(conn, row):
     from . import advice
     try:
         who = row['learner']
-        past = conn.execute('SELECT attempt, summary FROM coordination_analyses WHERE learner=? AND reference_sha256=? AND created_at<? ORDER BY created_at DESC LIMIT 1',
-                            (who, row['reference_sha256'], row['created_at'])).fetchone()
+        past = conn.execute('SELECT attempt, summary FROM coordination_analyses WHERE learner=? AND reference_sha256=? AND instrument=? AND piece=? AND created_at<? ORDER BY created_at DESC LIMIT 1',
+                            (who, row['reference_sha256'], row['instrument'], row['piece'], row['created_at'])).fetchone()
         previous = dict(attempt=past['attempt'], median_offset_ms=json.loads(past['summary'])['median_offset_ms']) if past else None
         take = {'id': row['id'], 'at': row['created_at'], 'notes': json.loads(row['notes'])}
         name = conn.execute('SELECT name FROM learners WHERE id=?', (who,)).fetchone()['name']

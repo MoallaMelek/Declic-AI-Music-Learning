@@ -47,10 +47,11 @@ def main():
     p.add_argument('--runtime-source', type=Path)
     p.add_argument('--port', type=int)
     p.add_argument('--no-browser', action='store_true')
+    p.add_argument('--oublier-code', metavar='PRENOM', help='forgotten personal code: remove it, on this computer only')
     a = p.parse_args()
     port = a.port or PORT[a.labo]
     address = f'http://127.0.0.1:{port}/'
-    if answers(port):
+    if answers(port) and not a.oublier_code:
         print('DÉCLIC est déjà ouvert :', address)
         a.no_browser or webbrowser.open(address)
         return
@@ -75,8 +76,18 @@ def main():
                       OPENBLAS_NUM_THREADS='1')
     os.environ.pop('DECLIC_ALLOWED_HOSTS', None)
     os.chdir(ROOT)
+    if a.oublier_code:
+        from axis7 import identity
+        print(identity.reset(a.oublier_code))
+        return
     import uvicorn
+    from axis7 import simulated
     from axis7.server import app
+    if not a.labo and (data/'learning.sqlite').is_file() and simulated.pending():
+        online.save_copy(data, home/'sauvegardes')          # the progress as it was, before anything is added next to it
+    added = simulated.safely()
+    if added:
+        print('Profils simulés ajoutés :', ', '.join(added), flush=True)
     server = uvicorn.Server(uvicorn.Config(app, access_log=False, server_header=False, log_level='warning', limit_concurrency=64, timeout_graceful_shutdown=4))
 
     def ready():

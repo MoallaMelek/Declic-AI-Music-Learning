@@ -39,9 +39,9 @@
   function bet(b) {
     if (!b || b.expected == null) return [];
     const want = Math.round(b.expected), gap = b.got - want, row = (label, n, c) => h('div', {class: `bet-row ${c}`}, h('span', {text: label}), h('span', {class: 'bet-keys', 'aria-hidden': 'true'}, Array.from({length: b.n}, (_, i) => h('i', {class: i < n ? 'on' : null}))), h('b', {text: `${n} sur ${b.n}`}));
-    return [h('h2', {id: 'b-bet', text: gap >= 2 ? 'Tu as fait mentir le réseau' : gap <= -2 ? 'Le réseau te voyait plus haut' : 'Le réseau avait vu juste'}),
-      row('Il attendait', want, 'is-said'), row('Tu as réussi', b.got, 'is-real'),
-      h('p', {class: 'muted', text: gap >= 2 ? 'Tu as fait mieux que prévu. Il tiendra compte de ces réponses pour la suite.' : gap <= -2 ? 'Il s’est montré trop optimiste cette fois. Ce n’est pas une note : c’est lui qui s’est trompé.' : 'Ses prédictions, faites avant chaque réponse, collent à ce que tu as joué.'}), h('p', {}, h('a', {href: '/web/prediction.html', text: 'Voir ce qu’il prévoit maintenant'}))];
+    return [h('h2', {id: 'b-bet', text: gap >= 2 ? 'Tu as fait mentir la prédiction' : gap <= -2 ? 'La prédiction te voyait plus haut' : 'La prédiction avait vu juste'}),
+      row('Attendu', want, 'is-said'), row('Tu as réussi', b.got, 'is-real'),
+      h('p', {class: 'muted', text: gap >= 2 ? 'Tu as fait mieux que prévu. La suite en tiendra compte.' : gap <= -2 ? 'La prédiction était trop optimiste cette fois. Ce n’est pas une note : c’est elle qui s’est trompée.' : 'Les prédictions, faites avant chaque réponse, collent à ce que tu as joué.'}), h('p', {}, h('a', {href: '/web/prediction.html', text: 'Voir ce qui est prévu maintenant'}))];
   }
 
   // ---------------------------------------------------------------- le bilan croisé
@@ -63,13 +63,13 @@
   /* summary : la mesure de la prise ; mates : vrai pour un musicien d'un groupe. */
   function cross(report, {summary = null, title = null} = {}) {
     const f = report && report.focus; if (!f) return null;
-    const [head, what, how] = FOCUS[f.code] || [f.label, f.explanation || '', ''], rec = report.recommendation, mm = rec && rec.multimodal, s = report.score, m = report.modalities || {}, answers = (m.historique_pupitre || {}).answers, tries = (m.essais_precedents || {}).count, t = report.trend;
+    const [head, what, how] = FOCUS[f.code] || [f.label, f.explanation || '', ''], mine = report.conseil && report.conseil.status === 'ok' ? report.conseil.choice : null, rec = mine || report.recommendation, mm = mine ? {status: mine.p == null ? 'vide' : 'ok', p: mine.p} : rec && rec.multimodal, s = report.score, m = report.modalities || {}, answers = (m.historique_pupitre || {}).answers, tries = (m.essais_precedents || {}).count, t = report.trend;
     const seen = summary || {}, rows = [
       ['staff', 'La partition', s ? `${s.notes} notes, dont ${count(s.demanding.rapides, ...CAT.rapides.slice(1))}, ${count(s.demanding.sauts, ...CAT.sauts.slice(1))} et ${count(s.demanding.reprises, ...CAT.reprises.slice(1))}.` : 'Elle dit où sont les passages difficiles.'],
       ['rhythm', 'Ton jeu', seen.notes ? `Face à un métronome strict : ${Math.round(seen.within_tolerance * 100)} % des notes au bon moment, ${seen.early} trop tôt, ${seen.late} trop tard.` : 'Il dit où le temps t’échappe.'],
       ['progress', 'Ton parcours', answers != null ? `${count(answers, 'réponse', 'réponses')} aux exercices. ${tries ? `${count(tries, 'essai', 'essais')} avant celui-ci.` : 'Premier essai sur ce morceau.'}` : 'Il dit d’où tu pars.']];
     const cats = (report.cross || []).filter(c => c.mean_abs_ms != null), top = Math.max(1, ...cats.flatMap(c => [c.mean_abs_ms, c.others_mean_abs_ms]));
-    const effect = mm && mm.status === 'ok' ? mm.without_this_analysis != null && Math.abs(mm.p - mm.without_this_analysis) >= .005 ? `Sans cette prise, le réseau aurait dit ${fmt.pct(mm.without_this_analysis)}.` : ((mm.modalities || {}).coordination || {}).available ? 'Cette prise ne change presque pas son estimation.' : 'Cette prise ne change pas son estimation : elle sort de ce que le réseau sait lire.' : null;
+    const effect = mine ? 'Le conseil des modèles en tient compte.' : mm && mm.status === 'ok' ? mm.without_this_analysis != null && Math.abs(mm.p - mm.without_this_analysis) >= .005 ? `Sans cette prise, le réseau aurait dit ${fmt.pct(mm.without_this_analysis)}.` : ((mm.modalities || {}).coordination || {}).available ? 'Cette prise ne change presque pas son estimation.' : 'Cette prise ne change pas son estimation : elle sort de ce que le réseau sait lire.' : null;
     return h('section', {class: 'on-stage stagebox stack bilan', 'aria-label': 'Bilan croisé'}, h('div', {class: 'bilan-head'}, h('h2', {text: title || 'Ton bilan croisé'}), h('p', {class: 'muted', text: 'Trois regards sur la même prise, réunis en un seul conseil.'})),
       h('div', {class: 'bilan-body'}, strands(rows), h('div', {class: 'bilan-out'}, h('h3', {text: head}), h('p', {text: what}), how ? h('p', {text: how}) : null,
         rec ? h('div', {class: 'bilan-do'}, h('p', {}, 'À travailler : ', h('strong', {text: `« ${titleOf(rec.exercise)} », niveau ${rec.level}.`})), mm && mm.status === 'ok' ? h('p', {}, h('b', {class: 'bilan-p', text: fmt.pct(mm.p)}), ` de chances de réussir cet exercice. ${effect}`) : null, h('a', {class: 'btn btn-primary', href: rec.href, text: 'Travailler ce point'})) : null)),

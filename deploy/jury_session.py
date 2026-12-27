@@ -162,7 +162,12 @@ class JurySession:
             return await give(JSONResponse({'detail': 'Ce profil est protégé en ligne. Il se supprime uniquement sur l’ordinateur de son propriétaire.'}, 403, headers=LOGIN_HEADERS))
         if path == '/':
             return await give(RedirectResponse('/web/aujourdhui.html', 303, headers=LOGIN_HEADERS))
+        if req.method in ('POST', 'DELETE') and path.startswith('/api/identite/') and path.rstrip('/').endswith('/code') and path.split('/')[3] in self.keep:
+            return await give(JSONResponse({'detail': 'Le code de ce profil se change uniquement sur l’ordinateur de son propriétaire.'}, 403, headers=LOGIN_HEADERS))
         headers = [(k, v) for k, v in scope['headers'] if k not in (b'authorization', b'cookie') and not k.startswith(b'cf-')]
+        # The session cookie stays here. The application only receives its own key, the one that opens a protected profile.
+        if re.fullmatch(r'[\w-]{20,64}', req.cookies.get('declic_ouvert', '')):
+            headers.append((b'cookie', b'declic_ouvert='+req.cookies['declic_ouvert'].encode()))
 
         async def secured(event):
             if event['type'] == 'http.response.start':

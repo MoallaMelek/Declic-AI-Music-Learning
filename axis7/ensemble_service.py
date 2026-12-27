@@ -355,7 +355,7 @@ def record(body):
     events, metrics, relative = aggregate(members, expected_common)
     labels = {m['key']: m['label'] for m in members}
     concl = conclusion(metrics, relative, labels)
-    created = learning._iso(learning._now())
+    created, aid = learning._iso(learning._now()), 'ens-' + uuid.uuid4().hex[:16]
     bilans = {}
     with learning.connect() as conn:
         for m in members:
@@ -365,7 +365,7 @@ def record(body):
                    [{'id': m['key'], 'at': created, 'offsets': [n['offset_ms'] for n in m['notes']], 'source': 'collective (ta piste seulement)'}]) if m['learner'] else []
             bilans[m['key']] = member_bilan(m, history, bool(m['learner']), relative, created, own)
             name = conn.execute('SELECT name FROM learners WHERE id=?', (m['learner'],)).fetchone()['name'] if m['learner'] else m['name']
-            take = {'id': m['key'], 'at': created, 'notes': m['notes'], 'relative': relative.get(m['key'])}
+            take = {'id': f"{aid}:{m['key']}", 'at': created, 'notes': m['notes'], 'relative': relative.get(m['key'])}
             bilans[m['key']]['conseil'] = advice.study(take, m['learner'], name, history, own)
     for m in members:
         m['relative'] = relative.get(m['key'])
@@ -375,7 +375,6 @@ def record(body):
     reference = {'name': body.reference_name, 'sha256': hashlib.sha256(data).hexdigest(), 'tempo_bpm': body.tempo_bpm,
                  'start_s': body.start_s, 'clock': 'une seule horloge : la première note du morceau (parties choisies) à start_s, même tempo pour tous',
                  'reader': 'lecteur symbolique natif de la contribution OMR (MusicXML/MIDI)', 'title': score.get('title')}
-    aid = 'ens-' + uuid.uuid4().hex[:16]
     with learning.connect(write=True) as conn:
         _ensure(conn)
         attempt = conn.execute('SELECT COUNT(*) FROM ensemble_analyses WHERE owner=? AND reference_sha256=?',
@@ -405,7 +404,7 @@ def _public(conn, row, detail=False):
                 identity.forget(b)
     out = {'id': row['id'], 'created_at': row['created_at'], 'piece': row['piece'], 'size': row['size'], 'attempt': row['attempt'],
            'reference': json.loads(row['reference']), 'metrics': json.loads(row['metrics']), 'conclusion': report['conclusion'],
-           'members': [{k: v for k, v in m.items() if detail or k != 'notes'} for m in members], 'model_sha256': row['model_sha256'],
+           'members': [{k: v for k, v in m.items() if k != 'accord' and (detail or k != 'notes')} for m in members], 'model_sha256': row['model_sha256'],
            'schema': row['schema']}
     if detail:
         out['events'] = json.loads(row['events'])

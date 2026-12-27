@@ -66,6 +66,19 @@ def strength(history, avoid=()):
     return max(good) if good else None
 
 
+# Why this exercise repairs this fault: a teaching hypothesis, said in one plain sentence.
+WHY = {('retard', 'pulsation'): 'Quand la pulsation est dans ta tête, la note suivante est prête à temps.', ('retard', 'lecture'): 'On arrive souvent en retard parce qu’on découvre la note au dernier moment.',
+       ('retard', 'rythme-echo'): 'Reproduire un rythme entraîne tes gestes à partir à l’heure.', ('avance', 'rythme-echo'): 'Reproduire des durées exactes apprend à attendre.',
+       ('avance', 'pulsation'): 'Tenir une pulsation apprend à laisser chaque note durer.', ('avance', 'rythmes'): 'Comparer deux rythmes aide à sentir une note coupée trop court.',
+       ('regularite', 'pulsation'): 'Une pulsation régulière est le meilleur point de départ.', ('regularite', 'rythme-echo'): 'Reproduire un rythme court stabilise ta vitesse.',
+       ('regularite', 'rythmes'): 'Entendre une petite différence de rythme aide à garder sa vitesse.', ('reprises', 'rythme-echo'): 'Compter les silences d’un rythme aide à revenir au bon moment.',
+       ('reprises', 'pulsation'): 'Garder la pulsation pendant un silence dit quand revenir.', ('reprises', 'rythmes'): 'Entendre un silence de travers aide à le jouer juste.',
+       ('rapides', 'rythme-echo'): 'Taper des rythmes serrés installe le geste sans l’instrument.', ('rapides', 'rythmes'): 'Entendre les notes serrées une par une aide à les jouer.',
+       ('rapides', 'pulsation'): 'Une pulsation stable évite de courir dans les notes rapides.', ('rapides', 'lecture'): 'Lire plus vite laisse du temps aux doigts.',
+       ('sauts', 'intervalles'): 'Reconnaître la distance entre deux notes aide à préparer le saut.', ('sauts', 'echo'): 'Rejouer une mélodie d’oreille habitue la main aux sauts.',
+       ('sauts', 'melodies'): 'Suivre le dessin d’une mélodie aide à voir venir les sauts.', ('sauts', 'lecture'): 'Lire l’écart à l’avance laisse le temps de se placer.'}
+
+
 def for_take(name, take, notes, summary, report, best, history, previous=None, shift=0):
     """What to tell this person about this take: the fact, the link with their history, what helps, what next."""
     code, seed = best['because'], f"{take['id']}:{name}:{best['exercise']}:{shift}"
@@ -118,7 +131,7 @@ def for_take(name, take, notes, summary, report, best, history, previous=None, s
         next_ = pick(seed+'d', [f"Commence par {t}, niveau {best['level']}. Je te donne {chance} de chances de réussir.", f"Prochaine étape : {t}, niveau {best['level']}. Ta chance de réussir est de {chance}."])
     else:
         next_ = f"Commence par {t}, niveau {best['level']}."
-    return dict(fact=first, link=link, more=more, next=next_, mood=mood)
+    return dict(fact=first, link=link, more=more, why=WHY.get((code, best['exercise'])), next=next_, mood=mood)
 
 
 # ---------------------------------------------------------------- during a lesson

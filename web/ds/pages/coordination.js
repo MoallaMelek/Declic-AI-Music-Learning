@@ -6,7 +6,8 @@
   DS.boot({page: 'workshop', title: 'Jouer dans le temps', needsProfile: true, load});
 
   async function load(ctx) {
-    const [st, past, shelf] = await Promise.all([api.coordinationStatus(), api.takes(ctx.id), call(`/api/morceaux/${encodeURIComponent(ctx.id)}`).catch(() => ({songs: []}))]);
+    let useExample = null;
+    const [st, past, shelf, ready] = await Promise.all([api.coordinationStatus(), api.takes(ctx.id), call(`/api/morceaux/${encodeURIComponent(ctx.id)}`).catch(() => ({songs: []})), DS.people.examples('solo', d => useExample(d))]);
     if (ctx.stale()) return null;
     let takes = past.analyses;
     const result = h('section', {class: 'stack', 'aria-live': 'polite', tabindex: '-1', style: 'outline:0'}), list = h('section', {class: 'block'});
@@ -17,7 +18,7 @@
         h('p', {class: 'muted', text: `${NAMES[t.instrument] || t.instrument}, ${t.summary.notes} notes écoutées`})), h('span', {class: 'fine', text: fmt.dateShort(t.created_at)}))))));
     }
     function show(a) {
-      result.replaceChildren(...report(a), h('div', {}, h('button', {type: 'button', class: 'link-button', text: 'Supprimer cet essai', onclick: async () => {
+      result.replaceChildren(...report(a, ctx), h('div', {}, h('button', {type: 'button', class: 'link-button', text: 'Supprimer cet essai', onclick: async () => {
         if (!await DS.confirmDialog({title: 'Supprimer cet essai ?', body: 'Tes autres progrès ne changent pas.', confirm: 'Supprimer', danger: true})) return;
         try { await api.deleteTake(ctx.id, a.id); takes = takes.filter(x => x.id !== a.id); result.replaceChildren(); history(); } catch (e) { DS.toast(e.message); }
       }})));
@@ -27,12 +28,13 @@
     const wanted = new URLSearchParams(location.search).get('analyse'); if (wanted && takes.some(t => t.id === wanted)) setTimeout(() => open(wanted), 0);
     return h('div', {class: 'page'}, h('a', {class: 'back', href: '/web/atelier.html'}, icon('back'), 'L’atelier'),
       h('header', {class: 'page-head tool-head'}, h('div', {class: 'stack'}, h('h1', {text: 'Jouer dans le temps'}), h('p', {text: 'Pour les instruments à cordes frottées et à vent. DÉCLIC te dit quelles notes arrivent trop tôt ou trop tard.'})), DS.plates.tool('rhythm')),
-      st.available ? form(ctx, st, shelf.songs, a => { takes = [a, ...takes]; history(); show(a); }) : h('div', {class: 'empty'}, h('h2', {text: 'Pas disponible sur cet ordinateur'}), h('p', {text: 'Il manque une ressource. Les autres activités fonctionnent normalement.'})), result, list);
+      st.available && ready ? h('section', {class: 'block', style: 'margin-top:0;margin-bottom:44px'}, h('h2', {text: 'Essayer sans instrument'}), ready) : null,
+      st.available ? form(ctx, st, shelf.songs, a => { takes = [a, ...takes]; history(); show(a); }, f => { useExample = f; }) : h('div', {class: 'empty'}, h('h2', {text: 'Pas disponible sur cet ordinateur'}), h('p', {text: 'Il manque une ressource. Les autres activités fonctionnent normalement.'})), result, list);
   }
 
   // Hauteur réelle des instruments graves : le même air sonne une ou deux octaves plus bas.
   const OCTAVE = {violoncelle: -12, basson: -12, trombone: -12, contrebasse: -24, tuba: -24};
-  function form(ctx, st, songs, done) {
+  function form(ctx, st, songs, done, offer) {
     let audio = null, score = null, parts = [], touched = false, song = null;
     const error = h('p', {class: 'form-error', role: 'alert'}), status = h('p', {class: 'muted', role: 'status'});
     const audioPick = DS.filePick({id: 'c-audio', accept: 'audio/*,video/*,.wav,.flac', onchange: e => setAudio(e.target.files[0] || null)}), mic = DS.micButton(f => { audioPick.ready('Ta prise au micro'); setAudio(f, true); }, t => { error.textContent = t; }), scorePick = DS.filePick({id: 'c-score', accept: '.musicxml,.xml,.mxl,.mid,.midi', onchange: e => setScore(e.target.files[0] || null)});
@@ -49,13 +51,10 @@
       try { const r = await api.readScore({reference_name: f.name, reference_b64: await DS.base64(f)}); parts = r.parts; part.replaceChildren(...parts.map((p, i) => h('option', {value: p.id, text: DS.partName(p, i)}))); partBox.hidden = parts.length < 2; status.textContent = 'Partition lue.'; }
       catch (e) { score = null; status.textContent = ''; error.textContent = DS.plain(e.message); }
     }
-    async function example(b) {
-      b.disabled = true; status.textContent = 'Je charge l’exemple…';
-      try {
-        song = null; tune.value = ''; scoreBox.hidden = confirmBox.hidden = false; const d = await call('/api/ensemble/demo', {timeout: 60000}), m = d.members[0], bytes = x => Uint8Array.from(atob(x), c => c.charCodeAt(0));
-        audio = new File([bytes(m.audio_b64)], m.audio_name, {type: 'audio/wav'}); await setScore(new File([bytes(d.reference_b64)], d.reference_name)); audioPick.ready('Un vrai violon'); scorePick.ready('Hark the Herald'); part.value = m.part; instrument.value = m.instrument; piece.value = 'Hark the Herald, violon'; tempo.value = d.tempo_bpm; start.value = d.start_s; touched = true; confirm.checked = true;
-        status.textContent = 'Exemple prêt : un vrai violoniste. Appuie sur « Vérifier mon rythme ».';
-      } catch (e) { status.textContent = ''; error.textContent = 'L’exemple n’est pas installé ici.'; } finally { b.disabled = false; }
+    async function example(d) {
+      song = null; tune.value = ''; scoreBox.hidden = confirmBox.hidden = false; error.textContent = ''; const m = d.members[0], bytes = x => Uint8Array.from(atob(x), c => c.charCodeAt(0));
+      audio = new File([bytes(m.audio_b64)], m.audio_name, {type: 'audio/wav'}); await setScore(new File([bytes(d.reference_b64)], d.reference_name)); audioPick.ready(d.title); scorePick.ready(d.piece); part.value = m.part; instrument.value = m.instrument; piece.value = d.title; tempo.value = d.tempo_bpm; start.value = d.start_s; touched = true; confirm.checked = true;
+      if (heard.src) URL.revokeObjectURL(heard.src); heard.src = URL.createObjectURL(audio); heard.hidden = false; status.textContent = 'Écoute la prise si tu veux, puis appuie sur « Vérifier mon rythme ».'; submit.scrollIntoView({block: 'center', behavior: DS.notes.calm() ? 'auto' : 'smooth'});
     }
     // Avec un morceau de DÉCLIC, ta vitesse et ton départ se trouvent tout seuls : on suit d'abord la mélodie.
     async function follow(onStage) {
@@ -69,7 +68,7 @@
       score = DS.songMidi(song, at[0], tried); sent = {tempo: at[0], start: at[1]};
     }
     const wave = async f => /\.flac$/i.test(f.name) ? (await DS.recorder.fromFile(f, 59.5)).file : f;
-    let sent = null;
+    let sent = null; const heard = h('audio', {controls: true, hidden: true, 'aria-label': 'La prise de l’exemple'}); offer(example);
     async function send(e) {
       e.preventDefault(); error.textContent = '';
       const lack = !audio ? 'Choisis ton enregistrement.' : !song && !score ? 'Choisis la partition, ou un morceau de DÉCLIC.' : !instrument.value ? 'Choisis ton instrument.' : !piece.value.trim() ? 'Donne un nom au morceau.' : !song && !confirm.checked ? 'Coche la case : c’est bien la bonne partition.' : null;
@@ -81,22 +80,23 @@
         await wait.done(); status.textContent = ''; done(a);
       } catch (x) { wait.stop(); status.textContent = ''; error.textContent = DS.plain(x.message); } finally { submit.disabled = false; }
     }
-    return h('form', {class: 'panel stack', novalidate: true, onsubmit: send}, h('div', {class: 'cluster'}, h('button', {type: 'button', class: 'btn', onclick: e => example(e.currentTarget)}, icon('play'), 'Essayer avec un vrai violon')),
+    return h('form', {class: 'panel stack', novalidate: true, onsubmit: send}, h('h2', {text: 'Ta prise'}),
       h('div', {class: 'at-fields'}, h('div', {class: 'stack', style: 'gap:10px'}, field('c-audio', 'Ton enregistrement', audioPick, 'Un son ou une vidéo, une minute au plus.'), h('div', {}, mic)), h('div', {class: 'stack', style: 'gap:18px'}, field('c-song', 'C’est un morceau de DÉCLIC ?', tune, 'Dans ce cas, je trouve ta vitesse tout seul.'), scoreBox)),
       h('div', {class: 'at-fields'}, field('c-instrument', 'Ton instrument', instrument), field('c-piece', 'Nom du morceau', piece), partBox),
       h('details', {}, h('summary', {text: 'Vitesse et départ'}), h('div', {class: 'at-fields'}, field('c-tempo', 'Vitesse du métronome', tempo, 'Vide : celle de la partition.'), field('c-start', 'La première note arrive à (secondes)', start, 'DÉCLIC la cherche tout seul.'))),
-      confirmBox, error, h('div', {class: 'cluster'}, submit), status);
+      confirmBox, heard, error, h('div', {class: 'cluster'}, submit), status);
   }
 
-  function report(a) {
+  function report(a, ctx) {
     const s = a.summary, st = DS.steady(a.notes, s.tolerance_ms), ok = st.ok, early = st.list.filter(n => n.offset_ms < -s.tolerance_ms).length, late = s.notes - ok - early;
     const head = (title, text) => h('section', {class: 'stagebox on-stage'}, h('div', {class: 'verdict-big'}, h('h2', {text: title}), h('p', {text: `${a.piece} : ${text[0].toLowerCase()}${text.slice(1)}`})));
     if (s.alignment_suspect) return [head('Je n’arrive pas à suivre', 'La vitesse, le départ ou la partie choisie ne correspond sans doute pas à cet enregistrement.'), h('p', {text: 'Vérifie « Vitesse et départ », puis réessaie. Rien n’est compté comme une erreur.'})];
-    const share = ok / s.notes, title = share >= .9 ? 'Tu es dans le temps.' : share >= .7 ? 'Presque dans le temps.' : 'Le tempo t’échappe encore.';
+    const share = ok / s.notes, lag = s.median_offset_ms, shifted = share >= .7 && Math.abs(lag) >= s.tolerance_ms, title = shifted ? `Régulier, mais en ${lag > 0 ? 'retard' : 'avance'}.` : share >= .9 ? 'Tu es dans le temps.' : share >= .7 ? 'Presque dans le temps.' : 'Le tempo t’échappe encore.';
     const lean = ok === s.notes ? null : early > 2 * late && early > 2 ? 'Quand tu te trompes, c’est en jouant trop tôt. Respire et attends le temps.' : late > 2 * early && late > 2 ? 'Quand tu te trompes, c’est en jouant trop tard. Prépare la note suivante un peu avant.' : 'Tes écarts vont dans les deux sens : écoute bien la pulsation.';
-    return [head(title, `${ok} notes au bon moment sur ${s.notes}.`), view(a, st),
+    const c = a.fusion && a.fusion.conseil, me = {key: null, name: ctx.learner.name, learner: ctx.id};
+    return [head(title, shifted ? `${ok} notes bien espacées sur ${s.notes}, mais l’ensemble arrive ${fmt.num(Math.abs(lag) / 1000, 2)} seconde trop ${lag > 0 ? 'tard' : 'tôt'}.` : `${ok} notes au bon moment sur ${s.notes}.`), c && c.status === 'ok' ? h('section', {class: 'block', 'aria-labelledby': 'toi'}, h('h2', {id: 'toi', text: 'Rien que pour toi'}), DS.people.letter(c)) : null, view(a, st),
       h('ul', {class: 'advice'}, lean ? h('li', {}, icon('rhythm'), h('p', {text: lean})) : h('li', {class: 'is-good'}, icon('check'), h('p', {text: 'Aucune note mal placée sur ce passage.'})), h('li', {class: st.range <= 120 ? 'is-good' : null}, icon(st.range <= 120 ? 'check' : 'tap'), h('p', {text: speed(st)})), null),
-      fixes(a, st), DS.foresee.cross(a.fusion, {summary: a.summary}), h('p', {}, h('a', {href: '/web/prediction.html#bilan', text: 'Tous tes bilans croisés'})), numbers(a), h('p', {class: 'fine', text: 'C’est une estimation faite par un réseau de neurones : elle peut se tromper sur une note isolée.'})].filter(Boolean);
+      fixes(a, st), DS.foresee.cross(a.fusion, {summary: a.summary}), DS.people.proof({analysis: a.id, members: [me]}), h('p', {}, h('a', {href: '/web/prediction.html#bilan', text: 'Tous tes bilans croisés'})), numbers(a), h('p', {class: 'fine', text: 'C’est une estimation faite par un réseau de neurones : elle peut se tromper sur une note isolée.'})].filter(Boolean);
   }
   // La vitesse d'ensemble : ce que fait la dérive lente entre le début, le milieu et la fin.
   function speed(st) {

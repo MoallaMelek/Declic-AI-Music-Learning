@@ -218,11 +218,11 @@
     clear() { try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } },
   };
   // Profils de test/démonstration reconnus à leur nom (heuristique affichée comme telle) : séparés, jamais supprimés.
-  const activity = l => l.last_activity ? `${plural(l.answers, 'réponse', 'réponses')} · dernière activité ${ago(l.last_activity)}` : 'Pas encore d’activité';
+  const activity = l => l.simulated ? 'Profil simulé, pour essayer' : l.protected && !l.opened ? 'Protégé par un code' : l.last_activity ? `${plural(l.answers, 'réponse', 'réponses')} · dernière activité ${ago(l.last_activity)}` : 'Pas encore d’activité';
   const isTest = l => /(^|[\s_\-\[(])(test|tests|e2e|simul\w*|tmp|jetable)([\s_\-\])\d]|$)/i.test(l.name || '');
   async function resolveProfile() {
     const list = (await api.learners()).learners;
-    const real = list.filter(l => !isTest(l));
+    const real = list.filter(l => !isTest(l) && !l.simulated);      // un profil simulé ne s'ouvre jamais tout seul
     const remembered = store.get();
     if (remembered && list.some(l => l.id === remembered)) return {id: remembered, list};
     if (remembered) store.clear();
@@ -319,12 +319,13 @@
   function openMenu() {
     const btn = document.getElementById('profile-btn'); btn.setAttribute('aria-expanded', 'true');
     const cur = state.list.find(l => l.id === state.id);
-    const real = state.list.filter(l => !isTest(l)), tests = state.list.filter(isTest);
+    const real = state.list.filter(l => !isTest(l) && !l.simulated), sims = state.list.filter(l => l.simulated && l.id !== state.id), tests = state.list.filter(isTest);
     const item = l => h('button', {type: 'button', class: 'menu-item', 'aria-current': String(l.id === state.id), onclick: () => { closeMenu(false); switchProfile(l.id); }},
       h('span', {class: 'avatar', text: l.name.trim().charAt(0).toUpperCase()}), h('span', {}, l.name, h('small', {text: activity(l)})));
     const pop = h('div', {class: 'popover', role: 'dialog', 'aria-label': 'Profil et paramètres'},
       cur ? h('div', {}, h('h3', {text: 'Profil actif'}), item(cur)) : h('p', {class: 'hint', style: 'padding:12px'}, 'Aucun profil actif pour l’instant.'),
       real.filter(l => l.id !== state.id).length ? h('div', {}, h('h3', {text: 'Changer de profil'}), real.filter(l => l.id !== state.id).map(item)) : null,
+      sims.length ? h('div', {}, h('h3', {text: 'Essayer comme quelqu’un d’autre'}), sims.map(item)) : null,
       tests.length ? h('details', {class: 'more', style: 'padding:0 12px'}, h('summary', {text: `Profils de test (${tests.length})`}),
         h('div', {class: 'more-body'}, h('p', {class: 'hint', text: 'Classés ainsi d’après leur nom. Ils ne sont pas supprimés.'}), tests.map(item))) : null,
       h('div', {class: 'menu-sep'}),
@@ -349,18 +350,23 @@
 
   function newProfileDialog() {
     const input = h('input', {class: 'input', type: 'text', id: 'np-name', maxlength: '40', autocomplete: 'nickname', required: true});
-    const error = h('p', {class: 'form-error', role: 'alert'});
+    const error = h('p', {class: 'form-error', role: 'alert'}), code = h('input', {class: 'input', type: 'password', id: 'np-code', inputmode: 'numeric', maxlength: '12', autocomplete: 'new-password'}), yes = h('input', {type: 'checkbox', id: 'np-yes'});
     const dlg = h('dialog', {class: 'dlg', 'aria-labelledby': 'np-title'},
       h('form', {method: 'dialog', onsubmit: async e => {
         e.preventDefault();
         const name = input.value.trim();
         if (!name) { error.textContent = 'Indique un prénom ou un pseudonyme.'; input.focus(); return; }
-        try { const created = await api.createLearner(name); dlg.close(); dlg.remove(); await activate(created.id, true); toast(`Profil « ${name} » créé.`); }
+        if (code.value && !/^[0-9A-Za-z]{4,12}$/.test(code.value)) { error.textContent = 'Le code compte 4 à 12 chiffres ou lettres.'; code.focus(); return; }
+        if (!yes.checked) { error.textContent = 'Coche la case si tu es d’accord. Sinon, DÉCLIC ne peut pas garder tes progrès.'; yes.focus(); return; }
+        try { const created = await api.createLearner(name); await call(`/api/identite/${enc(created.id)}/accord`, {method: 'POST', body: {accept: true, usage: 'profil'}}); if (code.value) await call(`/api/identite/${enc(created.id)}/code`, {method: 'POST', body: {code: code.value}});
+          dlg.close(); dlg.remove(); await activate(created.id, true); toast(`Profil « ${name} » créé.`); }
         catch (err) { error.textContent = err.message; }
       }},
         h('h2', {id: 'np-title', text: 'Créer un profil'}),
         h('div', {class: 'field'}, h('label', {for: 'np-name', text: 'Ton prénom ou un pseudonyme'}), input,
           h('p', {class: 'hint', text: 'Un prénom suffit. Ce n’est pas un compte : il n’y a pas de mot de passe.'})),
+        h('div', {class: 'field', style: 'margin-top:16px'}, h('label', {for: 'np-code', text: 'Un code personnel, si tu veux'}), code, h('p', {class: 'hint', text: 'Il empêche quelqu’un d’autre d’ouvrir ton profil. Il confirme aussi que c’est toi quand tu joues à plusieurs.'})),
+        h('label', {class: 'agree', style: 'margin-top:18px'}, yes, h('span', {text: 'J’accepte que DÉCLIC garde mes réponses et mes mesures sur l’ordinateur qui le fait tourner, pour adapter mes exercices et prévoir ma réussite. Je peux tout télécharger ou tout effacer.'})),
         error,
         h('div', {class: 'actions'}, h('button', {type: 'button', class: 'btn btn-quiet', text: 'Annuler', onclick: () => { dlg.close(); dlg.remove(); }}), h('button', {type: 'submit', class: 'btn btn-primary', text: 'Créer et commencer'}))));
     document.body.append(dlg); dlg.showModal(); input.focus();
@@ -370,8 +376,15 @@
   async function guest() {
     const used = new Set(state.list.map(l => l.name)); let k = 1; while (used.has(k > 1 ? `Invité ${k}` : 'Invité')) k++;
     const name = k > 1 ? `Invité ${k}` : 'Invité';
-    try { const made = await api.createLearner(name); toast(`Profil « ${name} » ouvert. Tes progrès à toi ne bougent pas.`); await activate(made.id, true); } catch (e) { toast(e.message); }
+    if (!await confirmDialog({title: 'Ouvrir un profil invité ?', body: ['Tes réponses restent sur l’ordinateur qui fait tourner DÉCLIC. Elles servent à adapter les exercices.', 'Tu peux supprimer ce profil quand tu veux dans « Mon profil ».'], confirm: 'J’accepte, on essaie'})) return;
+    try { const made = await api.createLearner(name); await call(`/api/identite/${enc(made.id)}/accord`, {method: 'POST', body: {accept: true, usage: 'profil'}}); toast(`Profil « ${name} » ouvert. Tes progrès à toi ne bougent pas.`); await activate(made.id, true); } catch (e) { toast(e.message); }
   }
+  // Un profil protégé s'ouvre avec son code ; les autres s'ouvrent comme avant. people.js est chargé au besoin.
+  function people() {
+    return DS.people ? Promise.resolve(DS.people) : new Promise((ok, no) => { const s = h('script', {src: '/web/ds/people.js'}); s.onload = () => ok(DS.people); s.onerror = () => no(Error('La page n’a pas pu charger la suite. Recharge-la.')); document.head.append(s); });
+  }
+  async function entry(l) { if (!l || !l.protected || l.opened) return true; const done = await (await people()).unlock(l); if (done) l.opened = true; return Boolean(done); }
+  const openProfile = async id => { if (await entry(state.list.find(l => l.id === id))) await activate(id, false); };
   // Changement de profil : l'écran est vidé AVANT toute requête, les requêtes en lecture en cours sont annulées,
   // et chaque réponse tardive est ignorée (compteur de génération).
   async function activate(id, isNew) {
@@ -383,20 +396,29 @@
   }
   async function switchProfile(id) {
     if (id === state.id) return;
-    await activate(id, false);
     const cur = state.list.find(l => l.id === id);
+    if (!await entry(cur)) return;
+    await activate(id, false);
     toast(`Profil actif : ${cur ? cur.name : '…'}`);
   }
 
   function noProfileView(list) {
-    const real = list.filter(l => !isTest(l)), tests = list.filter(isTest);
+    const real = list.filter(l => !isTest(l) && !l.simulated), sims = list.filter(l => l.simulated), tests = list.filter(isTest);
     return h('div', {class: 'page page-narrow'}, h('section', {class: 'stack'},
       h('h1', {text: list.length ? 'Choisis ton profil' : 'Crée ton profil'}),
       h('p', {text: 'Ton profil garde tes progrès d’un jour à l’autre.'}),
       real.length ? h('div', {class: 'panel divide'}, real.map(l => h('div', {class: 'row'}, h('div', {class: 'row-main'}, h('h3', {text: l.name}), h('p', {text: activity(l)})),
-        h('button', {type: 'button', class: 'btn btn-primary', text: 'Ouvrir', onclick: () => activate(l.id, false)})))) : null,
+        h('button', {type: 'button', class: 'btn btn-primary', text: 'Ouvrir', onclick: () => openProfile(l.id)})))) : null,
       h('div', {}, h('button', {type: 'button', class: 'btn btn-secondary', onclick: newProfileDialog}, icon('plus'), 'Créer un profil')),
+      sims.length ? h('div', {class: 'stack'}, h('h2', {text: 'Essayer comme quelqu’un d’autre'}), h('p', {text: 'Trois profils simulés, avec chacun un long parcours.'}), h('div', {class: 'cluster'}, sims.map(l => h('button', {type: 'button', class: 'btn', text: l.name, onclick: () => openProfile(l.id)})))) : null,
       tests.length ? h('details', {class: 'more'}, h('summary', {text: `Profils de test (${tests.length})`}), h('div', {class: 'more-body'}, tests.map(l => h('button', {type: 'button', class: 'btn btn-quiet', text: l.name, onclick: () => activate(l.id, false)})))) : null));
+  }
+
+  // Un profil protégé reste fermé tant que le bon code n'est pas entré : rien de lui n'est demandé au serveur avant.
+  function lockedView(l) {
+    const others = state.list.filter(x => x.id !== l.id && !isTest(x) && !x.simulated);
+    return h('div', {class: 'page page-narrow'}, h('section', {class: 'stack'}, h('h1', {text: `C’est bien toi, ${l.name} ?`}), h('p', {text: 'Ce profil est protégé par un code. Entre-le pour retrouver tes progrès.'}),
+      h('div', {class: 'cluster'}, h('button', {type: 'button', class: 'btn btn-primary btn-big', text: 'Entrer mon code', onclick: () => openProfile(l.id)}), others.slice(0, 3).map(x => h('button', {type: 'button', class: 'btn btn-big', text: `Je suis ${x.name}`, onclick: () => openProfile(x.id)})))));
   }
 
   // ---------------------------------------------------------------- Cycle de page
@@ -410,6 +432,7 @@
       state.id = id; state.list = list; updateProfileButton();
       const ctx = {id, list, gen, stale: () => gen !== state.gen, learner: id ? list.find(l => l.id === id) : null};
       if (!id && cfg.needsProfile) { main.replaceChildren(noProfileView(list)); return; }
+      if (ctx.learner && ctx.learner.protected && !ctx.learner.opened) { main.replaceChildren(lockedView(ctx.learner)); return; }
       const out = await cfg.load(ctx);
       if (ctx.stale()) return;
       main.replaceChildren(...[].concat(out).filter(Boolean));
@@ -447,5 +470,5 @@
 
   Object.assign(DS, {plain, h, svg, svgText, icon, api, call, ApiError, fmt: {num, pct, ago, date, dateShort, dateTime, KIND, STATUS, plural}, SKILL, GLYPH, TITLES, titleOf, MASTERY_LABEL,
     reasonFr, tu, simple, minutes, store, isTest, boot, reload: () => run(), activate, toast, confirmDialog, problem, skeleton, newProfileDialog, guest,
-    state, noProfileView, resolveProfile, updateProfileButton, themeChoice});
+    state, openProfile, noProfileView, resolveProfile, updateProfileButton, themeChoice});
 })(window);

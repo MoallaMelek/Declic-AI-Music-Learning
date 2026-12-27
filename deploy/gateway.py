@@ -103,6 +103,8 @@ class Gate:
                 return await refuse(429)
             window.append(now)
         clean=[(k,v) for k,v in headers if k not in (b'authorization',b'host',b'origin',b'cookie')]
+        # The only cookie the application may read: the key of a profile protected by a personal code.
+        clean+=[(k,v) for k,v in headers if k==b'cookie' and re.fullmatch(rb'declic_ouvert=[\w-]{20,64}',v)]
         inner=dict(scope,headers=clean+[(b'host',b'localhost')],scheme='https')
         async def run():
             await self.app(inner,receive,safe)

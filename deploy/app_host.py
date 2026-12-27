@@ -38,6 +38,10 @@ def main():
     import uvicorn
     from deploy.gateway import create
     app = create()
+    from axis7 import simulated
+    added = simulated.safely()
+    if added:
+        print('Profils simulés ajoutés : '+', '.join(added), file=sys.stderr)
     wall = time.time()-time.monotonic()
     app.sessions.update({k: dict(until=v['until']-wall, seen=v['seen']-wall) for k, v in settings.get('sessions', {}).items()})
     server = uvicorn.Server(uvicorn.Config(app, access_log=False, proxy_headers=False, server_header=False, limit_concurrency=64,

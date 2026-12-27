@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import logging
 import sqlite3
 import sys
 from pathlib import Path
@@ -71,6 +72,23 @@ def install():
                 added.append(who['name'])
             conn.execute('INSERT INTO seeds VALUES(?,?,?)', (who['name'], bundle['version'], learning._iso(learning._now())))
     return added
+
+
+def pending():
+    """Is there something to add? Asked before the safety copy."""
+    with learning.connect() as conn:
+        if not conn.execute("SELECT 1 FROM sqlite_master WHERE name='seeds'").fetchone():
+            return BUNDLE.is_file()
+        return BUNDLE.is_file() and not set(WHO) <= {r['name'] for r in conn.execute('SELECT name FROM seeds')}
+
+
+def safely():
+    """Adding demonstration profiles must never keep DÉCLIC from opening."""
+    try:
+        return install()
+    except Exception:
+        logging.getLogger(__name__).warning('Profils simulés non ajoutés', exc_info=True)
+        return []
 
 
 def _insert(conn, table, rows):

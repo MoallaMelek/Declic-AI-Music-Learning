@@ -293,7 +293,7 @@
     show([bar(r.progress, true, item), h('article', {class: `stage feedback enter ${ok ? 'is-ok' : 'is-ko'}${item.response_type === 'keyboard' ? ' is-wide' : ''}`, 'data-family': DS.family(item.exercise)},
       h('div', {class: 'verdict'}, h('span', {class: 'verdict-mark'}, icon(ok ? 'check' : 'close')), h('h1', {role: 'status', text: ok ? 'Juste.' : res.details.skipped ? 'Pas de souci.' : 'Pas tout à fait.'})),
       told ? h('p', {class: 'feedback-text', text: told}) : illustrated ? null : h('p', {class: 'feedback-text', text: DS.tu(res.feedback)}), staff, illustrated,
-      again ? h('p', {class: 'muted', text: again}) : null, extra.length ? h('div', {class: 'listen-row'}, extra) : null, h('div', {class: 'next'}, next))], true);
+      res.mot ? h('p', {class: 'to-you', text: res.mot.text}) : null, again ? h('p', {class: 'muted', text: again}) : null, extra.length ? h('div', {class: 'listen-row'}, extra) : null, h('div', {class: 'next'}, next))], true);
     const onKey = e => { if (e.key === 'Enter' && !e.repeat && document.activeElement?.tagName !== 'BUTTON' && document.activeElement?.tagName !== 'SUMMARY') next.click(); };
     document.addEventListener('keydown', onKey); cleanup.push(() => document.removeEventListener('keydown', onKey));
   }

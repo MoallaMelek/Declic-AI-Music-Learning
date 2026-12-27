@@ -108,6 +108,17 @@ def set_code(conn, learner, code, **more):
                  (learner, salt, _hash(code, salt), int(more.get('simulated', False)), more.get('about'), more.get('demo_code')))
 
 
+def reset(name):
+    """Forgotten code. Only from the command line of the computer that runs DÉCLIC (deploy/local.py --oublier-code)."""
+    from . import learning
+    with learning.connect(write=True) as conn:
+        found = [r['id'] for r in conn.execute('SELECT id FROM learners WHERE lower(name)=lower(?)', (name.strip(),)) if not access(conn, r['id'])['simulated']]
+        if len(found) != 1:
+            return f'{len(found)} profil au nom de {name} : rien n’a changé.'
+        conn.execute('UPDATE profile_access SET salt=NULL, code_hash=NULL, tries=0, locked_until=NULL WHERE learner=?', (found[0],))
+    return f'Le code de {name} est enlevé. Ouvre DÉCLIC et choisis-en un nouveau dans « Mon profil ».'
+
+
 def verify(learner, code):
     """Raises unless this is the person's code. Wrong tries are counted in the database, so a reload does not reset them."""
     from . import learning
@@ -166,7 +177,7 @@ def let_in(learner, response):
         opened = _opened.get() or ()
         key = secrets.token_urlsafe(32)                  # a fresh key each time: an old copy opens nothing more
         _keys[key] = {**{who: until for who in opened}, learner: until}
-    response.set_cookie(COOKIE, key, max_age=HOURS*3600, httponly=True, samesite='strict', path='/', secure=bool(os.environ.get('DECLIC_ALLOWED_HOSTS')))
+    response.set_cookie(COOKIE, key, max_age=HOURS*3600, httponly=True, samesite='strict', path='/', secure=not os.environ.get('JURY_HOST', '127.0.0.1').startswith('127.0.0.1'))
 
 
 @router.post('/{learner}/fermer')

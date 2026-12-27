@@ -16,7 +16,7 @@
     const known = shelf.songs.filter(s => s.id !== 'gamme'), played = [...new Set(shelf.recent.map(r => r.song))].map(id => known.find(s => s.id === id)).filter(Boolean);
     const working = [...played.filter(s => DS.songState(s).state !== 'su'), ...known.filter(s => s.mine && !played.includes(s)), ...known.filter(s => !s.mine && !played.includes(s))];
     return [opening(p, l, t, working[0], played.length), fallboard(working.length ? working.slice(0, 5) : FIRST),
-      h('div', {class: 'page'}, facts(p, t, shelf), lesson(p, l), t.attempts.length ? foretold(ctx) : null, h('section', {class: 'block', 'aria-labelledby': 'tools'}, h('h2', {id: 'tools', text: 'Avec ton instrument'}), DS.toolList(6)),
+      h('div', {class: 'page'}, facts(p, t, shelf), t.attempts.length ? remarks(ctx) : null, lesson(p, l), t.attempts.length ? foretold(ctx) : null, h('section', {class: 'block', 'aria-labelledby': 'tools'}, h('h2', {id: 'tools', text: 'Avec ton instrument'}), DS.toolList(6)),
         h('section', {class: 'block', 'aria-labelledby': 'rep'}, h('h2', {id: 'rep', text: played.length ? 'Tes morceaux du moment' : 'Un premier morceau'}), DS.songList(working.slice(0, 3)), h('p', {style: 'margin-top:18px'}, h('a', {href: '/web/jouer.html', text: 'Tout le répertoire'}))),
         t.attempts.length ? h('section', {class: 'block', 'aria-labelledby': 'grow'}, h('h2', {id: 'grow', text: 'Le chemin parcouru'}), h('p', {text: 'Chaque note est un jour de pratique. Plus elle est haute, plus tu as franchi d’étapes.'}), DS.viz.climb(t.attempts, p.mastery), h('p', {style: 'margin-top:18px'}, h('a', {href: '/web/progression.html', text: 'Tous mes progrès'}))) : null)];
   }
@@ -54,13 +54,20 @@
     return h('section', {class: 'on-stage', 'aria-label': 'Joue une phrase au piano'}, h('div', {class: 'fallboard'}, h('div', {class: 'fall-say'}, say, more), slot), h('span', {class: 'brass', 'aria-hidden': 'true', translate: 'no', text: 'DÉCLIC'}), h('div', {class: 'felt', 'aria-hidden': 'true'}), board.node);
   }
 
+  // Des mots précis, tirés des vraies réponses : une date, un score, une confusion, jamais une formule passe-partout.
+  function remarks(ctx) {
+    const slot = h('section', {class: 'block remarks', hidden: true, 'aria-labelledby': 'mots'});
+    call(`/api/learn/learners/${encodeURIComponent(ctx.id)}/mots`).then(list => { if (!list.length || ctx.stale()) return; slot.hidden = false;
+      slot.replaceChildren(h('h2', {id: 'mots', text: 'Ce que j’ai remarqué'}), h('ul', {class: 'notes-to-you'}, list.map(m => h('li', {}, h('p', {text: m.text}), m.exercise ? h('a', {href: `${SESSION}?exercise=${encodeURIComponent(m.exercise)}${m.level ? `&level=${m.level}` : ''}`, 'aria-label': `S’y remettre : ${titleOf(m.exercise)}`, text: 'S’y remettre'}) : null)))); }).catch(() => {}); return slot;
+  }
+
   // Un avant-goût de la page Prédiction, chargé après le reste : l'accueil ne l'attend pas.
   function foretold(ctx) {
     const slot = h('section', {class: 'on-stage stagebox foretold', hidden: true, 'aria-labelledby': 'odds'});
     call(`/api/learn/learners/${encodeURIComponent(ctx.id)}/prevision`, {timeout: 60000}).then(d => {
       const open = d.grid.filter(g => g.now && g.p != null), g = open.sort((a, b) => Math.abs(a.p - .65) - Math.abs(b.p - .65))[0]; if (!g || ctx.stale()) return;
       const arc = DS.foresee.fan({size: 'small'}); slot.hidden = false;
-      slot.replaceChildren(arc.node, h('div', {class: 'stack'}, h('h2', {id: 'odds', text: 'Et si on savait déjà ?'}), h('p', {}, 'Prochain défi : ', h('strong', {text: `« ${titleOf(g.exercise)} », niveau ${g.level}`}), `. Le réseau te donne ${DS.foresee.outOf(g.p)}.`),
+      slot.replaceChildren(arc.node, h('div', {class: 'stack'}, h('h2', {id: 'odds', text: 'Et si on savait déjà ?'}), h('p', {}, 'Prochain défi : ', h('strong', {text: `« ${titleOf(g.exercise)} », niveau ${g.level}`}), `. Le conseil des modèles te donne ${DS.foresee.outOf(g.p)}.`),
         h('div', {class: 'cluster'}, h('a', {class: 'btn btn-primary', href: `${SESSION}?exercise=${encodeURIComponent(g.exercise)}&level=${g.level}`, text: 'Lui donner tort ou raison'}), h('a', {class: 'btn', href: '/web/prediction.html', text: 'Voir toutes mes chances'})))); arc.set(g.p);
     }).catch(() => {}); return slot;
   }
@@ -79,9 +86,9 @@
   }
 
   function welcome(ctx) {
-    const list = ctx.list.filter(x => !DS.isTest(x));
+    const list = ctx.list.filter(x => !DS.isTest(x) && !x.simulated);
     return h('section', {class: 'opening', 'aria-labelledby': 'hello'}, h('h1', {id: 'hello', text: 'Apprends la musique, même sans instrument.'}), h('div', {class: 'opening-side'},
-      h('p', {class: 'lead', text: 'Jamais touché un piano ? C’est fait pour toi. Joue la touche marquée, juste en dessous.'}), h('div', {class: 'cluster'}, h('button', {type: 'button', class: 'btn btn-primary btn-big', onclick: DS.newProfileDialog, text: 'Créer mon profil'}), list.slice(0, 3).map(x => h('button', {type: 'button', class: 'btn btn-big', text: `Je suis ${x.name}`, onclick: () => DS.activate(x.id, false)})), h('button', {type: 'button', class: 'btn btn-quiet', onclick: DS.guest, text: 'Juste essayer'}))));
+      h('p', {class: 'lead', text: 'Jamais touché un piano ? C’est fait pour toi. Joue la touche marquée, juste en dessous.'}), h('div', {class: 'cluster'}, h('button', {type: 'button', class: 'btn btn-primary btn-big', onclick: DS.newProfileDialog, text: 'Créer mon profil'}), list.slice(0, 3).map(x => h('button', {type: 'button', class: 'btn btn-big', text: `Je suis ${x.name}`, onclick: () => DS.openProfile(x.id)})), h('button', {type: 'button', class: 'btn btn-quiet', onclick: DS.guest, text: 'Juste essayer'}))));
   }
   const how = () => h('section', {'aria-labelledby': 'how'}, h('h2', {id: 'how', text: 'Comment ça se passe', style: 'margin-bottom:22px'}), h('ol', {class: 'lesson'}, [['Un premier bilan', 'Dix minutes pour savoir par où commencer. Il n’y a rien à réussir.'], ['Une petite leçon par jour', 'Écouter, taper un rythme, lire une note. DÉCLIC choisit ce qui t’aide le plus.'], ['De vrais morceaux', 'À l’écran ou sur ton instrument. DÉCLIC t’écoute et te dit quelle note reprendre.']].map(([a, b]) => h('li', {}, h('div', {}, h('h3', {text: a}), h('p', {text: b}))))));
 })(window.DS);
