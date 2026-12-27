@@ -299,3 +299,5 @@ button.nt:hover .nt-tail{opacity:.6}
 @media(max-width:760px){.terms,.proof-pair{grid-template-columns:minmax(0,1fr)}.proof-out{padding:22px 18px}.voices>li{grid-template-columns:minmax(0,1fr) auto}.voice-weight{grid-column:1/-1}.marks3>li{grid-template-columns:minmax(0,1fr);gap:6px}}
 
 .trust{margin-top:30px}details.proof{margin-top:30px}details.proof>.stack{margin-top:16px}
+
+.dlg:has(.hand-over){width:min(680px,100vw - 28px)}@media(max-width:600px){.hand-over{display:grid!important}.hand-over .btn-primary{order:-1}}

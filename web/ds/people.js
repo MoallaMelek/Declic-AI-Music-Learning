@@ -45,10 +45,20 @@
   // ---------------------------------------------------------------- le conseil personnel
   const MARKS = [['jeu', 'Ton jeu', 'ce que cette prise montre'], ['parcours', 'Ton parcours', 'ce qui te résiste encore'], ['portee', 'À ta portée', 'ni gagné d’avance, ni trop dur']];
   const bars = c => h('ul', {class: 'marks3'}, MARKS.map(([k, name, what]) => h('li', {}, h('span', {}, h('strong', {text: name}), h('small', {text: what})), h('span', {class: 'mark-bar', role: 'img', 'aria-label': `${name} : ${Math.round(c.marks[k] * 10)} sur 10`}, Array.from({length: 10}, (_, i) => h('i', {class: i < Math.round(c.marks[k] * 10) ? 'on' : null}))))));
-  function letter(c, {actions = true} = {}) {
+  /* L'exercice conseillé à quelqu'un d'autre compte dans SON parcours : on demande qui va le faire avant d'y aller. */
+  const of = name => /^[aeiouàâéèêëîïôûœ]/i.test(name) ? `d’${name}` : `de ${name}`;
+  async function handOver(e, member, href) {
+    const me = DS.state.list.find(l => l.id === DS.state.id), l = member.learner && DS.state.list.find(x => x.id === member.learner);
+    if (!me || member.learner === me.id) return; e.preventDefault();
+    const pick = await sheet(close => h('div', {}, h('div', {class: 'who'}, face(member), h('h2', {id: 'p-title', text: `Cet exercice est pour ${member.name}`})),
+      h('p', {text: l ? `Tu joues avec le profil ${of(me.name)}. Pour que les réponses comptent dans le bon parcours, ouvre d’abord le profil ${of(l.name)}.` : `${member.name} n’a pas de profil ici. Si tu continues, les réponses compteront dans ton parcours, ${me.name}.`}),
+      h('div', {class: 'actions hand-over'}, h('button', {type: 'button', class: 'btn btn-quiet', text: 'Annuler', onclick: () => close(null)}), h('button', {type: 'button', class: `btn${l ? '' : ' btn-primary'}`, text: `Le faire en tant que ${me.name}`, onclick: () => close('me')}), l ? h('button', {type: 'button', class: 'btn btn-primary', text: `Ouvrir le profil ${of(l.name)}`, onclick: () => close('them')}) : null)));
+    if (pick === 'me') location.assign(href); else if (pick === 'them') { if (l.protected && !l.opened) { if (!await unlock(l)) return; l.opened = true; } DS.store.set(l.id); location.assign(href); }
+  }
+  function letter(c, {actions = true, member = null} = {}) {
     if (!c) return null; if (c.status !== 'ok') return h('div', {class: 'letter'}, h('p', {text: c.why || 'Pas de conseil pour cette prise.'}));
     const w = c.words;
-    return h('div', {class: 'letter'}, h('p', {class: 'letter-fact', text: w.fact}), h('p', {text: w.link}), w.more.map(x => h('p', {text: x})), h('p', {class: 'letter-next', text: [w.why, w.next].filter(Boolean).join(' ')}), actions ? h('div', {}, h('a', {class: 'btn btn-primary', href: c.choice.href, 'aria-label': `Travailler ce point : ${titleOf(c.choice.exercise)}`, text: 'Travailler ce point'})) : null);
+    return h('div', {class: 'letter'}, h('p', {class: 'letter-fact', text: w.fact}), h('p', {text: w.link}), w.more.map(x => h('p', {text: x})), h('p', {class: 'letter-next', text: [w.why, w.next].filter(Boolean).join(' ')}), actions ? h('div', {}, h('a', {class: 'btn btn-primary', href: c.choice.href, onclick: member ? e => handOver(e, member, c.choice.href) : null, 'aria-label': `Travailler ce point : ${titleOf(c.choice.exercise)}`, text: 'Travailler ce point'})) : null);
   }
 
   /* La preuve : la même prise, avec un autre retard ou le parcours de quelqu'un d'autre. Chaque réponse vient du vrai calcul. */
@@ -94,5 +104,5 @@
     box.append(...[row('De vraies prises', list.filter(e => !e.changed)), row('Des prises décalées exprès, pour voir ce que DÉCLIC répond', list.filter(e => e.changed)), status].filter(Boolean));
     return box;
   }
-  DS.people = {unlock, agree, letter, proof, bars, badge, face, examples};
+  DS.people = {unlock, agree, letter, handOver, proof, bars, badge, face, examples};
 })(window.DS);

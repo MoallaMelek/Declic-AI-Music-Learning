@@ -128,3 +128,11 @@ def test_simulated_profiles_are_added_once_labelled_and_protected(client):
     c.post(f'/api/identite/{y}/ouvrir', json={'code': found['Youssef']['demo_code']})
     assert c.delete(f'/api/learn/learners/{y}').status_code == 200
     assert simulated.install() == [] and client.get(f'/api/learn/learners/{me}').status_code == 200
+
+
+def test_an_exercise_meant_for_somebody_else_asks_who_will_do_it():
+    """Played from Youssef's profile, Ahmed's exercise must not silently count for Youssef."""
+    from axis7.data import ROOT
+    people, page = ((ROOT/'web/ds'/n).read_text(encoding='utf-8') for n in ('people.js', 'pages/ensemble.js'))
+    assert 'member ? e => handOver(e, member, c.choice.href)' in people and 'if (!await unlock(l)) return' in people
+    assert 'DS.people.letter(c, {member: x})' in page and page.count('rec.href') == page.count('DS.people.handOver(e, x, rec.href)')+1
