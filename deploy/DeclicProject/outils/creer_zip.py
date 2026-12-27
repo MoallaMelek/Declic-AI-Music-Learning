@@ -17,8 +17,8 @@ def wanted(path, progress):
     parts = path.parts
     if '__pycache__' in parts or path.suffix in ('.pyc', '.part'):
         return False
-    if parts[:2] == ('recherche', 'jeux-de-donnees') and path.name != 'LISEZMOI.txt':
-        return False                                   # données publiques d'autres équipes : à retélécharger, pas à redistribuer
+    if parts[0] == 'recherche' and parts[1] in ('jeux-de-donnees', 'anciens-modeles') and path.name != 'LISEZMOI.txt':
+        return False                                   # données d'autres équipes, et poids que l'application n'utilise pas
     if parts[0] == 'progres':
         if path.name in PRIVATE or parts[1] in ('commandes', 'sauvegardes', 'laboratoire') or path.suffix.startswith('.sqlite'):
             return False
