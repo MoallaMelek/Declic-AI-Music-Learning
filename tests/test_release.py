@@ -139,4 +139,4 @@ def test_every_program_started_in_isolated_mode_finds_the_packages_of_the_user()
     assert {'deploy/local.py', 'deploy/online.py'} <= started, started
     for name in started:
         source = (root/name).read_text(encoding='utf8')
-        assert re.search(r'^sys\.path\.append\(site\.getusersitepackages\(\)\)', source, re.M), name
+        assert re.search(r'^ *sys\.path\.append\(site\.getusersitepackages\(\)\)', source, re.M), name
