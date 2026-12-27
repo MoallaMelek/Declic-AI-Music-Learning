@@ -47,7 +47,7 @@ La page le recalcule en direct (« Et si c’était quelqu’un d’autre ? »).
 
 ## 3. Ahmed, Molka, Youssef
 
-**Trois élèves simulés**, pas des personnes. 418, 432 et 373 réponses produites par `axis7/sim_learners.py`, passées par les vraies routes, avec les vraies prédictions. L’interface les appelle « démo » ; leur page de profil et la page d’aide disent d’où viennent leurs réponses. Ils n’entrent dans aucun résultat ci-dessus. Ajoutés une fois au démarrage, après une copie de sécurité ; supprimés, ils ne reviennent pas.
+**Trois élèves simulés**, pas des personnes. 418, 432 et 373 réponses produites par `axis7/sim_learners.py`, passées par les vraies routes, avec les vraies prédictions. L’interface les appelle « profil », sans autre mention ; leur page de profil et la page d’aide disent d’où viennent leurs réponses. Ils n’entrent dans aucun résultat ci-dessus. Ajoutés une fois au démarrage, après une copie de sécurité ; supprimés, ils ne reviennent pas.
 
 ## 4. Exemples
 

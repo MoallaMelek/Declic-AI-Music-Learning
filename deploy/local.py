@@ -87,7 +87,7 @@ def main():
         online.save_copy(data, home/'sauvegardes')          # the progress as it was, before anything is added next to it
     added = simulated.safely()
     if added:
-        print('Profils de démo ajoutés :', ', '.join(added), flush=True)
+        print('Profils ajoutés :', ', '.join(added), flush=True)
     server = uvicorn.Server(uvicorn.Config(app, access_log=False, server_header=False, log_level='warning', limit_concurrency=64, timeout_graceful_shutdown=4))
 
     def ready():
