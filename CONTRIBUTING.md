@@ -1,23 +1,25 @@
-# Working together on DÉCLIC Axis 7
+# Travailler ensemble sur DÉCLIC
 
-This repository contains the learner progress and skill prediction axis. Other axes remain independent until their observation interfaces are ready for integration.
+## Avant de commencer
+Installe le projet comme indiqué dans le [README](README.md#-essayer). Ajoute le dossier `runtime` de `DeclicProject` si tu touches à l'atelier.
 
-## Semester workflow
+## À chaque modification
+1. Pars de `main` à jour et crée une branche courte.
+2. Garde `main` toujours utilisable : une pull request par sujet, avec ce qui change et comment tu l'as vérifié.
+3. Lance `python -m pytest -q`.
+4. Note les vrais résultats, y compris les mauvais, et leurs limites.
 
-- Keep `main` runnable. Work on a short-lived branch for each change and open a pull request describing the problem, change, and validation.
-- Review changes to the observation contract together. The canonical boundary is `axis7/schema.py`; regenerate its JSON Schema with `python -m axis7.schema` and update the example and integration guide when it changes.
-- Preserve separation between the public software-engineering benchmark, synthetic musical demonstration, and any future consented project observations.
-- Never commit runtime learner events, credentials, raw partner recordings, or identifiable learner data.
-- Record actual results and limitations. Changes to model architecture or vocabulary require compatible checkpoints and evaluation.
+## Où mettre ton travail
+| Ta partie | Dossier |
+|---|---|
+| Transcription, violon, doigtés, guitare, posture | `axis7/atelier/` |
+| Lecture de partitions | `axis7/atelier/optical.py` et `axis7/morceaux/` |
+| Rythme et ensemble | `axis7/coordination_service.py`, `axis7/ensemble_service.py` |
+| Prédiction | `axis7/council.py`, `axis7/multimodal_predictor.py` |
+| Pages | `web/ds/pages/` |
 
-## Verification
+## Ce qui ne va jamais dans Git
+Enregistrements, bases de progrès, codes d'accès, clés, gros modèles, données dont la licence est incertaine.
 
-Install the dependencies as described in README.md, then run `python -m pytest`. Node.js enables the frontend state regression test. Test temporary directories must be writable.
-
-## Integration with the other axes
-
-Start with `docs/INTEGRATION.md`, `schemas/attempt-v1.schema.json`, and `examples/project-attempt.json`. Upstream axes own perception, confidence and rubric definitions; Axis 7 consumes structured observations. Agree on exercise identifiers, skill mappings, timestamps and provenance before combining modules.
-
-## Reuse
-
-The included FORGET-SE data has its own CC BY 4.0 attribution in `data/DATA_LICENSE.md`. No software license has been selected for the project's original code yet; public visibility alone does not grant a reuse license.
+## Droits
+Aucune licence n'est encore choisie pour le code. Les données FORGET-SE ont leur propre licence, voir `data/DATA_LICENSE.md`.

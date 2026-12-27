@@ -1,5 +1,5 @@
 # État au 23 décembre 2026
-Actif : branche `evaluation/omr-recovery`, `../RESUME.md`, `../JOURNAL.md`, `RUNBOOK.md`. L'application est en ligne depuis le PC de Melek par un tunnel gratuit, derrière un code. Le reste de ce fichier est l'historique des 21 et 22 décembre. Ses consignes de déploiement sont périmées.
+Actif : branche `evaluation/omr-recovery`, `../docs/interne/RESUME.md`, `../docs/interne/JOURNAL.md`, `RUNBOOK.md`. L'application est en ligne depuis le PC de Melek par un tunnel gratuit, derrière un code. Le reste de ce fichier est l'historique des 21 et 22 décembre. Ses consignes de déploiement sont périmées.
 
 ---
 

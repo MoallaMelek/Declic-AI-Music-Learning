@@ -12,3 +12,5 @@
 .declic-archive a:focus-visible { outline: 3px solid #1F4A72; outline-offset: 2px; }
 .declic-archive.is-simulation a { background: #0F1B31; color: #FFFFFF; }
 @font-face { font-family: 'Atkinson Next'; font-style: normal; font-weight: 200 800; font-display: swap; src: url('/web/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2') format('woff2'); }
+/* Le logo de l'équipe, aussi dans les archives. */
+.brand::before{content:"";display:inline-block;flex:none;width:36px;height:38px;margin-right:10px;vertical-align:middle;border-radius:7px;background:url(/web/favicon.svg) center/contain no-repeat}

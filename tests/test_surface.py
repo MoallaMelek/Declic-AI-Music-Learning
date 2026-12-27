@@ -38,7 +38,7 @@ def test_every_file_a_learner_page_needs_is_served_by_the_app(client, monkeypatc
 def test_no_learner_page_leads_to_the_laboratory():
     pages = [WEB/p for p in LEARNER]+[p for p in (WEB/'ds').rglob('*.js') if p.name not in ('lab-note.js', 'modeles.js')]
     for path in pages:
-        text = re.sub(r'\n  const LAB = .*', '', path.read_text(encoding='utf8')).replace("page === 'labo' ? '/web/labo.html'", '')
+        text = re.sub(r'\n  const LAB = .*', '', path.read_text(encoding='utf8')).replace("lab ? '/web/labo.html'", '')
         for name in LAB:
             assert f'/web/{name}.html' not in text, (path.name, name)
 

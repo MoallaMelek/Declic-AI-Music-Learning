@@ -1,259 +1,235 @@
 <div align="center">
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="web/ds/logo-sombre.svg">
+  <img src="web/ds/logo.svg" width="120" alt="Logo Déclic">
+</picture>
+
 # DÉCLIC
-### Pupitre · apprendre la musique, avec ou sans instrument
 
-**Axe 7 · Objectif O08 — compétences de l’apprenant et performance future**
+**Apprendre la musique, avec ou sans instrument.**<br>
+L’application écoute, regarde, corrige, et prévoit ce qui t’attend.
 
-[![Validation](https://github.com/MoallaMelek/Declics-Knowledge-Tracing-for-Learner-Progress-and-Skill-Prediction./actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/MoallaMelek/Declics-Knowledge-Tracing-for-Learner-Progress-and-Skill-Prediction./actions/workflows/validate.yml)
+![Python](https://img.shields.io/badge/Python-3.12+-8c0c19)
+![FastAPI](https://img.shields.io/badge/serveur-FastAPI-8c0c19)
+![PyTorch](https://img.shields.io/badge/IA-PyTorch-8c0c19)
+![JavaScript](https://img.shields.io/badge/interface-HTML_CSS_JavaScript-8c0c19)
+![SQLite](https://img.shields.io/badge/donn%C3%A9es-SQLite-8c0c19)
 
-**12 exercices sans instrument · 53 niveaux** · **MultimodalGRU intégré** · **coordination individuelle et collective** · **Laboratoire scientifique** · **thèmes clair et sombre**
+**[Visite](#-visite)** · **[Essayer](#-essayer)** · **[Comment ça marche](#-comment-ça-marche)** · **[Les modèles](#-les-modèles)** · **[Résultats](#-résultats)** · **[L’équipe](#-léquipe)** · **[Contribuer](#-contribuer)**
 
-[Pupitre](#pupitre-lapplication) · [Lancer](#lancer-sous-windows) · [O08](#ma-contribution-o08) · [MultimodalGRU](#multimodalgru-architecture-et-intégration) · [Coordination](#coordination-individuelle-et-collective) · [Prédire ≠ décider](#prédire-nest-pas-décider) · [Résultats](#résultats-scientifiques) · [Laboratoire](#le-laboratoire) · [Interface](#interface-liquid-glass) · [Tests](#tests-et-vérifications) · [Limites](#limites-connues-et-pistes)
+<img src="docs/assets/visite/visite.gif" width="85%" alt="Visite animée : accueil, exercices, morceaux, atelier, jouer à plusieurs, prédiction, progrès.">
 
 </div>
 
-<p align="center">
-  <img src="docs/assets/readme/aujourdhui-light.png" width="49%" alt="Aujourd’hui, thème clair : prochaine séance, programme en pads colorés par famille d’exercices.">
-  <img src="docs/assets/readme/aujourdhui-dark.png" width="49%" alt="Aujourd’hui, thème sombre : même écran.">
-  <br><sub>Captures réelles de la version officielle (base de test isolée), thèmes clair et sombre.</sub>
-</p>
+DÉCLIC est le projet de fin d’année de l’équipe Déclic (ESPRIT, 4IA3). Sept personnes ont chacune construit une partie de l’intelligence du projet. Ce dépôt les réunit dans une seule application.
 
-## DÉCLIC et Pupitre
+## 🎹 Visite
 
-**DÉCLIC** est un projet d’ingénierie en intelligence artificielle (4ᵉ année) sur l’apprentissage musical. Il réunit
-plusieurs axes de recherche ; ce dépôt porte l’**axe 7 (objectif O08)** et l’application qui les rassemble pour
-l’apprenant : **Pupitre**.
+Clique sur une partie pour l’ouvrir.
 
-- **Pupitre** est l’espace de l’apprenant : des séances courtes d’oreille musicale sans instrument (hauteur, intervalles,
-  rythme, lecture, mélodies, accords…), une progression lisible, et l’analyse de son jeu sur partition, seul ou en groupe.
-  Il parle le langage du musicien, pas celui du modèle.
-- **Le Laboratoire** est l’espace scientifique : modèles, jeux de données, protocoles, résultats chiffrés, figures,
-  intervalles de confiance et limites, avec une séparation stricte entre résultats synthétiques et historique réel.
+<details open>
+<summary><b>Accueil et leçon du jour</b> : un piano jouable, et dix minutes choisies pour toi</summary>
+<br>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/visite/accueil-sombre.jpg">
+  <img src="docs/assets/visite/accueil.jpg" alt="Page d’accueil avec le piano et la leçon du jour.">
+</picture>
+</details>
 
-## Pupitre, l’application
+<details>
+<summary><b>S’entraîner</b> : 12 exercices sans instrument, pour l’oreille, le rythme et la lecture</summary>
+<br>
+<img src="docs/assets/visite/exercices.jpg" alt="Page des exercices.">
 
-| Écran | Ce que l’apprenant y fait |
+| Famille | Exercices |
 |---|---|
-| **Aujourd’hui** | La prochaine action, la séance du jour expliquée exercice par exercice, ce qui tient et ce qui résiste. |
-| **Pratiquer** | La bibliothèque des 12 exercices, filtrable par famille, avec l’état de chaque niveau. |
-| **Séance** | Une question à la fois, correction détaillée, message du coach, bilan de fin de séance. |
-| **Compétences · Progression · Historique** | Ce qui est acquis, l’évolution dans le temps, chaque séance jour par jour. |
-| **Partition** | *Jouer seul* : mesurer note par note avance et retard sur un enregistrement. *Jouer ensemble* : la synchronisation d’un groupe. |
-| **Profil** | Plusieurs profils sur le même poste, export des données, suppression. |
+| Hauteur | Plus aigu ou plus grave · seuil de hauteur |
+| Harmonie | Intervalles · couleur des accords · degrés · fins de phrase |
+| Mélodie | Mélodies pareilles ou différentes · écho au clavier |
+| Rythme | Garder la pulsation · rythmes pareils ou différents · reproduire un rythme |
+| Lecture | Lire une note |
+</details>
 
-<p align="center">
-  <img src="docs/assets/readme/seance-question-light.png" width="49%" alt="Question de séance, thème clair : estimation de la probabilité de réussite avant la réponse, avec ce qu’elle prend en compte.">
-  <img src="docs/assets/readme/seance-question-dark.png" width="49%" alt="Même question en thème sombre.">
-  <br><sub>Avant chaque réponse, une estimation expérimentale de la probabilité de réussite (masquable). Elle n’influence pas la séance.</sub>
-</p>
+<details>
+<summary><b>Morceaux</b> : écouter, apprendre note par note, puis jouer en entier</summary>
+<br>
+<img src="docs/assets/visite/morceaux.jpg" alt="Page des morceaux.">
+</details>
 
-<p align="center">
-  <img src="docs/assets/readme/pratiquer-light.png" width="49%" alt="Pratiquer : recommandations et bibliothèque d’exercices avec bande de couleur par famille.">
-  <img src="docs/assets/readme/competences-dark.png" width="49%" alt="Compétences en thème sombre : à renforcer, ce qui tient, pas assez de réponses.">
-</p>
+<details>
+<summary><b>Atelier</b> : montre ou fais écouter ce que tu joues</summary>
+<br>
+<img src="docs/assets/visite/atelier.jpg" alt="Page de l’atelier.">
 
-## Ma contribution (O08)
-
-L’objectif O08 est l’**intelligence de l’apprenant** : estimer ses compétences, et prévoir sa performance future sans
-jamais inventer un chiffre.
-
-- **Évaluation des compétences** : règles explicites de maîtrise par exercice et par niveau (prérequis, frontière,
-  maîtrise, révision espacée), une évaluation initiale, un seuil de hauteur mesuré, et l’état « pas assez de réponses »
-  quand les données ne suffisent pas.
-- **Prévision de la performance** : une probabilité de réussir la prochaine question, calculée et enregistrée **avant**
-  la réponse (jamais recalculée après coup), puis comparée au résultat réel.
-- **Modèles comparés** : formule Elo (référence transparente), EnhancedGRU (réseau historique), MultimodalGRU (réseau
-  final), avec bancs d’essai synthétiques, rejeu sur historique réel, calibration et intervalles de confiance.
-- **Fusion avec la coordination** : le bilan croisé relie la partition, la mesure de coordination, les essais précédents
-  et l’historique Pupitre pour proposer un exercice.
-
-## MultimodalGRU : architecture et intégration
-
-| | |
+| Tu donnes | DÉCLIC te rend |
 |---|---|
-| Architecture | GRU de 48 unités cachées, 23 969 paramètres ; moyenne de deux initialisations (graines 42 et 83) |
-| Entrées | historique (comptes par compétence, item, difficulté), temps écoulé (jours), caractéristiques du son de la question, dernière analyse de coordination antérieure |
-| Entraînement | 1 000 apprenants **simulés** (simulateur A), benchmark sur GPU Kaggle T4 ; aucune donnée réelle d’apprenant |
-| Poids | `artifacts/multimodal-gru/MultimodalGRU_42/best.pt` et `MultimodalGRU_83/best.pt`, empreintes SHA-256 vérifiées au chargement |
-| Dans Pupitre | prédiction principale affichée avant la réponse, avec les entrées réellement utilisées ; repli explicite sur Elo si le réseau ne peut pas répondre |
+| Une photo de partition | Les notes lues, à écouter, corriger et apprendre |
+| Un enregistrement de piano ou de violon | Les notes écrites (MIDI et MusicXML) |
+| Une vidéo du clavier vu de dessus | Le doigt utilisé pour chaque note, et s’il suit les règles |
+| Une vidéo de ta main sur le manche | L’accord de guitare reconnu, et quel doigt déplacer |
+| Une vidéo de profil | Ta posture, en vert ou en rouge, avec le moment à revoir |
+</details>
 
-Chaque prédiction est stockée avec le nom et la version du modèle qui l’a produite ; les prédictions historiques gardent
-leur modèle d’origine.
+<details>
+<summary><b>Jouer seul et à plusieurs</b> : qui est en avance, qui est en retard</summary>
+<br>
+<img src="docs/assets/visite/ensemble.jpg" alt="Page Jouer à plusieurs.">
+</details>
 
-## Coordination individuelle et collective
+<details>
+<summary><b>Prédiction</b> : ta chance de réussir, avant de répondre</summary>
+<br>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/visite/prediction-sombre.jpg">
+  <img src="docs/assets/visite/prediction.jpg" alt="Page de prédiction avec l’éventail et les raisons.">
+</picture>
+</details>
 
-- **Jouer seul** : un enregistrement (WAV/FLAC, une ligne mélodique) et sa partition (MusicXML ou MIDI, ou une liste de
-  notes). Le réseau de coordination de l’équipe mesure, pour chaque note attendue, l’avance ou le retard en
-  millisecondes ; Pupitre en tire un bilan croisé et un exercice à travailler.
-- **Jouer ensemble** : une piste par musicien d’une même prise, placées sur une horloge commune ; attaques communes,
-  étendue, écarts deux à deux, retard collectif, puis un bilan par musicien.
-- Domaine vérifié : cordes frottées, bois et cuivres, une note à la fois. Sur un enregistrement d’élève, le résultat est
-  une indication, pas une note ; il ne change ni la maîtrise, ni les séances, ni les conseils.
+<details>
+<summary><b>Progrès</b> : le chemin parcouru, qu’on peut aussi écouter</summary>
+<br>
+<img src="docs/assets/visite/progres.jpg" alt="Page des progrès.">
+</details>
 
-<p align="center">
-  <img src="docs/assets/readme/partition-light.png" width="49%" alt="Partition : deux cartes, Jouer seul et Jouer ensemble.">
-  <img src="docs/assets/readme/coordination-rapport-dark.png" width="49%" alt="Rapport Jouer seul en thème sombre : chiffres de synthèse, carte des décalages, bilan croisé.">
-</p>
+<details>
+<summary><b>Laboratoire</b> : une application à part, pour les modèles, les mesures et les limites</summary>
+<br>
+<img src="docs/assets/visite/labo.jpg" alt="Page d’accueil du laboratoire.">
+</details>
 
-## Prédire n’est pas décider
+<sub>Les captures montrent « Ahmed », un profil de démonstration généré. Ce n’est pas un vrai élève.</sub>
 
-Les **décisions** pédagogiques (quelle séance, quel niveau, quand réviser) sont prises par des **règles explicites**.
-Les **prédictions** neuronales sont affichées, enregistrées et évaluées, mais **ne pilotent rien** :
+## 🚀 Essayer
 
-> MultimodalGRU est la prédiction principale affichée, mais il ne pilote pas les décisions : sur l’historique réel
-> disponible (365 réponses communes), sa perte logarithmique est 0,639 contre 0,514 pour Elo (IC 95 % de la différence
-> [+0,047 ; +0,207]).
+### Le plus simple : le dossier `DeclicProject`
 
-Basculer les décisions sur le réseau (`DECLIC_DECISION_ENGINE=multimodal`) est refusé tant que cette évaluation n’est pas
-favorable.
+Demande le zip à l’équipe. Il contient tout, Python et modèles compris. Sous Windows 10 ou 11 : clic droit, « Extraire tout », puis double-clic sur **`DECLIC.cmd`**. Rien à installer.
 
-## Résultats scientifiques
-
-### Benchmark synthétique (apprenants simulés uniquement)
-
-1 000 apprenants simulés, 22 747 tentatives de test, deux initialisations sur un découpage fixe.
-
-| Modèle | Log-loss ↓ | AUC ↑ | ECE ↓ |
-|---|---:|---:|---:|
-| **MultimodalGRU** | **0,473** | **0,821** | **0,009** |
-| EnhancedGRU | 0,479 | 0,815 | 0,014 |
-| Contrôle ML (toutes caractéristiques) | 0,479 | 0,816 | 0,023 |
-| Elo | 0,531 | 0,770 | 0,036 |
-
-Gain de log-loss de MultimodalGRU sur Elo : **+0,058** (IC bootstrap par apprenant [+0,053 ; +0,063]) ; sur EnhancedGRU :
-+0,006 [+0,005 ; +0,008]. Ces chiffres valent **dans ce monde simulé** : un seul simulateur, un seul découpage, aucune
-preuve de généralisation à de vrais apprenants.
-
-### Historique réel (un apprenant, rejeu chronologique)
-
-| Sur les 365 réponses estimées par les deux | Log-loss ↓ | AUC ↑ | ECE ↓ |
-|---|---:|---:|---:|
-| **Elo** | **0,514** | **0,747** | **0,067** |
-| MultimodalGRU | 0,639 | 0,603 | 0,157 |
-| Taux de réussite simple | 0,592 | 0,509 | 0,067 |
-
-**Sur données réelles, MultimodalGRU ne fait pas mieux qu’Elo** : différence de log-loss +0,125, IC 95 % [+0,047 ; +0,207],
-au détriment du réseau, qui surestime certains exercices. Un seul apprenant : ces chiffres décrivent un historique, ils
-ne valident aucun modèle. C’est pourquoi les décisions restent aux règles.
-
-## Le Laboratoire
-
-<p align="center">
-  <img src="docs/assets/readme/modeles-light.png" width="49%" alt="Modèles prédictifs d’O08 : qui décide, chiffres clés, preuves synthétiques et réelles distinguées.">
-  <img src="docs/assets/readme/labo-dark.png" width="49%" alt="Laboratoire en thème sombre : études récentes en cartes, état du système.">
-</p>
-
-- **Modèles prédictifs d’O08** : qui décide et qui prédit, benchmark synthétique (marqué en bleu), reproduction intégrée,
-  historique réel (marqué en vert), limites, et les neuf figures exportées du benchmark, agrandissables.
-- **Laboratoire** : état du système, trajet d’une prévision, bancs d’essai, contrôle réel de la coordination, glossaire
-  et explication de chaque résultat, étude du temps entre les séances, archives des travaux conservés.
-- Tous les noms de modèles, jeux de données (SingPAD, Yousician, URMP, Violin AR…), protocoles et limites y restent ; Pupitre
-  ne les montre pas à l’apprenant.
-
-## Interface « Liquid Glass »
-
-Refonte complète de Pupitre et du Laboratoire, sur le système de design existant (couleurs de famille, orange d’action,
-Atkinson Hyperlegible, Bodoni Moda au Laboratoire). Le **verre** est réservé à ce qui oriente et se manipule (barre
-flottante, onglets mobiles, menus, dialogues, rails de filtres, barre de séance) ; le **contenu reste opaque**. Thèmes clair
-et sombre de même niveau, mouvement réduit et transparence réduite respectés, flou limité aux petites surfaces.
-Détails, mesures de performance et captures avant / après : [`docs/LIQUID_GLASS_REDESIGN.md`](docs/LIQUID_GLASS_REDESIGN.md).
-
-<p align="center">
-  <img src="docs/assets/readme/mobile-light.png" width="24%" alt="Aujourd’hui sur mobile, thème clair.">
-  <img src="docs/assets/readme/mobile-dark.png" width="24%" alt="Aujourd’hui sur mobile, thème sombre.">
-  <img src="docs/assets/readme/ensemble-light.png" width="49%" alt="Jouer ensemble : formulaire par musicien et analyses enregistrées.">
-</p>
-
-## Atelier instrumental
-
-**[Version de soutenance, installation et résultats sur prises réelles](docs/SOUTENANCE.md)** · Ouvrir **Jury.cmd** pour une session temporaire, **Pupitre.cmd** pour les profils habituels. Le [Laboratoire](web/labo.html#atelier-title) relie les observations instrumentales à leurs protocoles et limites.
-
-Le microphone local, le scénario URMP prérempli et la reprise d’une partition enregistrée permettent de travailler le même passage. La transcription et la partition écrite sont distinctes. Le scanner présente des régions à vérifier, sans mise à jour automatique des compétences.
-
-
-Ouvre **Partition → Atelier instrumental** ou **Pratiquer → Avec ton instrument** pour transcrire du piano ou du [violon](docs/VIOLON.md), comparer une prise à sa partition, observer les doigtés ou travailler la posture. Garde les observations utiles dans **Progression**. Les notes du relevé sont des estimations. Elles ne modifient pas les niveaux ou le modèle prédictif.
-
-[Installation, architecture, ressources et résultats des vérifications](docs/ATELIER.md) · [Interface](web/atelier.html) · [Tests](tests/test_atelier.py)
-
-Cette version vise un usage individuel sur PC local. La caméra de posture nécessite le détecteur MediaPipe Heavy. Le MusicXML exporté est un relevé temporel sans mesures. Les essais sur des vidéos réelles de musiciens restent à valider.
-
-## Lancer sous Windows
-
-**Prérequis** : Windows 10/11, Python **3.12+** avec `torch`, `fastapi`, `uvicorn`, `numpy`, `pydantic`, `pandas`,
-`scikit-learn`, `scipy`, `matplotlib`, `mido`, `soundfile`, `librosa` (voir `pyproject.toml`), un navigateur récent.
+<details>
+<summary><b>Depuis ce dépôt</b>, pour lire ou modifier le code</summary>
+<br>
 
 ```powershell
-git clone https://github.com/MoallaMelek/Declics-Knowledge-Tracing-for-Learner-Progress-and-Skill-Prediction..git declic
-cd declic
+git clone https://github.com/MoallaMelek/Declic.git
+cd Declic
 python -m venv .venv
 .\.venv\Scripts\python -m pip install -e ".[test,atelier]" --extra-index-url https://download.pytorch.org/whl/cpu
+.\.venv\Scripts\python -m uvicorn axis7.server:app --port 8000
 ```
 
-Puis double-cliquer sur **`Lancer DECLIC.cmd`** (ou `Lancer VERSION FINALE.cmd`). Le lanceur choisit le premier port libre à
-partir de 8000, vérifie les modèles et ouvre Pupitre sur **Aujourd’hui**. Il n’arrête aucun autre programme. Pour utiliser
-un autre interpréteur, écrire son chemin dans un fichier `.declic-python` à la racine, ou définir `DECLIC_PYTHON`.
+Ouvre ensuite **http://127.0.0.1:8000**.
 
-**Données et ressources locales (jamais versionnées)**
+Les exercices, les morceaux au clavier, les progrès, la prédiction et le laboratoire marchent directement. L’atelier et « Jouer à plusieurs » ont besoin des gros modèles, qui ne sont pas dans Git : copie le dossier `app/runtime` de `DeclicProject` ici, sous le nom `runtime`.
+</details>
 
-| Ressource | Emplacement | Comment l’obtenir |
+## 🧩 Comment ça marche
+
+```mermaid
+flowchart LR
+    A["🖥️ Navigateur<br>HTML · CSS · JavaScript"] <-->|"questions, sons, vidéos"| B["⚙️ Serveur<br>Python · FastAPI"]
+    B <--> C[("📒 Progrès<br>SQLite")]
+    B --> D["🧠 Modèles d’IA<br>PyTorch · MediaPipe · OpenCV"]
+    D --> B
+```
+
+Tout tourne sur l’ordinateur qui ouvre DÉCLIC. Aucun enregistrement ne part vers un service extérieur. L’accès en ligne est facultatif : il passe par un tunnel Cloudflare protégé par un code.
+
+<details>
+<summary><b>Que se passe-t-il quand on envoie une vidéo ?</b></summary>
+<br>
+
+```mermaid
+sequenceDiagram
+    participant N as Navigateur
+    participant S as Serveur
+    participant M as Modèle
+    N->>S: vidéo et réglages
+    S->>M: lance l’analyse dans un programme séparé
+    M-->>S: avancement réel, de 0 à 100 %
+    S-->>N: barre de progression
+    M->>S: résultat
+    S->>N: explication, moment à revoir, conseil
+```
+</details>
+
+<details>
+<summary><b>Où est quoi dans le dépôt ?</b></summary>
+<br>
+
+| Dossier | Contenu |
+|---|---|
+| [`web/`](web) | L’interface. Les pages actuelles sont dans [`web/ds/`](web/ds) |
+| [`axis7/`](axis7) | Le serveur : exercices, prédiction, analyses. Le nom date du début du projet, quand ce dépôt ne contenait que l’axe 7 |
+| [`axis7/atelier/`](axis7/atelier) | Transcription, partitions, doigtés, guitare, posture |
+| [`artifacts/`](artifacts) | Petits modèles entraînés et résultats mesurés |
+| [`notebooks/`](notebooks) | Entraînements et résultats |
+| [`deploy/`](deploy) | Fabrication de `DeclicProject` et mise en ligne |
+| [`tests/`](tests) | 75 fichiers de tests automatiques |
+| [`docs/`](docs) | Documentation détaillée |
+</details>
+
+## 🧠 Les modèles
+
+| Partie | Ce qu’elle fait | Modèles |
 |---|---|---|
-| Profils et réponses des apprenants | `runtime/learning.sqlite` (créé au premier lancement) | Local et personnel ; `DECLIC_LEARNING_DB` pointe vers une autre base, par exemple de test |
-| Poids du réseau de coordination | `runtime/coordination/model/` | Fournis par l’équipe dans le paquet de transfert ; empreintes attendues dans `artifacts/multimodal/coordination-control-evidence.json`. Sans eux, l’analyse de partition s’annonce indisponible, sans rien inventer |
-| Lecteur de partition de l’équipe | `runtime/producers/omr-original` (ou `DECLIC_OMR_ROOT`) | Paquet de transfert de l’équipe |
-| Jeux de données bruts (SingPAD, Yousician…) | `data/music-phase4/raw/`, `data/music-phase5/raw/` | Selon leurs licences, voir `data/DATA_LICENSE.md` et `docs/DATA_PROVENANCE_AND_RIGHTS.md` |
-| Secrets éventuels (`DECLIC_DEMO_SIGNING_KEY`…) | variables d’environnement ou `.env` (ignoré par git) | À définir localement ; aucun secret n’est versionné |
+| Écoute | Son vers notes | Onsets and Frames (piano), MUSC adapté (violon) |
+| Écriture | Notes vers partition | MIDI2ScoreTransformer, publié par Beyer et Dai |
+| Lecture de partition | Image vers notes | Segmentation U-Net, décodeur multimodal, Tesseract |
+| Coordination | Avance ou retard de chaque note | GraphNet audio et partition |
+| Doigts et guitare | Vidéo vers doigtés et accords | MediaPipe, réseaux de doigté, ResNet34 pour le manche |
+| Posture | Vidéo vers conseils | MediaPipe Heavy, cinq réseaux réunis |
+| Prédiction | Historique vers chance de réussir | MultimodalGRU, EnhancedGRU, formule Elo, combinés |
 
-## Structure du dépôt
+<details>
+<summary><b>Pourquoi les gros modèles ne sont-ils pas dans Git ?</b></summary>
+<br>
+Ils pèsent plus d’un gigaoctet, et plusieurs dépassent la limite de 100 Mo par fichier de GitHub. Ils sont livrés dans <code>DeclicProject</code>, et l’application vérifie leur empreinte avant de s’en servir.
+</details>
 
-```
-axis7/            serveur FastAPI, règles pédagogiques, modèles, coordination, fusion (Python)
-web/              Pupitre (web/ds : système de design, pages) et Laboratoire (labo, modeles, temporal…)
-artifacts/        poids publiables, résultats, rapports et figures des études
-docs/             rapports, guides de soutenance, design, captures
-scripts/          lanceur, préparation, construction des rapports et notebooks
-tests/            tests Python, contrôles front-end en Node, scénarios navigateur (Playwright)
-notebooks/        notebooks exécutés (préparation des données, entraînements)
-```
+## 📊 Résultats
 
-**Technologies** : Python 3.12, FastAPI, PyTorch, NumPy/pandas/scikit-learn, SQLite ; front-end en JavaScript sans
-framework, CSS à jetons ; Playwright pour les scénarios navigateur.
+Prédiction de la réussite, sur des personnes jamais vues à l’entraînement. Plus l’erreur (log-loss) est basse, mieux c’est.
 
-## Tests et vérifications
+| Évaluation | Notre modèle | Référence |
+|---|---:|---:|
+| 1 042 vrais chanteurs (SingPAD) | **0,518** | 0,541 (taux de réussite passé) |
+| 150 élèves simulés, 22 747 réponses | **0,473** | 0,531 (formule Elo) |
+| 431 réponses d’un vrai élève de DÉCLIC | 0,548 (combinaison) | 0,663 (réseau seul) |
 
-```powershell
-.\.venv\Scripts\python -X utf8 -m pytest -q -p no:cacheprovider     # suite Python complète
-npm ci; npx playwright install chromium; npm run test:browser         # scénarios navigateur (CI)
-```
+<details>
+<summary><b>Ce que ces chiffres ne prouvent pas</b></summary>
+<br>
 
-État de la version officielle : **760 tests Python réussis, 1 ignoré**. Empreintes SHA-256 des poids et résultats scientifiques inchangées par la
-refonte ; parcours complet vérifié dans un navigateur sur une base de test isolée (séance avec estimation avant réponse,
-correction, bilan, analyses individuelle et collective, Laboratoire et visionneuse de figures, thèmes clair et sombre).
-La CI GitHub relance la suite Python (verte) et les scénarios Chromium à chaque envoi ; ces scénarios navigateur attendent encore l’ancienne navigation d’avant Pupitre et sont signalés en échec tant qu’ils ne sont pas mis à jour (voir les limites).
+- Les réseaux utilisés dans l’application ont appris sur des élèves **simulés**.
+- Le seul vrai élève mesuré est un membre de l’équipe. Pour lui, la combinaison fait jeu égal avec la formule Elo.
+- Aucune étude n’a encore mesuré si DÉCLIC fait mieux apprendre.
+- L’analyse des doigts, de la guitare et de la posture peut se tromper : elle aide, elle ne remplace pas un professeur.
 
-## Limites connues et pistes
+Détails : [combinaison de modèles](docs/CONSEIL.md), [élèves simulés](docs/PHASE11_SIMULATION_REPORT.md), [données réelles](docs/PHASE7_REPORT.md), [lecture de partitions](docs/OMR_EVALUATION.md).
+</details>
 
-- **MultimodalGRU n’a appris que sur des apprenants simulés** ; sur l’historique réel disponible (un seul apprenant), il fait
-  moins bien qu’Elo. Il faut des historiques réels de plusieurs apprenants pour l’évaluer, puis le réentraîner.
-- Le réseau de coordination n’a été validé que sur des enregistrements de musiciens (URMP), pas sur des prises d’élèves ;
-  pas de piano, de voix ni de polyphonie ; la lecture optique d’une image de partition n’est pas disponible.
-- Le bilan collectif est un calcul explicite sur les mesures, pas un modèle entraîné sur des ensembles d’élèves.
-- Les scénarios Playwright suivent la navigation de Pupitre. Pour tester une transcription complète dans Chromium, définir DECLIC_TEST_WAV avec un extrait de piano autorisé. Voir [Atelier](docs/ATELIER.md).
-- Pistes : collecte multi-apprenants avec consentement, réentraînement et calibration sur données réelles, évaluation
-  prospective des prédictions affichées, extension des instruments couverts par la coordination.
+## 👥 L’équipe
 
-## Équipe et remerciements
+| | Partie |
+|---|---|
+| **Wajd Allani** | Transcription du piano et du violon |
+| **Sarra Bounawesse** | Rythme, suivi et alignement de partition |
+| **Ahmed Tliba** | Lecture optique de partitions |
+| **Belkis Boufeid** | Doigtés et technique, piano et guitare |
+| **Wissal Ayari** | Posture et gestes |
+| **Melek Moalla** | Prédiction de la progression, application et intégration |
+| **Molka Abdennadher** | Jumeau d’interaction d’ensemble |
 
-DÉCLIC est un travail d’équipe. Ce dépôt intègre, sans les modifier, les contributions de mes coéquipiers :
+L’application et son intégration ont été développées avec l’assistance de Claude et de Codex.
 
-- le **réseau de coordination audio-partition** (GraphNet) et sa validation sur URMP, utilisés en lecture seule avec
-  leurs poids d’origine, pour *Jouer seul* et *Jouer ensemble* ;
-- le **lecteur symbolique de partitions** (OMR) qui transforme MusicXML et MIDI en notes attendues ;
-- les travaux des autres axes du projet (justesse, rythme…), décrits dans `docs/PHASE10_MODEL_AUDIT.md`.
+## 🤝 Contribuer
 
-O08 (intelligence de l’apprenant, évaluation des compétences, prédiction de la performance), l’application Pupitre, le
-Laboratoire et leur intégration : Melek Moalla, avec l’assistance de Claude et de Codex pour l’implémentation, les revues et
-les vérifications.
+1. Envoie ton nom d’utilisateur GitHub à Melek, puis accepte l’invitation sur [cette page](https://github.com/MoallaMelek/Declic/invitations).
+2. Crée une branche : `git switch -c ma-modification`.
+3. Vérifie : `python -m pytest -q`.
+4. Ouvre une *pull request*. Le [guide](CONTRIBUTING.md) donne les règles, en une page.
 
-<sub>Guides pour la soutenance : `docs/O08_VALIDATION_QUICK_GUIDE.md`, `docs/O08_RAPPORT_FINAL_FR.md`,
-`docs/O08_SOUTENANCE_QR_FR.md`, `docs/O08_GUIDE_PEDAGOGIQUE_FR.md`.</sub>
+**Ne mets jamais dans Git** : un enregistrement, une base de progrès, un code d’accès, un gros modèle.
+
+<div align="center"><sub>Les sources, les licences et les droits de chaque jeu de données : <a href="docs/DATA_PROVENANCE_AND_RIGHTS.md">provenance et droits</a>.</sub></div>

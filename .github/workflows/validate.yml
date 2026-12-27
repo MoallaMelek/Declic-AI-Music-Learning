@@ -1,4 +1,4 @@
-name: Axis 7 validation
+name: DÉCLIC validation
 on:
   push:
   pull_request:
