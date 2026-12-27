@@ -9,7 +9,7 @@ Présentation et démo : 20 minutes au plus, dont 10 minutes de démo.
 4. Double-clique aussi `DECLIC.cmd` une fois : c'est le plan B, sans Internet, avec le même profil et les mêmes progrès.
 5. Joue un morceau devant le micro du PC que tu utiliseras le jour J. Fais une répétition complète chronométrée.
 
-Les trois lanceurs sont dans `C:\Users\moall\Documents\Codex\2026-12-21\new-chat`. Colle ce chemin dans la barre d’adresse de l’Explorateur : le raccourci « Documents » de gauche ouvre un autre dossier. L'adresse change à chaque démarrage de la fenêtre **et après une coupure Internet**. Ouvre-la avec `jury\deploy\Ouvrir-DECLIC.cmd`.
+Les trois lanceurs sont à la racine de `DeclicProject` (`C:\Users\moall\Desktop\DeclicProject`). L'adresse change à chaque démarrage de la fenêtre **et après une coupure Internet**. Ouvre-la avec `DECLIC-En-ligne.cmd`.
 
 ## Trente minutes avant
 Fenêtre déjà ouverte. Connecte-toi. Lance une lecture de partition et une transcription pour tout préchauffer. Prépare ton enregistrement d'« Ah ! vous dirai-je, maman » et une page imprimée.
