@@ -1,0 +1,37 @@
+﻿DÉCLIC : apprendre la musique avec l'aide de l'IA
+Projet de fin d'année, équipe Déclic, ESPRIT, 4IA3
+
+POUR COMMENCER
+1. Si tu as reçu un zip : clic droit, « Extraire tout ».
+2. Ouvre le dossier DeclicProject et double-clique sur DECLIC.cmd.
+3. Attends que la page s'ouvre toute seule (jusqu'à une minute la première fois).
+4. Garde la fenêtre noire ouverte. La fermer arrête DÉCLIC.
+
+Il n'y a rien à installer. Il faut Windows 10 ou 11, 64 bits, et environ 4 Go libres.
+
+Si Windows affiche « Windows a protégé votre ordinateur » : clique sur « Informations
+complémentaires », puis « Exécuter quand même ». Ce message apparaît pour tout programme
+non signé venu d'Internet.
+
+LES TROIS FAÇONS D'OUVRIR DÉCLIC
+DECLIC.cmd             L'application, sur cet ordinateur, sans Internet.
+DECLIC-Labo.cmd        Le laboratoire : modèles, mesures, limites.
+DECLIC-En-ligne.cmd    L'application avec une adresse Internet et un code d'accès,
+                       tant que cet ordinateur reste allumé. Internet nécessaire.
+
+POUR ENVOYER LE PROJET
+Creer le zip.cmd       Prépare DeclicProject.zip à côté du dossier. Le code d'accès,
+                       les journaux et les anciennes sauvegardes n'y sont jamais mis.
+
+CE QU'IL Y A DANS LE DOSSIER
+app                    L'application et ses modèles entraînés. Ne rien y changer.
+python                 Python et ses modules, déjà prêts.
+progres                Les profils et les progrès. À sauvegarder si tu y tiens.
+exemples               Vidéos, sons et partitions pour essayer chaque partie.
+rapport                La section 4.6 du rapport et ses sources LaTeX.
+recherche              Résultats bruts des expériences, notebooks, rapports d'étape.
+code-source            Le code complet avec son historique, ses tests et sa documentation.
+outils                 Ce dont les lanceurs ont besoin, et Verifier.cmd.
+
+EN CAS DE PROBLÈME
+Double-clique sur outils\Verifier.cmd : il contrôle chaque pièce et dit ce qui manque.

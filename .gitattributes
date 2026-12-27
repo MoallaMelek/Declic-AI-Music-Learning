@@ -8,3 +8,5 @@ artifacts/phase4/** -text
 
 # Windows launcher shortcut must keep CRLF line endings.
 *.cmd text eol=crlf
+
+deploy/DeclicProject/LISEZMOI.txt -text

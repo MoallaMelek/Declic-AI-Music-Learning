@@ -11,7 +11,8 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT))
-sys.path.append(site.getusersitepackages())
+if not (ROOT.parent/'python/python.exe').is_file():      # DeclicProject brings its own Python and needs nothing else
+    sys.path.append(site.getusersitepackages())
 ASSETS = ROOT / 'runtime/atelier'
 
 from axis7.atelier import meter  # noqa: E402

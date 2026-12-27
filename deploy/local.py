@@ -15,7 +15,8 @@ import webbrowser
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-sys.path.append(site.getusersitepackages())    # -I leaves out the user's own packages, and that is where they are on this PC
+if not (ROOT.parent/'python/python.exe').is_file():      # DeclicProject brings its own Python and needs nothing else
+    sys.path.append(site.getusersitepackages())
 PORT = {False: 8790, True: 8791}
 
 

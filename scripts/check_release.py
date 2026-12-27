@@ -8,7 +8,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-sys.path.append(site.getusersitepackages())
+if not (ROOT.parent/'python/python.exe').is_file():      # DeclicProject brings its own Python and needs nothing else
+    sys.path.append(site.getusersitepackages())
 from axis7.atelier.integrity import KNOWN, LANDMARKS
 
 

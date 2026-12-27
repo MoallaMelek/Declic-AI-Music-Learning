@@ -23,7 +23,8 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-sys.path.append(site.getusersitepackages())
+if not (ROOT.parent/'python/python.exe').is_file():      # DeclicProject brings its own Python and needs nothing else
+    sys.path.append(site.getusersitepackages())
 CLOUDFLARED = '6957105acaf646bd45a85f651057bde93738a7124dc41d6324f8abfe530a7264'  # official 2026.12.2, windows-amd64
 HOSTNAME = re.compile(r'https://([a-z0-9-]+(?:-[a-z0-9]+)+\.trycloudflare\.com)')
 
@@ -71,7 +72,7 @@ class Run:
         """The one file that holds the code. It stays on this computer, in the owner's own folder."""
         (self.folder/'ACCES-PRIVE.txt').write_text(
             f'DÉCLIC · accès en ligne\n\nAdresse : {address}\nCode    : {code}\n\n'
-            'Ne publie pas ce fichier. Le code change à chaque nouveau lancement ou avec Arreter-Jury.cmd.\n', encoding='utf-8-sig')
+            'Ne publie pas ce fichier. Le code change à chaque nouveau lancement.\n', encoding='utf-8-sig')
 
 
 def complete_runtime(run, source):
@@ -347,7 +348,7 @@ def main():
     try:
         guard.bind(('127.0.0.1', 8743 if args.local else 8744))    # one instance of each kind
     except OSError:
-        raise SystemExit('Une instance est déjà lancée. Utilise Arreter-Jury.cmd avant de recommencer.')
+        raise SystemExit('DÉCLIC est déjà en ligne : son adresse est dans l’autre fenêtre. Ferme-la avant de recommencer.')
     if not args.local:
         with args.cloudflared.open('rb') as f:
             if hashlib.file_digest(f, 'sha256').hexdigest() != CLOUDFLARED:
