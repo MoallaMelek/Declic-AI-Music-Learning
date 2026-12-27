@@ -20,7 +20,7 @@ DECLIC-En-ligne.cmd    L'application avec une adresse Internet et un code d'acc�
                        tant que cet ordinateur reste allumé. Internet nécessaire.
 
 POUR ENVOYER LE PROJET
-Creer le zip.cmd       Prépare DeclicProject.zip à côté du dossier. Le code d'accès,
+Creer-le-zip.cmd       Prépare DeclicProject.zip à côté du dossier. Le code d'accès,
                        les journaux et les anciennes sauvegardes n'y sont jamais mis.
 
 CE QU'IL Y A DANS LE DOSSIER
