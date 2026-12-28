@@ -20,7 +20,7 @@ def film(path, box, codec, seconds=3, rate=10, size=(320, 240), sound='pcm_s16le
         v.width, v.height, v.pix_fmt = *size, 'yuvj420p' if codec == 'mjpeg' else 'yuv420p'
         a = out.add_stream(sound, rate=48000) if sound else None
         if a:
-            a.layout = 'mono'
+            a.layout, a.bit_rate = 'mono', 128000
         for i in range(seconds*rate):
             frame = av.VideoFrame.from_ndarray(np.full((size[1], size[0], 3), min(250, grey(i/rate)), np.uint8), format='rgb24').reformat(format=v.pix_fmt)
             frame.pts, frame.time_base = i, Fraction(1, rate)

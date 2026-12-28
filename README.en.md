@@ -28,7 +28,7 @@ More than ten AI models behind one interface, running entirely on your own compu
 
 Learning an instrument alone is hard: nobody tells you whether a note came in late, whether you used the right finger, or what to practise next. DÉCLIC answers all three. The interface is in French.
 
-- **It observes**: a photo of a score, an audio recording, a video of your hands, fretboard or posture.
+- **It observes**: a photo of a score, an audio recording, a video of your hands, fretboard or posture. The keyboard and the fretboard are located automatically, and every common format works: PDF, iPhone photos, MOV, MKV, MP3, M4A…
 - **It explains**: every piece of feedback says what went wrong, at which second, and what to do instead.
 - **It adapts**: before each exercise it estimates the chance of success, and picks what comes next from the learner’s full history.
 

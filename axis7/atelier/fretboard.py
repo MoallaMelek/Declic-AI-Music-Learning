@@ -12,7 +12,7 @@ DOTS = (3, 5, 7, 9, 12, 15, 17, 19, 21)
 
 def _segments(gray):
     lines = cv2.createLineSegmentDetector(cv2.LSD_REFINE_STD).detect(gray)[0]
-    return np.zeros((0, 4)) if lines is None else lines[:, 0].astype(float)
+    return np.zeros((0, 4)) if lines is None else lines.reshape(-1, 4).astype(float)     # (n, 1, 4) or (n, 4): it changed with OpenCV
 
 
 def _ladder(seg, angle):

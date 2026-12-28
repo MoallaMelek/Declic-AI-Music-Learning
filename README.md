@@ -28,7 +28,7 @@ Elle réunit plus de dix modèles d’IA dans une seule interface, et tout tourn
 
 Apprendre un instrument seul est difficile : personne ne dit si la note arrive trop tard, si le doigt est le bon, ou quoi travailler ensuite. DÉCLIC répond à ces trois questions.
 
-- **Il observe** : photo de partition, enregistrement audio, vidéo des mains, du manche ou de la posture.
+- **Il observe** : photo de partition, enregistrement audio, vidéo des mains, du manche ou de la posture. Le clavier et le manche se repèrent tout seuls, et tous les formats courants passent : PDF, photos d’iPhone, MOV, MKV, MP3, M4A…
 - **Il explique** : chaque retour dit ce qui ne va pas, à quelle seconde, et quoi faire à la place.
 - **Il s’adapte** : avant chaque exercice, il estime la chance de réussir et choisit la suite d’après tout l’historique de l’élève.
 
