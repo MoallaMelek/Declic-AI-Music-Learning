@@ -286,10 +286,10 @@ app.include_router(_scientific_integration_router)
 app.add_middleware(O08BodyLimit,max_bytes=131072,prefixes=('/api/science',),label='Scientific integration')
 from .coordination_service import router as _coordination_router
 app.include_router(_coordination_router)
-app.add_middleware(O08BodyLimit,max_bytes=17_000_000,prefixes=('/api/coordination',),label='Coordination upload')
+app.add_middleware(O08BodyLimit,max_bytes=22_000_000,prefixes=('/api/coordination',),label='Coordination upload')
 from .ensemble_service import router as _ensemble_router
 app.include_router(_ensemble_router)
-app.add_middleware(O08BodyLimit,max_bytes=66_000_000,prefixes=('/api/ensemble',),label='Ensemble upload')
+app.add_middleware(O08BodyLimit,max_bytes=70_500_000,prefixes=('/api/ensemble',),label='Ensemble upload')
 from .atelier.api import router as _atelier_router
 app.include_router(_atelier_router)
 app.add_middleware(O08BodyLimit,max_bytes=49_100_000,prefixes=('/api/atelier',),label='Atelier')

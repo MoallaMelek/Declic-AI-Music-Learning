@@ -15,11 +15,14 @@ if not (ROOT.parent/'python/python.exe').is_file():      # DeclicProject brings 
     sys.path.append(site.getusersitepackages())
 ASSETS = ROOT / 'runtime/atelier'
 
-from axis7.atelier import meter  # noqa: E402
+from axis7.atelier import media, meter  # noqa: E402
 
 
 class Refusal(Exception):
-    pass
+    """Said to the learner as it is. `need`: what the page can offer to get past it."""
+    def __init__(self, message, need=None):
+        super().__init__(message)
+        self.need = need
 
 
 told = dict(stage='Préparation des modèles')
@@ -53,16 +56,22 @@ def moved(percent):
         write()
 
 
+def longest_of(options):
+    """Seconds analysed from the start of the take. What comes after is left out."""
+    if options['mode']!='audio':
+        return media.LONGEST['video']
+    return media.LONGEST['violin' if options.get('instrument')=='violon' else 'piano']
+
+
 def seconds_of(options):
     """Length of the recording: a clip of five seconds costs a third of a clip of fifteen."""
-    longest = 30. if options['mode']=='audio' else 15.
+    longest = longest_of(options)
     try:
         if options['mode']=='audio':
             import soundfile as sf
             return min(longest,sf.info('clip').duration)
-        import av
-        with av.open('clip',format='mov',options={'enable_drefs':'0','use_absolute_path':'0','protocol_whitelist':'file'}) as stream:
-            return min(longest,float(stream.duration or 0)/1e6 or longest)
+        with media.open_media() as stream:
+            return min(longest,media.seconds(stream) or longest)
     except Exception:
         return longest                           # unreadable: the real reader says why, in the learner's words
 
@@ -72,11 +81,15 @@ def plan(options, seconds, loading=False):
     mode, s = options['mode'], seconds/15
     if mode=='follow':
         return [('follow',1.)]
+    if mode=='convert':
+        return [('convert',1.)]
     if mode=='optical':
         return [('libs',8.*loading),('page',1.),('staves',4.)] if not options.get('detail') else [('libs',8.*loading),('page',2.),('symbols',20.),('regions',1.)]
     steps = [('libs',9.*loading),('check',1.)]
     if options.get('live'):
         return [*steps,('pose',.8)]              # then the camera shows its own advice, picture by picture
+    if mode in ('guitar','piano') and not options.get('points'):
+        steps += [('look',(6. if mode=='guitar' else 3.)*s+1.)]
     if mode=='guitar':
         steps += [('frames',2.5*s),('fingers',11.*s)]
     if mode=='audio' and options['instrument']=='violon':
@@ -110,36 +123,60 @@ def upright(frame):
 
 
 def frames():
-    import av
     import numpy as np
-    with av.open('clip',format='mov',options={'enable_drefs':'0','use_absolute_path':'0','protocol_whitelist':'file'}) as stream:
+    longest = media.LONGEST['video']
+    try:
+        opened = media.open_media()
+    except ValueError as exc:
+        raise Refusal(str(exc)) from exc
+    with opened as stream:
+        if not stream.streams.video:
+            raise Refusal('Ce fichier n’a pas d’image. Choisis une vidéo.')
         track = stream.streams.video[0]
-        if track.width*track.height > 9_000_000:
-            raise Refusal('Cette vidéo dépasse la 4K. Filme en 4K ou en 1080p.')
-        if track.codec_context.name not in ('h264','hevc','mpeg4','av1','vp9'):
-            raise Refusal('Je ne sais pas lire ce format de vidéo. Utilise une vidéo MP4 filmée avec un téléphone.')
+        if track.width*track.height > 40_000_000:
+            raise Refusal('Cette vidéo dépasse la 8K. Filme en 4K ou en 1080p.')
+        if track.codec_context.name not in media.VIDEO:
+            raise Refusal('Je ne sais pas lire cette vidéo. Exporte-la en MP4, puis réessaie.')
         track.thread_type = 'AUTO'
         # The networks work on small pictures: a 4K frame is reduced at once, which keeps the points placed in percent.
-        shrink = min(1., (2073600/(track.width*track.height))**.5)
+        shrink = min(1., (2073600/max(1,track.width*track.height))**.5)
         size = (max(2,int(track.width*shrink)//2*2), max(2,int(track.height*shrink)//2*2))
         first = last = turn = None
-        length = min(15.,float(stream.duration or 0)/1e6 or 15.)
-        for i,frame in enumerate(stream.decode(track)):
-            if frame.time is None or frame.width != track.width or frame.height != track.height or i >= 2000:
-                raise Refusal('Cette vidéo change de taille ou n’a pas d’horloge lisible. Réenregistre-la, puis réessaie.')
-            if first is None:
-                first = frame.time
-            t = frame.time-first
-            if t >= 15:
+        whole = media.seconds(stream) or longest
+        length = min(longest,whole)
+        rate = float(track.average_rate or track.guessed_rate or 30)
+        # A long film at 60 or 240 pictures a second: thirty are enough. A short one is read in full.
+        space = .0305 if whole>15.5 and rate>33 else .001
+        broken = 0
+        packets = stream.demux(track)
+        while True:
+            try:
+                decoded = next(packets).decode()
+            except StopIteration:
                 break
-            if last is not None and t-last<.001:
-                raise Refusal('Les images ne sont pas dans l’ordre temporel.')
-            last = t
-            meter.current().at(t/length)
-            if turn is None:
-                turn = upright(frame)
-            picture = frame.reformat(*size,format='rgb24').to_ndarray()
-            yield t,picture if not turn else np.ascontiguousarray(np.rot90(picture,turn))
+            except (ValueError, OSError):                              # a damaged moment does not lose the whole take
+                broken += 1
+                if broken > 100:
+                    raise Refusal('Cette vidéo est abîmée. Exporte-la de nouveau, puis réessaie.')
+                continue
+            for frame in decoded:
+                if frame.time is None:
+                    continue
+                if first is None:
+                    first = frame.time
+                t = frame.time-first
+                if t >= longest:
+                    return
+                if last is not None and t-last<space:
+                    continue
+                last = t
+                meter.current().at(t/length)
+                if turn is None:
+                    turn = upright(frame)
+                picture = frame.reformat(*size,format='rgb24').to_ndarray()
+                yield t,picture if not turn else np.ascontiguousarray(np.rot90(picture,turn))
+        if first is None:
+            raise Refusal('Je n’ai pas pu lire les images de cette vidéo. Exporte-la en MP4, puis réessaie.')
 
 
 def audio(video):
@@ -149,26 +186,26 @@ def audio(video):
     if not video:
         import soundfile as sf
         with sf.SoundFile('clip') as f:
-            if f.channels not in (1,2) or f.format not in ('WAV','WAVEX','FLAC') or f.samplerate not in (8000,16000,22050,24000,32000,44100,48000,88200,96000):
-                raise Refusal('Utilise un WAV ou FLAC mono ou stéréo à fréquence standard.')
-            x = f.read(30*f.samplerate,dtype='float32',always_2d=True).mean(axis=1)
+            if f.format not in ('WAV','WAVEX','RF64','FLAC') or not 8000<=f.samplerate<=192000:
+                raise Refusal('Ce son a un format inhabituel. Exporte-le en WAV ou en MP3, puis réessaie.')
+            x = f.read(int(media.LONGEST['piano'])*f.samplerate,dtype='float32',always_2d=True).mean(axis=1)
             sr = f.samplerate
         wav = torch.from_numpy(x)
         if sr != 16000:
             wav = torchaudio.functional.resample(wav,sr,16000)
         return wav,0
     import av
-    with av.open('clip',format='mov',options={'enable_drefs':'0','protocol_whitelist':'file'}) as v:
+    with media.open_media() as v:
         video_start = next(v.decode(video=0)).time
-    with av.open('clip',format='mov',options={'enable_drefs':'0','protocol_whitelist':'file'}) as v:
+    with media.open_media() as v:
         if not v.streams.audio or video_start is None:
             raise Refusal('Il faut une piste sonore synchronisée ou un MIDI de la prise.')
         resampler = av.AudioResampler(format='fltp',layout='mono',rate=16000)
-        buffer = np.zeros(15*16000,np.float32)
+        buffer = np.zeros(int(media.LONGEST['video'])*16000,np.float32)
         first = None
         end = 0
         for i,frame in enumerate(v.decode(audio=0)):
-            if frame.time is None or i>4000:
+            if frame.time is None or i>40000:
                 raise Refusal('Synchronisation audio impossible.')
             pos = round((frame.time-video_start)*16000)
             if first is None:
@@ -215,7 +252,7 @@ def transcribe(video):
     return notes,offset,round(duration,3)
 
 
-def performed_midi(data):
+def performed_midi(data, longest=media.LONGEST['video']):
     from io import BytesIO
     import mido
     f = mido.MidiFile(file=BytesIO(data))
@@ -224,8 +261,8 @@ def performed_midi(data):
     active,notes,t = {},[],0.
     for m in f:
         t += m.time
-        if t>15:
-            t=15.
+        if t>longest:
+            t=longest
             break
         if m.type not in ('note_on','note_off') or m.channel==9 or not 21<=m.note<=108:
             continue
@@ -237,7 +274,7 @@ def performed_midi(data):
             active[key]=dict(pitch=m.note,velocity=m.velocity,start=t)
     notes.extend(dict(n,end=t) for n in active.values() if n['start']<t)
     if not notes:
-        raise Refusal('Aucune note de piano dans les 15 premières secondes du MIDI.')
+        raise Refusal('Aucune note de piano au début de ce MIDI.')
     return sorted(notes,key=lambda n:(n['start'],n['pitch']))
 
 
@@ -308,9 +345,6 @@ def compare_coordination(output, reference):
         # Keep the original bytes and clock. Never feed transcribed notes back as targets.
         if Path('clip').stat().st_size > graph.MAX_AUDIO_BYTES or output['duration_s'] < 4:
             raise graph.Refused('format','GraphNet demande au moins 4 s et au plus 12 Mo.')
-        import soundfile as sf
-        if sf.info('clip').duration > 30:
-            raise graph.Refused('duree','Découpe le même passage de 30 s maximum pour GraphNet.')
         result = graph.analyze(Path('clip').read_bytes(),'violon',reference)
         output['coordination']=result
         output['models']['coordination']='GraphNet'
@@ -325,11 +359,12 @@ def follow_song(options):
     import soundfile as sf
     from axis7.atelier import follow
     try:
-        x, rate = sf.read('clip', dtype='float32', always_2d=True)
+        info = sf.info('clip')
+        x, rate = sf.read('clip', dtype='float32', always_2d=True, frames=int(180*info.samplerate))
     except (RuntimeError, ValueError) as exc:
         raise Refusal('Enregistrement illisible. Recommence la prise.') from exc
-    if not 8000 <= rate <= 96000 or len(x) > 185*rate:
-        raise Refusal('Enregistrement trop long : trois minutes au maximum.')
+    if not 8000 <= rate <= 96000:
+        raise Refusal('Enregistrement illisible. Recommence la prise.')
     progress('Écoute de ton morceau')
     meter.current().start('follow')
     try:
@@ -339,13 +374,33 @@ def follow_song(options):
     return dict(found, mode='follow', source_sha256=hashlib.sha256(Path('clip').read_bytes()).hexdigest())
 
 
+def fingerprint():
+    with open('clip','rb') as stream:
+        return hashlib.file_digest(stream,'sha256').hexdigest()
+
+
+def convert(options):
+    """One file the page cannot open itself becomes a small MP4 or a WAV, the start only."""
+    progress('Conversion de ton fichier')
+    bar = meter.current()
+    bar.start('convert')
+    try:
+        if options['want']=='son':
+            kept, whole = media.sound('made', options['longest'], done=bar.at)
+        else:
+            kept, whole = media.film('made', min(options['longest'], media.LONGEST['video']), upright, done=bar.at)
+    except ValueError as exc:
+        raise Refusal(str(exc)) from exc
+    return dict(mode='convert', want=options['want'], seconds=round(kept,2), whole=round(whole,2))
+
+
 def analyse(options):
     if options['mode']=='optical':
         from axis7.atelier import optical
         try:
             if options.get('detail'):
-                return dict(mode='optical',review=optical.analyze(progress))
-            return dict(mode='optical',reading=optical.read(progress))
+                return dict(mode='optical',review=optical.analyze(progress,options.get('page')))
+            return dict(mode='optical',reading=optical.read(progress,options.get('page')))
         except ValueError as exc:
             raise Refusal(str(exc) if not options.get('detail') else 'Page illisible ou ressources incompatibles. Vérifie le cadrage et les modèles OMR.') from exc
         except OSError as exc:
@@ -356,7 +411,7 @@ def analyse(options):
     kind, step = options['mode'], meter.current().start
     step('check')
     output = dict(mode=kind,instrument=options['instrument'],units={'start':'s','end':'s','pitch':'MIDI','delta_ms':'ms'},
-                  source_sha256='live' if options.get('live') else hashlib.sha256(Path('clip').read_bytes()).hexdigest(),missing=[],models={})
+                  source_sha256='live' if options.get('live') else fingerprint(),missing=[],models={})
     output['resources']=provenance(options)
     points = options.get('points')
     if points:
@@ -368,10 +423,23 @@ def analyse(options):
         if not cv2.isContourConvex(poly) or cv2.contourArea(poly)<.015:
             raise Refusal('Zone trop petite ou croisée. Reprends les quatre points dans l’ordre.')
         output['points']=points
+    places = keys = None
+    if not points and kind in ('piano','guitar'):
+        progress('Repérage du clavier' if kind=='piano' else 'Repérage du manche')
+        step('look')
+        if kind=='piano':
+            keys = vision.keyboard(frames())
+            if not keys:
+                raise Refusal('Je ne trouve pas le clavier tout seul. Filme-le d’au-dessus, avec toutes les touches bien éclairées, ou montre-le-moi sur l’image.','points')
+        else:
+            places = vision.necks(frames())
+            if not places:
+                raise Refusal('Je ne trouve pas le manche tout seul. Montre-le en entier, de la tête à la caisse, bien éclairé, ou montre-le-moi sur l’image.','points')
+            output['points'], output['found'] = places[0].round(5).tolist(), dict(sure=places[2])
     if kind=='guitar':
         progress('Lecture vidéo')
         step('frames')
-        output['guitar']=vision.guitar(frames(),points,options['chord'])
+        output['guitar']=vision.guitar(frames(),points or output['points'],options['chord'],places and places[1])
         output['missing'].append('Confiance guitare non étalonnée.')
         output['models']['guitar']='TipNet ResNet34 v3'
     if kind in ('piano','audio'):
@@ -398,8 +466,9 @@ def analyse(options):
             notes,delta,duration = transcribe(kind=='piano')
             output.update(note_source='audio',av_offset_ms=delta,duration_s=duration)
             output['models']['audio']='Onsets and Frames · 59000'
-        if len(notes)>800:
-            raise Refusal('Trop de notes. Choisis un extrait plus court.')
+        if len(notes)>800:                       # a dense take is kept up to its 800th note, never refused
+            notes = notes[:800]
+            output['missing'].append('Seules les 800 premières notes sont gardées.')
         output['notes']=notes
         if Path('reference').exists() or options.get('targets'):
             from axis7.atelier import practice
@@ -418,7 +487,7 @@ def analyse(options):
                     part,ref=notes_from_score(parsed,options.get('reference_part'),options['bpm'],options['first'])
                     output.update(reference_part=part,reference_sha256=hashlib.sha256(data).hexdigest())
                 output['tempo_bpm']=options['bpm']
-                ref=practice.assess(output,ref,options['first'],output.get('duration_s',15))
+                ref=practice.assess(output,ref,options['first'],output.get('duration_s',media.LONGEST['video']))
             except Refused as exc:
                 raise Refusal(exc.detail[:350]) from exc
             except ValueError as exc:
@@ -430,7 +499,10 @@ def analyse(options):
         if kind=='piano':
             progress('Suivi des mains')
             step('hands')
-            output['piano']=vision.hands(frames(),points,notes)
+            output['piano']=vision.hands(frames(),points,notes,keys and keys['octaves'])
+            if keys:
+                output['points'], output['found'] = output['piano']['points'], dict(sure=True)
+            del output['piano']['points']
             if not output['piano']['visible']:
                 output['missing'].append('Aucune main exploitable près des attaques. Vérifie le cadrage et la synchronisation.')
             output['models']['piano']='O05 M1 + M2 + M3 sélectionné · prior · 60 Hz'
@@ -459,7 +531,7 @@ MODULES = 1900               # Python files these libraries bring in: the bar fo
 def begin(loading):
     """The folder is known: from here the page can see the work advance, even while the libraries are still loading."""
     options=json.loads(Path('options.json').read_text(encoding='utf8'))
-    light = options['mode']=='follow' or options['mode']=='optical' and not options.get('detail')
+    light = options['mode'] in ('follow','convert') or options['mode']=='optical' and not options.get('detail')
     bar = meter.Meter(plan(options,0 if light else seconds_of(options),loading and not light),moved)
     progress('Préparation des modèles')
     return options,light,bar
@@ -487,9 +559,9 @@ def main(ready=None):
 
 
 def work(options, started):
-    if options['mode']=='follow' or options['mode']=='optical' and not options.get('detail'):
+    if options['mode'] in ('follow','convert') or options['mode']=='optical' and not options.get('detail'):
         # Neither the page reader nor the song listener needs a neural network: do not pay for loading one.
-        output=follow_song(options) if options['mode']=='follow' else analyse(options)
+        output=follow_song(options) if options['mode']=='follow' else convert(options) if options['mode']=='convert' else analyse(options)
         output['elapsed_s']=round(time.monotonic()-started,2)
         Path('result.json').write_text(json.dumps(output,allow_nan=False),encoding='utf8')
         return
@@ -578,7 +650,7 @@ if __name__=='__main__':
         main(ready)
         os._exit(0)      # the answer is written: leaving the libraries to tidy up kept the learner waiting for seconds
     except Refusal as exc:
-        progress('refused',message=str(exc))
+        progress('refused',message=str(exc),**({'need':exc.need} if exc.need else {}))
         sys.exit(2)
     except (FileNotFoundError, ImportError):
         progress('refused',message='Ressource locale manquante. Vérifie les modules de l’atelier.')

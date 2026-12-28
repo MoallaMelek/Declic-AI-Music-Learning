@@ -4,8 +4,10 @@ import importlib.util
 import json
 import logging
 import os
+import re
 from pathlib import Path
 import secrets
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -13,15 +15,15 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.datastructures import UploadFile
 
 from .. import learning
 from ..data import ROOT
-from . import score, notation, practice, optical, engraving, suivi
+from . import score, media, notation, practice, optical, engraving, suivi
 from .integrity import KNOWN
 
 router = APIRouter(prefix='/api/atelier',tags=['atelier'])
@@ -53,7 +55,7 @@ class Options(BaseModel):
     points: list[tuple[float,float]] = Field(default_factory=list,max_length=4)
     chord: str | None = None
     bpm: float | None = Field(default=None,ge=20,le=320)
-    first: float = Field(default=0,ge=0,le=30)
+    first: float = Field(default=0,ge=0,le=180)
     written: bool = False
     with_pose: bool = False
     reference_part: str | None = Field(default=None,min_length=1,max_length=80)
@@ -61,6 +63,7 @@ class Options(BaseModel):
     meter: Literal['2/4','3/4','4/4','6/8'] = '4/4'
     with_coordination: bool = False
     repeat_id: str | None = Field(default=None,pattern=r'^[a-f0-9]{32}$')
+    sent: str | None = Field(default=None,pattern=r'^[a-f0-9]{32}$')          # a large take already sent in pieces
 
 
 @router.get('/status')
@@ -86,7 +89,12 @@ def check_profile(learner):
 
 def expire(token):
     with lock:
-        jobs.pop(token,None)
+        job=jobs.pop(token,None)
+    if job and job.get('made'):
+        try:
+            Path(job['made']).unlink(missing_ok=True)
+        except OSError:
+            pass                                     # Windows: still being sent. The folder goes with the program.
 
 
 def _worker_environment():
@@ -146,7 +154,13 @@ def run(token,job,files,options):
         with tempfile.TemporaryDirectory(prefix='declic-') as directory:
             base = Path(directory)
             for key,data in files.items():
-                (base/key).write_bytes(data)
+                if isinstance(data,Path):
+                    try:
+                        os.link(data,base/key)
+                    except OSError:                  # another disk, or a file system without links
+                        shutil.copyfile(data,base/key)
+                else:
+                    (base/key).write_bytes(data)
             files.clear()
             (base/'options.json').write_text(json.dumps(options),encoding='utf8')
             if job['cancel'].is_set():
@@ -157,7 +171,7 @@ def run(token,job,files,options):
             start = time.monotonic()
             # Async jobs are polled independently. Keep live sessions on the original budget.
             slow_cpu = os.environ.get('DECLIC_JURY_CPU_BASIC') == '1' and not options.get('live')
-            deadline_seconds = 300 if options.get('written') or slow_cpu else 180
+            deadline_seconds = 180 if options.get('live') or options['mode'] in ('optical','follow') and not slow_cpu else 900
             with spare.take(base) as proc:
                 while proc.poll() is None:
                     if job['cancel'].wait(.08) or time.monotonic()-start>deadline_seconds:
@@ -176,13 +190,18 @@ def run(token,job,files,options):
                 os.replace(base/'fallback.json',base/'result.json')
             elif proc.returncode:
                 progress=json.loads((base/'progress.json').read_text(encoding='utf8'))
-                job.update(state='failed',message=progress.get('message','Lecture impossible. Vérifie le format, le cadrage et les ressources.'))
+                job.update(state='failed',need=progress.get('need'),message=progress.get('message','Lecture impossible. Vérifie le format, le cadrage et les ressources.'))
                 logger.warning('Atelier %s exit %s at %s',options['mode'],proc.returncode,progress.get('stage'))
                 return
             result=json.loads((base/'result.json').read_text(encoding='utf8'))
             if result.pop('fallback',False):
                 result['elapsed_s']=round(time.monotonic()-start,2)
                 result['missing'].append('Partition mesurée interrompue. Export en temps joué.')
+            if (base/'made').is_file():
+                handle,made=tempfile.mkstemp(prefix='made-',dir=parcels.folder())
+                os.close(handle)
+                shutil.move(base/'made',made)
+                job['made']=made
             if options.get('repeat_id'):
                 try:
                     previous=stored(job['learner'],options['repeat_id'])
@@ -207,6 +226,114 @@ def run(token,job,files,options):
         timer=threading.Timer(TTL,expire,args=(token,))
         timer.daemon=True
         timer.start()
+
+
+class Parcels:
+    """Large files arrive in pieces and wait on the disk, a short time, for their analysis. Nothing is kept."""
+    PIECE, LARGEST, KEEP, ROOM = 17_000_000, 4_000_000_000, 1800, 2_000_000_000
+
+    def __init__(self):
+        self.lock,self.home,self.known=threading.RLock(),None,{}
+
+    def folder(self):
+        with self.lock:
+            if self.home is None:
+                self.home=tempfile.TemporaryDirectory(prefix='declic-envois-',ignore_cleanup_errors=True)
+            return self.home.name
+
+    def sweep(self):
+        now=time.monotonic()
+        for uid in [u for u,p in self.known.items() if now-p['seen']>self.KEEP]:
+            self.drop(uid)
+
+    def drop(self,uid):
+        with self.lock:
+            parcel=self.known.pop(uid,None)
+        if parcel:
+            try:
+                parcel['path'].unlink(missing_ok=True)
+            except OSError:
+                pass                                 # Windows: still being read. The folder goes with the program.
+
+    def add(self,learner,uid,start,data):
+        with self.lock:
+            self.sweep()
+            parcel=self.known.get(uid)
+            if parcel is None:
+                if start:
+                    raise HTTPException(409,'Cet envoi a expiré. Recommence.')
+                if sum(p['learner']==learner for p in self.known.values())>=3:
+                    self.drop(min((u for u,p in self.known.items() if p['learner']==learner),key=lambda u:self.known[u]['seen']))
+                if len(self.known)>=8:
+                    raise HTTPException(429,'Atelier occupé. Réessaie dans un instant.')
+                parcel=self.known[uid]=dict(learner=learner,path=Path(self.folder())/uid,size=0,seen=time.monotonic())
+                parcel['path'].touch()
+            if parcel['learner']!=learner:
+                raise HTTPException(404,'Envoi inconnu.')
+            if start>parcel['size']:
+                raise HTTPException(409,'Il manque un morceau de cet envoi. Recommence.')
+            if start+len(data)>self.LARGEST:
+                raise HTTPException(413,'Ce fichier dépasse 4 Go. Coupe-le, puis réessaie.')
+            if shutil.disk_usage(self.folder()).free<self.ROOM+len(data):
+                raise HTTPException(507,'Il ne reste plus assez de place sur l’ordinateur qui fait tourner DÉCLIC.')
+            with parcel['path'].open('r+b') as out:  # the same piece twice, after a cut, simply replaces itself
+                out.seek(start)
+                out.write(data)
+                out.truncate()
+            parcel.update(size=start+len(data),seen=time.monotonic())
+            return parcel['size']
+
+    def take(self,learner,uid):
+        with self.lock:
+            parcel=self.known.get(uid)
+            if not parcel or parcel['learner']!=learner or parcel['size']<12:
+                raise HTTPException(404,'Cet envoi a expiré. Recommence.')
+            parcel['seen']=time.monotonic()
+            return parcel['path']
+
+
+parcels=Parcels()
+
+
+@router.put('/{learner}/envoi/{uid}')
+async def parcel(learner:str,uid:str,request:Request,debut:Annotated[int,Query(ge=0)]=0):
+    from starlette.concurrency import run_in_threadpool
+    if not re.fullmatch(r'[a-f0-9]{32}',uid):
+        raise HTTPException(422,'Envoi inconnu.')
+    await run_in_threadpool(check_profile,learner)
+    data=await request.body()
+    if not 0<len(data)<=Parcels.PIECE:
+        raise HTTPException(413,'Morceau trop grand.')
+    return {'size':await run_in_threadpool(parcels.add,learner,uid,debut,data)}
+
+
+class Wanted(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    sent: str=Field(pattern=r'^[a-f0-9]{32}$')
+    want: Literal['son','video']
+    longest: float=Field(default=60,ge=1,le=180)
+
+
+@router.post('/{learner}/convertir',status_code=202)
+def convert(learner:str,body:Wanted):
+    """A sound or a video this browser cannot open: a plain WAV or MP4 of its start comes back."""
+    check_profile(learner)
+    path=parcels.take(learner,body.sent)
+    if media.family(media.first_bytes(path)) not in (*media.SOUND,*media.MOVIE):
+        raise HTTPException(415,'Je ne reconnais pas ce fichier. Choisis un son ou une vidéo.')
+    token,job=reserve(learner,'Conversion')
+    job['future']=pool.submit(run,token,job,{'clip':path},dict(mode='convert',title='Conversion',want=body.want,longest=body.longest))
+    return {'token':token}
+
+
+@router.get('/{learner}/jobs/{token}/fichier')
+def made(learner:str,token:str):
+    from fastapi.responses import FileResponse
+    check_profile(learner)
+    job=owned(learner,token)
+    if job['state']!='ready' or not job.get('made'):
+        raise HTTPException(404,'Fichier absent ou expiré.')
+    return FileResponse(job['made'],media_type='audio/wav' if job['result']['want']=='son' else 'video/mp4',headers={'Cache-Control':'no-store'})
 
 
 def owned(learner,token):
@@ -276,6 +403,13 @@ def finish_live(learner:str,token:str):
     return {'ok':True}
 
 
+def fits(o,kind):
+    """Any usual video for the camera tools. The listeners read plain sound: the page, or /convertir, makes it first."""
+    if o.mode!='audio':
+        return kind in media.MOVIE
+    return kind in (('wav','flac','mp3') if o.instrument=='violon' else ('wav','flac'))
+
+
 @router.post('/{learner}/jobs',status_code=202)
 async def create(learner:str,request:Request):
     from starlette.concurrency import run_in_threadpool
@@ -294,14 +428,12 @@ async def create(learner:str,request:Request):
                 continue
             if key not in ('clip','reference','performance') or not isinstance(item,UploadFile) or key in files:
                 raise HTTPException(422,'Fichier inattendu.')
-            limit=48_000_000 if key=='clip' else 500_000
+            limit=48_000_000 if key=='clip' else 4_000_000
             data=await item.read(limit+1)
             if not 12<=len(data)<=limit:
                 raise HTTPException(422,'Taille du fichier invalide.')
             if key=='clip':
-                ok=(data[:4]==b'fLaC' or (data[:4]==b'RIFF' and data[8:12]==b'WAVE')) if o.mode=='audio' else data[4:8]==b'ftyp'
-                if o.mode=='audio' and o.instrument=='violon':
-                    ok = ok or data.startswith(b'ID3') or (data[0]==255 and data[1]&224==224)
+                ok=fits(o,media.family(data[:media.HEAD]))
             else:
                 is_midi=data[:4]==b'MThd'
                 is_mxl=key=='reference' and data.startswith(b'PK\x03\x04')
@@ -311,10 +443,15 @@ async def create(learner:str,request:Request):
             if not ok:
                 raise HTTPException(415,'Contenu incompatible avec le format demandé.')
             files[key]=data
+    if o.sent and 'clip' not in files:
+        path=await run_in_threadpool(parcels.take,learner,o.sent)
+        if not fits(o,await run_in_threadpool(lambda: media.family(media.first_bytes(path)))):
+            raise HTTPException(415,'Contenu incompatible avec le format demandé.')
+        files['clip']=path
     if 'clip' not in files or ('performance' in files and o.mode!='piano') or ('reference' in files and o.mode not in ('audio','piano')):
         raise HTTPException(422,'Vérifie les fichiers de cette prise.')
-    if o.mode in ('piano','guitar') and (len(o.points)!=4 or any(not 0<=x<=1 for pt in o.points for x in pt)):
-        raise HTTPException(422,'Quatre points de calibration sont nécessaires.')
+    if o.mode in ('piano','guitar') and (len(o.points) not in (0,4) or any(not 0<=x<=1 for pt in o.points for x in pt)):
+        raise HTTPException(422,'Il faut quatre repères, ou aucun : l’instrument est alors repéré tout seul.')
     if o.mode=='guitar' and (o.chord not in (*CHORDS,'observe') or o.instrument!='guitare'):
         raise HTTPException(422,'Accord non pris en charge.')
     if o.written and (o.mode not in ('audio','piano') or o.instrument!='piano'):
@@ -345,20 +482,20 @@ async def create(learner:str,request:Request):
 
 
 @router.post('/{learner}/scan',status_code=202)
-async def scan(learner:str,request:Request,detail:bool=False):
+async def scan(learner:str,request:Request,detail:bool=False,page:Annotated[int|None,Query(ge=1,le=500)]=None):
     from starlette.concurrency import run_in_threadpool
     await run_in_threadpool(check_profile,learner)
     if detail and optical.missing():
         raise HTTPException(503,'Ressources de reconnaissance optique absentes.')
     data=bytearray()
     async for chunk in request.stream():
-        if len(data)+len(chunk)>16_000_000:
-            raise HTTPException(413,'Réduis la page à 16 Mo maximum.')
+        if len(data)+len(chunk)>48_000_000:
+            raise HTTPException(413,'Ce fichier dépasse 48 Mo. Envoie une seule page.')
         data.extend(chunk)
-    if not data.startswith((b'\x89PNG\r\n\x1a\n',b'\xff\xd8\xff')):
-        raise HTTPException(415,'Choisis une page PNG ou JPEG.')
+    if media.family(bytes(data[:media.HEAD])) not in (*media.PICTURES,*media.DOCUMENTS):
+        raise HTTPException(415,'Choisis une photo, une image ou un PDF.')
     token,job=reserve(learner,'Lecture de partition')
-    job['future']=pool.submit(run,token,job,{'clip':data},dict(mode='optical',title=job['title'],detail=detail))
+    job['future']=pool.submit(run,token,job,{'clip':data},dict(mode='optical',title=job['title'],detail=detail,page=page))
     return {'token':token}
 
 
@@ -367,7 +504,7 @@ def poll(learner:str,token:str,response:Response):
     response.headers['Cache-Control']='no-store'
     check_profile(learner)
     job=owned(learner,token)
-    return {k:job[k] for k in ('state','progress','message','result') if k in job}
+    return {k:job[k] for k in ('state','progress','message','need','result') if job.get(k) is not None}
 
 
 @router.delete('/{learner}/jobs/{token}')
@@ -428,7 +565,7 @@ def archive(learner:str,token:str,chord:str|None=None):
     if job['state']!='ready':
         raise HTTPException(409,'Analyse non terminée.')
     report=job['result']
-    if report['mode'] in ('optical','follow'):
+    if report['mode'] in ('optical','follow','convert'):
         raise HTTPException(422,'Cette lecture provisoire reste temporaire.')
     with learning.connect(write=True) as db:
         learning._learner(db,learner)
@@ -438,7 +575,7 @@ def archive(learner:str,token:str,chord:str|None=None):
         if 'engraving' in saved:
             saved['engraving']={k:v for k,v in saved['engraving'].items() if k!='preview'}
         if 'guitar' in saved:
-            saved['guitar']={k:v for k,v in saved['guitar'].items() if k!='overlay'}
+            saved['guitar']={k:v for k,v in saved['guitar'].items() if k not in ('overlay','neck')}
             # The learner may have chosen the chord after watching: only the verdict they were shown is kept.
             every=saved['guitar'].get('judge') or {}
             if chord in every:
@@ -513,7 +650,7 @@ def remove(learner:str,uid:str):
 def export(learner:str,source:Literal['history','jobs'],uid:str,ext:Literal['mid','musicxml','json']):
     check_profile(learner)
     report=stored(learner,uid) if source=='history' else owned(learner,uid).get('result')
-    if not report or report.get('mode') in ('optical','follow') or (ext!='json' and not report.get('notes')):
+    if not report or report.get('mode') in ('optical','follow','convert') or (ext!='json' and not report.get('notes')):
         raise HTTPException(404,'Export indisponible.')
     payload={'mid':lambda:score.midi(report['notes'],report.get('instrument')),
              'musicxml':lambda:report['engraving']['xml'].encode('utf8') if 'engraving' in report else

@@ -431,6 +431,7 @@
       const {id, list} = await resolveProfile();
       if (gen !== state.gen) return;
       state.id = id; state.list = list; updateProfileButton();
+      DS.learnerId = id;
       const ctx = {id, list, gen, stale: () => gen !== state.gen, learner: id ? list.find(l => l.id === id) : null};
       if (!id && cfg.needsProfile) { main.replaceChildren(noProfileView(list)); return; }
       if (ctx.learner && ctx.learner.protected && !ctx.learner.opened) { main.replaceChildren(lockedView(ctx.learner)); return; }

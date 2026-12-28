@@ -31,6 +31,7 @@
   DS.addSong = async (learner, file, title, bpm) => {
     const r = await fetch(`/api/morceaux/${encodeURIComponent(learner)}?titre=${encodeURIComponent((title || 'Mon morceau').slice(0, 80))}${bpm ? `&tempo=${bpm}` : ''}`, {method: 'POST', body: file}), d = await r.json().catch(() => ({}));
     if (!r.ok) throw Error(typeof d.detail === 'string' ? d.detail : 'Ce fichier n’a pas pu être ajouté.');
+    if (d.notes?.length === 300) DS.toast('Ce morceau est très long : j’ai gardé ses 300 premières notes.');
     return d;
   };
 })(window.DS);

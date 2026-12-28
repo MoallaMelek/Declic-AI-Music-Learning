@@ -13,7 +13,7 @@ from ..atelier import api as atelier
 from .library import SONGS
 
 router = APIRouter(prefix='/api/morceaux', tags=['morceaux'])
-MAX_SONGS, MAX_NOTES, MAX_WAV, MAX_SCORE = 60, 300, 8_100_000, 500_000
+MAX_SONGS, MAX_NOTES, MAX_WAV, MAX_SCORE = 60, 300, 8_100_000, 4_000_000
 
 def now():
     return datetime.now(timezone.utc).isoformat()
@@ -53,9 +53,9 @@ def melody(parsed):
             top[e['start']] = e
     first = min(top, default=0)
     notes = [[round(float(b-first), 4), round(float(e['duration']), 4), int(e['midi_pitch'])] for b, e in sorted(top.items())]
-    if not 3 <= len(notes) <= MAX_NOTES:
-        raise ValueError(f'Choisis un morceau de 3 à {MAX_NOTES} notes.')
-    return notes
+    if len(notes) < 3:
+        raise ValueError('Choisis un morceau d’au moins trois notes.')
+    return notes[:MAX_NOTES]                                 # a long piece opens on its beginning
 
 
 @router.get('/{learner}')
@@ -82,6 +82,12 @@ async def add(learner: str, request: Request, titre: Annotated[str, Query(min_le
         if len(data) > MAX_SCORE:
             raise HTTPException(413, 'Fichier trop lourd.')
     data = bytes(data)
+    if data[:2] in (b'\xff\xfe', b'\xfe\xff'):              # MusicXML saved in UTF-16 by some programs
+        from ..mxl import plain_xml
+        try:
+            data = plain_xml(data)
+        except ValueError as exc:
+            raise HTTPException(415, 'Ce fichier est abîmé. Exporte-le de nouveau.') from exc
     kind = '.mid' if data[:4] == b'MThd' else '.mxl' if data[:4] == b'PK\x03\x04' else '.musicxml' if b'<score-partwise' in data[:4096] else None
     if not kind or (kind == '.musicxml' and (b'<!ENTITY' in data.upper() or b'\x00' in data)):
         raise HTTPException(415, 'Choisis un fichier MusicXML ou MIDI.')

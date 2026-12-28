@@ -123,30 +123,80 @@ def detect(model,rgb,t):
     return model.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB,data=np.ascontiguousarray(rgb)),round(t*1000))
 
 
-def hands(frames, points, notes):
+def smaller(rgb, longest=1280):
     import cv2
-    H = cv2.getPerspectiveTransform(np.float32(points), np.float32([[0,0],[52,0],[52,1],[0,1]]))
-    times, rows, overlay = [], [], []
+    ratio = longest/max(rgb.shape)
+    return cv2.resize(rgb,None,fx=ratio,fy=ratio,interpolation=cv2.INTER_AREA) if ratio<1 else rgb
+
+
+def keyboard(frames):
+    """Where the keys are, without asking the player: the corners of the full keyboard for each possible octave, or None."""
+    from . import keyboard as finder
+    kept, last = [], -1.
+    for t,rgb in frames:
+        if t-last>=.9:
+            kept.append(smaller(rgb,960))
+            last = t
+    if not kept:
+        return None
+    # A phone held in the hand moves too much for the middle value: then each picture gets its own chance.
+    return next((found for found in map(finder.find,[finder.still(kept),*kept[:3],*kept[-2:]]) if found),None)
+
+
+def octave(octaves, notes, times, tips):
+    """The rhythm of the black keys repeats every octave. The one where a fingertip is on the key that sounds is the right one."""
+    import cv2
+    if len(octaves)==1:
+        return next(iter(octaves.values()))
+    best = None
+    for shift in sorted(octaves,key=lambda k:abs(np.mean([p[0] for p in octaves[k]])-.5)):          # no hand seen: the middle one
+        H = cv2.getPerspectiveTransform(np.float32(octaves[shift]), np.float32([[0,0],[52,0],[52,1],[0,1]]))
+        far = []
+        for n in notes:
+            i = int(np.argmin(np.abs(times-n['start']-.03)))
+            if abs(times[i]-n['start'])>.1 or not len(tips[i]):
+                continue
+            on = cv2.perspectiveTransform(np.float32(tips[i])[None],H)[0]
+            octave_, pc = divmod(n['pitch']-24,12)
+            key = 2.5+7*octave_+(0,.5,1,1.5,2,3,3.5,4,4.5,5,5.5,6)[pc]
+            far.append(min(3.,float(np.abs(on[:,0]-key).min())))
+        cost = np.mean(far) if len(far)>=3 else 3.
+        if best is None or cost<best[0]-.05:
+            best = (cost,octaves[shift])
+    return best[1]
+
+
+def hands(frames, points, notes, octaves=None):
+    import cv2
+    times, rows, overlay, seen, tips = [], [], [], [], []
     with detector('hand') as model:
         for t, rgb in frames:
             result = detect(model,rgb,t)
-            row = np.full((2,21,3), np.nan, dtype=np.float32)
             drawn = [None, None]
+            seen.append({})
+            tips.append([])
             for labels, landmarks in zip(result.handedness, result.hand_landmarks):
                 # Tasks already uses the delivered notebook's hand order.
                 hand = int(labels[0].category_name == 'Right')
                 pts = np.array([[m.x,m.y,m.z] for m in landmarks],np.float32)
-                xy = cv2.perspectiveTransform(pts[None,:,:2].copy(),H)[0]
                 drawn[hand] = pts[:,:2].round(3).tolist()
-                row[hand,:,:2] = np.clip(xy,[-10,-10],[62,10])
-                row[hand,:,2] = pts[:,2]
-            rows.append(row)
+                seen[-1][hand] = pts
+                tips[-1] += [pts[i,:2] for i in (4,8,12,16,20)]
             times.append(t)
             if any(drawn) and (not overlay or t-overlay[-1][0] >= .075):
                 overlay.append([round(t,3), *([[round(float(a),3) for a in p] for p in d] if d else None for d in drawn)])
     if not times:
         raise ValueError('video')
     times = np.array(times)
+    points = points or octave(octaves,notes,times,tips)
+    H = cv2.getPerspectiveTransform(np.float32(points), np.float32([[0,0],[52,0],[52,1],[0,1]]))
+    for found in seen:
+        row = np.full((2,21,3), np.nan, dtype=np.float32)
+        for hand,pts in found.items():
+            xy = cv2.perspectiveTransform(pts[None,:,:2].copy(),H)[0]
+            row[hand,:,:2] = np.clip(xy,[-10,-10],[62,10])
+            row[hand,:,2] = pts[:,2]
+        rows.append(row)
     ticks = np.arange(0,times[-1]+.016,1/60)
     nearest = np.searchsorted((times[:-1]+times[1:])/2,ticks)
     lm = np.stack(rows)[nearest].astype(np.float16)
@@ -155,7 +205,7 @@ def hands(frames, points, notes):
     meter.current().start('fingers')
     found = identify(notes,lm)
     meter.current().at(1)
-    return dict(found, technique=technique.piano(notes), overlay=overlay)
+    return dict(found, technique=technique.piano(notes), overlay=overlay, points=[[float(x),float(y)] for x,y in points])
 
 
 def natural_side(crop, meta):
@@ -199,18 +249,86 @@ def behind(d):
     return round(x-(d['fret']-1),2)
 
 
-def guitar(frames, points, chord):
+def low_side(pictures, places):
+    """True when the hand comes from the edge taken for the low string: the picture was filmed from the player's side.
+
+    The fingers always reach the strings from the high side: the palm is under the neck, never over it."""
+    import cv2
+    from mediapipe.tasks.python import BaseOptions, vision
+    import mediapipe as mp
+    task = ASSETS/'hand_landmarker.task'
+    if not task.is_file():
+        return False
+    votes = []
+    with vision.HandLandmarker.create_from_options(vision.HandLandmarkerOptions(
+            base_options=BaseOptions(model_asset_buffer=task.read_bytes()),num_hands=2)) as model:
+        for rgb,p in zip(pictures,places):
+            h,w = rgb.shape[:2]
+            H = cv2.getPerspectiveTransform(np.float32(np.asarray(p)*[w,h]),np.float32([[0,0],[0,1],[.5,0],[.5,1]]))
+            for hand in model.detect(mp.Image(image_format=mp.ImageFormat.SRGB,data=np.ascontiguousarray(rgb))).hand_landmarks:
+                uv = cv2.perspectiveTransform(np.float32([[[hand[i].x*w,hand[i].y*h] for i in (8,12,16,20,5,9,13,17)]]),H)[0]
+                u,v = uv[:4].mean(0)
+                if -.05<u<.55 and -.4<v<1.4:                          # the hand on the neck, not the one that plucks
+                    votes.append(float(uv[4:,1].mean()-v))
+    return len(votes)>0 and float(np.median(votes))<-.4
+
+
+def necks(frames):
+    """Follow the neck of the guitar by itself. Returns (corners in the middle of the take, corners at time t, sure) or None."""
+    from . import fretboard
+    found, pictures, last = [], [], -1.
+    for t,rgb in frames:
+        if t-last<.45:
+            continue
+        last = t
+        place = fretboard.find(rgb)
+        if place:
+            found.append((t,np.vstack([place['nut'],place['twelfth']]),place))
+            pictures.append(smaller(rgb))
+    if not found:
+        return None
+    P = np.stack([p for _,p,_ in found])
+    ratio = pictures[0].shape[0]/pictures[0].shape[1]
+    long = np.hypot(*((P[:,:2].mean(1)-P[:,2:].mean(1))*[1,ratio]).T)
+    apart = lambda i: np.hypot(*((P-P[i])*[1,ratio]).transpose(2,0,1)).max(1)/long[i]
+    trust = np.array([1. if q['sure'] else .35 for *_,q in found])
+    votes = np.array([(trust*(apart(i)<.12)).sum() for i in range(len(P))])
+    keep = apart(int(votes.argmax()))<.12
+    if votes.max()<1.4 and keep.sum()<3 and len(found)>1:
+        return None
+    times, P, long = np.array([t for t,*_ in found])[keep], P[keep], long[keep]
+    pictures = [x for x,k in zip(pictures,keep) if k]
+    middle = np.median(P,axis=0)
+    picks = np.unique(np.linspace(0,len(P)-1,min(4,len(P))).round().astype(int))
+    if low_side([pictures[i] for i in picks],[P[i] for i in picks]):
+        P, middle = P[:,[1,0,3,2]], middle[[1,0,3,2]]
+    still = np.abs((P-middle)*[1,ratio]).max()<.015*np.median(long)
+    calm = P if still else np.stack([np.median(P[np.abs(times-t)<.7],axis=0) for t in times])      # one bad reading does not shake the grid
+    def at(t):
+        if still:
+            return middle
+        i = int(np.searchsorted(times,t))
+        if i in (0,len(times)):
+            return calm[min(i,len(times)-1)]
+        k = (t-times[i-1])/(times[i]-times[i-1])
+        return calm[i-1]*(1-k)+calm[i]*k
+    return middle, at, bool(trust[keep].sum()>=1.4)
+
+
+def guitar(frames, points, chord, places=None):
     folder = ASSETS/'guitar'
     sys.path.insert(0,str(folder))
     import guitar_infer as gi
     model = gi.load_model(folder/'tipnet_resnet34_v3.pt','cpu')
-    crops, metas, times = [], [], []
+    crops, metas, times, boards = [], [], [], []
     for t,rgb in frames:
         if times and t-times[-1]<.095:
             continue
-        if not times:
-            pts = dict(zip(gi.POINT_KEYS, np.asarray(points)*[rgb.shape[1],rgb.shape[0]]))
+        if not times or places:
+            size = [rgb.shape[1],rgb.shape[0]]
+            pts = dict(zip(gi.POINT_KEYS, np.asarray(places(t) if places else points)*size))
             board = neck(gi.make_board(pts), pts)
+        boards.append(board)
         crop, meta = natural_side(*gi.crop_for(board,rgb[:,:,::-1].copy(),gi.CROP_FRET))
         crops.append(crop)
         metas.append(meta)
@@ -220,11 +338,12 @@ def guitar(frames, points, chord):
     meter.current().start('fingers')
     with meter.current().layers(model,-(-len(crops)//32)):
         predictions, conf = gi.predict(model,crops,'cpu')
+    pts = dict(zip(gi.POINT_KEYS, np.asarray(points)*size))
     # A heatmap has an argmax even on an empty image. Abstain on featureless crops.
     blank = all(float(np.std(crop))<2.0 for crop in crops)
     heatmap = round(float(np.median(conf[:,1:])),4)
     samples, overlay = [], []
-    for loc,meta,t in zip(predictions,metas,times):
+    for loc,meta,t,board in zip(predictions,metas,times,boards):
         full = gi.uncrop(loc,meta)
         tips = {k:tuple(map(float,full[k])) for k in range(1,5)}
         samples.append(dict(t=t,dets=gi.map_fingers(board,tips)))
@@ -244,6 +363,7 @@ def guitar(frames, points, chord):
     return dict(chord=chord, positions=positions, **technique.guitar(positions,{**gi.CHORDS,**technique.MORE_CHORDS}),frames=len(times),overlay=overlay,
                 median_heatmap_peak=heatmap,blank=blank,
                 geometry_ok=not gi.geometry_warnings(pts), confidence=None,
+                neck=[[round(float(t),2),np.asarray(places(t)).round(4).tolist()] for t in np.arange(0,times[-1]+.01,.5)] if places else None,
                 coverage=round(sum(x['end']-x['start'] for x in positions)/max(.1,times[-1]),3))
 
 

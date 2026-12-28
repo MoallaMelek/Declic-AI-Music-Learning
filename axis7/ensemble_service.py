@@ -264,9 +264,9 @@ class Body(BaseModel):
     owner: str = Field(min_length=1, max_length=80)
     piece: str = Field(min_length=1, max_length=80)
     reference_name: str = Field(min_length=1, max_length=120)
-    reference_b64: str = Field(max_length=700_000)
+    reference_b64: str = Field(max_length=5_400_000)
     tempo_bpm: float | None = Field(default=None, gt=20, le=300)
-    start_s: float = Field(default=0.0, ge=0, le=60)
+    start_s: float = Field(default=0.0, ge=0, le=180)
     members: list[Member] = Field(min_length=MIN_MEMBERS, max_length=MAX_MEMBERS)
     confirmed: bool = False
 
@@ -301,7 +301,7 @@ def record(body):
                 if not identity.agreed(conn, m.learner, body.owner, m.accord):
                     raise HTTPException(403, {'code': 'accord', 'detail': f'{m.name} doit confirmer son identité et donner son accord avant que son parcours soit utilisé.'})
     try:
-        data = coord._decode(body.reference_b64, 500_000, 'Partition')
+        data = coord._decode(body.reference_b64, 4_000_000, 'Partition')
         score = coord.read_score(body.reference_name, data)
         expected = common_expected(score, [m.part for m in body.members], body.tempo_bpm, body.start_s)
         audios, infos = [], []

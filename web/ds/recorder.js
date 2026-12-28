@@ -18,11 +18,13 @@
     if (peak > .002 && peak < .5) for (let i = 0; i < data.length; i++) data[i] *= .7 / peak;     // une prise faible reste lisible
     return {file: wav(data, RATE), peak, seconds, cut: buffer.duration > longest + .5};
   }
-  async function fromFile(file, longest) {
-    const ctx = new AudioContext();
-    try { return await shrink(await ctx.decodeAudioData(await file.arrayBuffer()), longest); }
-    catch (e) { throw Error('Ce fichier ne contient pas de son lisible. Essaie un fichier MP3, WAV, M4A ou une vidéo MP4.'); }
-    finally { ctx.close().catch(() => {}); }
+  // Le navigateur ouvre lui-même la plupart des fichiers. Les autres (AMR, WMA, AIFF, MKV…) et les très gros passent par DÉCLIC, qui en rend le début.
+  async function fromFile(file, longest = LONGEST, hooks = {}) {
+    const ctx = new AudioContext(), open = async f => shrink(await ctx.decodeAudioData(await f.arrayBuffer()), longest);
+    try {
+      if (file.size < 120e6) try { return await open(file); } catch (e) { if (!DS.learnerId) throw Error('Ce fichier ne contient pas de son lisible.'); }
+      const got = await convert(DS.learnerId, file, 'son', longest, hooks); return got && {...await open(got.file), cut: got.whole > longest + .5};
+    } finally { ctx.close().catch(() => {}); }
   }
   /* onLevel(0..1, secondes) pendant la prise. stop() rend la prise, cancel() l'oublie. */
   async function record({onLevel = () => {}, longest = LONGEST, onFull = () => {}} = {}) {
@@ -72,6 +74,28 @@
       onWait(r && r.status === 429 ? 'busy' : 'offline'); await new Promise(ok => setTimeout(ok, pause)); if (!alive()) return null;
     }
   }
+  /* Un gros fichier part par morceaux : aucune limite de quinze secondes ni de quelques Mo, et une coupure ne fait renvoyer qu'un morceau. */
+  const PIECE = /^(localhost|127\.|\[::1\])/.test(location.hostname) ? 16e6 : 6e6, room = id => `/api/atelier/${encodeURIComponent(id)}`;
+  async function parcel(id, file, {alive = () => true, onWait, onUpload = () => {}} = {}) {
+    if (file.size < 12) throw Error('Ce fichier est vide.'); if (file.size > 4e9) throw Error('Ce fichier dépasse 4 Go. Coupe-le, puis réessaie.');
+    const uid = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+    for (let at = 0; at < file.size; at += PIECE) {
+      const piece = file.slice(at, at + PIECE), r = await send(`${room(id)}/envoi/${uid}?debut=${at}`, {method: 'PUT', body: piece}, {alive, onWait, onUpload: p => onUpload(100 * (at + piece.size * p / 100) / file.size)});
+      if (!r) return null; if (!r.ok) throw Error((await r.json().catch(() => ({}))).detail || 'Le fichier n’a pas pu être envoyé.');
+    }
+    return uid;
+  }
+  // want : « son » (un WAV) ou « video » (un MP4 que tout navigateur montre). Seul le début revient, la suite est laissée de côté.
+  async function convert(id, file, want, longest, {alive = () => true, onWait, onUpload, onStage} = {}) {
+    const sent = await parcel(id, file, {alive, onWait, onUpload}); if (!sent) return null;
+    const r = await send(`${room(id)}/convertir`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({sent, want, longest: Math.min(180, longest)})}, {alive, onWait}); if (!r) return null;
+    const d = await r.json().catch(() => ({})); if (!r.ok) throw Error(typeof d.detail === 'string' ? d.detail : 'Ce fichier ne convient pas.');
+    const path = `${room(id)}/jobs/${d.token}`, made = await follow(path, {alive, onStage}); if (!made) return null;
+    const got = await fetch(path + '/fichier', {cache: 'no-store'}); if (!got.ok) throw Error('Le fichier converti n’est pas revenu. Réessaie.');
+    const file2 = new File([await got.blob()], want === 'son' ? 'prise.wav' : 'prise.mp4', {type: want === 'son' ? 'audio/wav' : 'video/mp4'}); fetch(path, {method: 'DELETE'}).catch(() => {});
+    return {file: file2, sent, seconds: made.seconds, whole: made.whole};
+  }
+  const LISTS = {sound: 'audio/*,video/*,.wav,.flac,.mp3,.m4a,.aac,.ogg,.opus,.amr,.aif,.aiff,.caf,.wma,.mkv,.avi,.mov,.wmv,.3gp', video: 'video/*,.mp4,.m4v,.mov,.mkv,.webm,.avi,.wmv,.flv,.3gp,.mpg,.mpeg,.ts,.mts,.m2ts', page: 'image/*,application/pdf,.pdf,.heic,.heif,.avif,.tif,.tiff,.bmp,.webp'};
   /* Attend un travail du serveur, en montrant les étapes. */
   async function follow(path, {alive = () => true, onStage = () => {}} = {}) {
     for (let wait = 300, lost = 0; ; wait = Math.min(900, wait + 60)) {
@@ -89,5 +113,5 @@
     const {h} = DS, bars = [60, 62, 64, 65, 67, 69, 71].map(m => h('i', {style: DS.notes.dye(m)})), node = h('div', {class: 'vu', 'aria-hidden': 'true'}, bars);
     return {node, set(v) { bars.forEach((b, i) => { const on = v * 7 > i + .3; b.classList.toggle('on', on); b.style.height = on ? `${18 + i * 6}px` : '14px'; }); }};
   }
-  DS.recorder = {fromFile, record, send, follow, meter, wav, LONGEST};
+  DS.recorder = {fromFile, parcel, convert, LISTS, record, send, follow, meter, wav, LONGEST};
 })(window.DS);

@@ -5,7 +5,7 @@
   const {h, icon, fmt} = DS, {nameOf, piano: keys, melody} = DS.notes, R = DS.recorder;
   const modes = {
     scan: ['Scanner une partition', 'Prends une page en photo. DÉCLIC la lit, te la fait écouter, et elle devient un morceau à apprendre.'],
-    audio: ['Transcrire ce que tu joues', 'Enregistre-toi une demi-minute. DÉCLIC reconnaît les notes et les écrit.'],
+    audio: ['Transcrire ce que tu joues', 'Enregistre-toi, ou choisis un son. DÉCLIC reconnaît les notes et les écrit.'],
     piano: ['Tes mains au piano', 'Filme le clavier vu de dessus. DÉCLIC te dit quel doigt a joué quelle note.'],
     guitar: ['Ton accord de guitare', 'Filme ta main sur le manche. DÉCLIC regarde où se posent tes doigts. C’est un essai : la caméra se trompe parfois d’une case.'],
     posture: ['Ta posture', 'Place-toi de profil, à deux mètres de la caméra. DÉCLIC te conseille pour jouer sans tension.']
@@ -39,9 +39,9 @@
       ['le fond du clavier, tout à gauche','le fond du clavier, tout à droite','le bord du clavier, tout à droite','le bord du clavier, tout à gauche'];
     const guide=text(''), grid=h('canvas',{'aria-label':'Calibrage sur la vidéo'});
     const frame=h('div',{class:'at-frame'},video,grid);
-    const seek=h('input',{type:'range',min:0,max:15,value:0,step:.04,'aria-label':'Image de calibration'});
+    const seek=h('input',{type:'range',min:0,max:60,value:0,step:.04,'aria-label':'Image de calibration'});
     seek.oninput=()=>{video.pause();video.currentTime=+seek.value;};
-    video.onloadedmetadata=()=>{seek.max=Math.min(15,video.duration);draw();};
+    video.onloadedmetadata=()=>{seek.max=Math.min(60,video.duration);draw();};
     video.ontimeupdate=()=>{seek.value=video.currentTime;draw();};
     const controls=cluster(button('Lecture / pause',()=>video.paused?video.play():video.pause()),
       button('Annuler le dernier',()=>{points.pop();draw();}),button('Recommencer',()=>{points.length=0;draw();}));
@@ -149,11 +149,19 @@
     path([5, 9, 13, 17], 'rgba(255,255,255,.75)', unit); CHAINS.forEach((c, f) => { if (!playing[f + 1]) path(c, 'rgba(255,255,255,.75)', unit); });
     CHAINS.forEach((c, f) => { const k = playing[f + 1]; if (!k) return; const color = TINT[k] || '#fff'; path(c, color, unit * 3); const [x, y] = at(c[4]), R = unit * 6.5; pen.beginPath(); pen.arc(x, y, R, 0, 7); pen.fillStyle = color; pen.fill(); pen.lineWidth = unit; pen.strokeStyle = '#141014'; pen.stroke(); pen.fillStyle = '#141014'; pen.font = `700 ${R * 1.35}px sans-serif`; pen.textAlign = 'center'; pen.textBaseline = 'middle'; pen.fillText(String(f + 1), x, y + R * .06); });
   }
+  // Ce que DÉCLIC a repéré tout seul, posé très légèrement sur la vidéo : on voit d'un coup d'œil s'il a bien compris.
+  function found(pen, W, H, q, places) {
+    if (!q) return; const at = (x, y) => { const [a, b] = project(q, x, y); return [a * W, b * H]; }, line = (a, b, c, w) => { pen.strokeStyle = c; pen.lineWidth = w; pen.beginPath(); pen.moveTo(...a); pen.lineTo(...b); pen.stroke(); }, unit = Math.max(1, W / 900);
+    for (const x of places) { line(at(x, 0), at(x, 1), 'rgba(12,8,12,.45)', unit * 2.6); line(at(x, 0), at(x, 1), 'rgba(110,248,227,.75)', unit * 1.2); }
+    for (const y of [0, 1]) line(at(places[0], y), at(places[places.length - 1], y), 'rgba(110,248,227,.75)', unit * 1.2);
+  }
+  const KEY_LINES = [0, ...Array.from({length: 8}, (_, o) => 2 + 7 * o), 52].map(u => u / 52), FRETS = Array.from({length: 13}, (_, i) => 2 * (1 - 2 ** (-i / 12)));
   function hands(r, media) {
     const seen = r.notes.filter(n => /^[LR][1-5]$/.test(n.finger || '') && n.detector >= .5), T = r.piano.technique, judged = seen.filter(kindOf), good = judged.filter(n => kindOf(n) === 'ok').length, red = judged.filter(n => n.rule), soft = judged.filter(n => !n.rule && n.usual_fingers);
-    if (!seen.length) return [h('p', {class: 'big-fact', text: 'Je n’ai pas bien vu tes doigts'}), text('Vérifie la lumière et les quatre repères, et garde les deux mains dans l’image. Seules les quinze premières secondes sont regardées : commence à jouer tout de suite.')];
+    if (!seen.length) return [h('p', {class: 'big-fact', text: 'Je n’ai pas bien vu tes doigts'}), text('Vérifie la lumière, et garde le clavier et les deux mains dans l’image. Seule la première minute est regardée : commence à jouer tout de suite.')];
     const instead = n => n.better ? `Prends plutôt ${WITH(+n.better[1])}` : n.rule === 'crossed' ? 'Garde tes doigts dans l’ordre des touches' : 'Prends un autre doigt';
     const f = n => +n.finger[1], list = r.piano.overlay || [], view = media && list.length ? onVideo(media, [['ok', 'bon doigt'], ['bad', 'à corriger'], ['soft', 'un autre doigt est plus courant'], ['none', 'ne joue pas, ou pas sûr']], (pen, W, H, t) => {
+      if (r.found) found(pen, W, H, r.points, KEY_LINES);
       const on = seen.filter(n => t >= n.start - .06 && t <= Math.max(n.end, n.start + .38)), pos = between(list, t, x => [...(x[1] || Array(21).fill(null)), ...(x[2] || Array(21).fill(null))], .3);
       if (pos) for (const [k, side] of [[0, 'L'], [21, 'R']]) { const pts = pos.pts.slice(k, k + 21); if (pts.every(Boolean)) hand(pen, W, H, pts, Object.fromEntries(on.filter(n => n.finger[0] === side).map(n => [f(n), kindOf(n) || 'none']))); }
       const n = on.find(x => x.rule) || on.find(x => x.usual_fingers) || on.find(x => x.sound) || on[0]; if (!n) return [null, 'Aucune note en ce moment'];
@@ -186,11 +194,12 @@
      Sans accord choisi, rien n'est jugé : la page montre où sont les doigts, et le verdict arrive dès qu'un accord est choisi.
      Un doigt caché ou en l'air n'est jamais une faute : la caméra ne voit pas s'il appuie. */
   function guitar(g, media) {
-    if (!g.positions.length || !g.geometry_ok) return [h('p', {class: 'big-fact', text: 'Je n’ai pas bien vu ta main'}), text('Garde le manche bien à plat dans l’image, tiens l’accord sans bouger, puis replace les quatre repères.')];
+    if (!g.positions.length || !g.geometry_ok) return [h('p', {class: 'big-fact', text: 'Je n’ai pas bien vu ta main'}), text('Montre tout le manche, de la tête à la caisse, et tiens l’accord sans bouger.')];
     const NAMES = ['index', 'middle', 'ring', 'pinky'], WORD = {right: ['ok', 'Bien placé'], unsure: ['soft', 'Pas sûr'], wrong: ['bad', 'À corriger']}, label = c => CHORD[c] || c, long = p => p.end - p.start, box = h('div', {class: 'stack'});
     const all = g.positions.map(p => ({...p, shape: p.shape || p.fingers.map(f => ({finger: NAMES.indexOf(f.finger) + 1, string: STRINGS.indexOf(f.string), fret: f.fret}))})), judged = () => (g.judge || {})[g.chord] || null;
     const view = media && (g.overlay || []).length ? onVideo(media, [['ok', 'bien placé'], ['bad', 'à déplacer'], ['none', 'pas jugé']], (pen, W, H, t) => {
       const at = between(g.overlay, t, x => x[1]), k = all.findIndex(x => t >= x.start - .05 && t <= x.end + .12), J = judged(), a = J && k >= 0 ? J.at[k] : null; if (!at) return [null, 'Hors de la partie regardée'];
+      const n4 = (g.neck || []).length ? g.neck.reduce((a, b) => Math.abs(b[0] - t) < Math.abs(a[0] - t) ? b : a)[1] : null; if (n4) found(pen, W, H, [n4[0], n4[2], n4[3], n4[1]], FRETS);
       const unit = Math.max(2, W / 420), of = state => new Set((a?.rows || []).filter(x => x.state === state).map(x => x.finger)), ok = of('right'), bad = of('move');
       at.pts.forEach((q, i) => { const color = TINT[ok.has(i + 1) ? 'ok' : bad.has(i + 1) ? 'bad' : 'none'], R = unit * 6.5; pen.beginPath(); pen.arc(q[0] * W, q[1] * H, R, 0, 7); pen.fillStyle = color; pen.fill(); pen.lineWidth = unit * 1.4; pen.strokeStyle = '#141014'; pen.stroke(); pen.fillStyle = '#141014'; pen.font = `700 ${R * 1.35}px sans-serif`; pen.textAlign = 'center'; pen.textBaseline = 'middle'; pen.fillText(String(i + 1), q[0] * W, q[1] * H + R * .06); });
       if (k < 0) return [null, 'Tes doigts bougent']; if (!a) return [null, 'Aucun accord choisi', 'Choisis-en un pour avoir un avis'];
@@ -399,7 +408,9 @@
     // Une photo de téléphone pèse plusieurs Mo : 2600 pixels suffisent largement au lecteur.
     async function lighten(file) {
       if(file.size<1500000&&/^image\/(png|jpeg)$/.test(file.type))return file;
-      const bitmap=await createImageBitmap(file,{imageOrientation:'from-image'});
+      const bitmap=/pdf/i.test(file.type+file.name)?null:await createImageBitmap(file,{imageOrientation:'from-image'}).catch(()=>null);
+      // PDF, HEIC, TIFF : le navigateur ne sait pas les ouvrir, DÉCLIC si.
+      if(!bitmap){if(file.size>48e6)throw Error('Ce fichier dépasse 48 Mo. Envoie une seule page.');return file;}
       const ratio=Math.min(1,2600/Math.max(bitmap.width,bitmap.height));
       const canvas=h('canvas',{width:Math.round(bitmap.width*ratio),height:Math.round(bitmap.height*ratio)});
       const pen=canvas.getContext('2d');pen.fillStyle='white';pen.fillRect(0,0,canvas.width,canvas.height);
@@ -410,13 +421,13 @@
       return h('div', {class: 'stack'}, text('Voici les symboles repérés sur ta page, en second regard. La partition au-dessus ne vient pas d’eux.'), h('img', {class: 'at-scan', src: 'data:image/jpeg;base64,' + r.preview, alt: 'Symboles repérés sur la page'}));
     }
     function scanPage(current){
-      const input=h('input',{type:'file',accept:'image/png,image/jpeg,image/webp','aria-label':'Page de musique'});
+      const input=h('input',{type:'file',accept:R.LISTS.page,'aria-label':'Page de musique'});
       const busy=on=>{input.disabled=sample.disabled=on;cancel.hidden=!on;};
       let page=null,reader=null;
-      async function run(body,detail){
+      async function run(body,detail,number){
         if(job)await request(job,{method:'DELETE'}).catch(()=>{});
         if(ctx.stale()||current!==gen)return null;
-        const {token}=await request(base+'/scan'+(detail?'?detail=true':''),{method:'POST',body,patient:{alive:()=>current===gen&&!ctx.stale(),onWait:held,onUpload:p=>waiting?.set(p)}});
+        const {token}=await request(base+'/scan?detail='+!!detail+(number?'&page='+number:''),{method:'POST',body,patient:{alive:()=>current===gen&&!ctx.stale(),onWait:held,onUpload:p=>waiting?.set(p)}});
         if(!token)return null;
         waiting?.part(SENT,100);waiting?.word('Je lis ta partition…');
         const path=base+'/jobs/'+token;
@@ -431,11 +442,11 @@
           await new Promise(resolve=>setTimeout(resolve,wait));
         }
       }
-      async function inspect(file){
+      async function inspect(file,number){
         busy(true);out.replaceChildren();say('');beginWait('Je prépare ton image…',{onCancel:()=>choose('scan')});waiting.node.scrollIntoView({block:'center'});
         try{
           page=await lighten(file);
-          const result=await run(page,false);
+          const result=await run(page,false,number);
           if(!result)return;
           await waiting?.done();if(current!==gen||ctx.stale())return;
           const path=job;
@@ -446,14 +457,16 @@
             again:()=>choose('scan'),
             detail:async e=>{
               const b=e.currentTarget;b.disabled=true;b.textContent='Un instant…';
-              try{waiting?.stop();waiting=DS.waiting({word:'Un second regard sur ta page…',games:false});b.closest('details').append(waiting.node);const second=await run(page,true);if(!second)return;await waiting.done();b.closest('details').append(original(second.review));say('');}
+              try{waiting?.stop();waiting=DS.waiting({word:'Un second regard sur ta page…',games:false});b.closest('details').append(waiting.node);const second=await run(page,true,number||result.reading.page);if(!second)return;await waiting.done();b.closest('details').append(original(second.review));say('');}
               catch(x){dropWait();say(x.message,true);}
               finally{b.hidden=true;}
             }});
           closeReader=()=>reader.dispose();
-          out.replaceChildren(panel(...(result.reading.turned?[h('p',{class:'notice',text:'Ta photo était de travers : je l’ai remise droite avant de lire.'})]:[]),reader.view));say('');out.focus();
+          const {page:at,pages}=result.reading,turn=(n,label)=>n>=1&&n<=pages?button(label,()=>inspect(file,n)):null;
+          const leaf=pages>1?[h('div',{class:'notice stack'},h('strong',{text:`Page ${at} sur ${pages}`}),!number&&at>1?text('Les pages d’avant ne contiennent pas de musique : je les ai passées.'):null,cluster(...[turn(at-1,'Page précédente'),turn(at+1,'Page suivante')].filter(Boolean)))]:[];
+          out.replaceChildren(panel(...leaf,...(result.reading.turned?[h('p',{class:'notice',text:'Ta photo était de travers : je l’ai remise droite avant de lire.'})]:[]),reader.view));say('');out.focus();
           out.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
-        }catch(e){if(current===gen)dropWait();if(current===gen)say(e.name==='InvalidStateError'?'Cette image ne peut pas être ouverte. Choisis un fichier PNG ou JPEG.':e.message,true);}
+        }catch(e){if(current===gen)dropWait();if(current===gen)say(e.name==='InvalidStateError'?'Cette image ne peut pas être ouverte. Refais une photo ou une capture d’écran.':e.message,true);}
         finally{busy(false);}
       }
       const sample=button('Essayer avec l’Hymne à la joie',async()=>{
@@ -461,15 +474,15 @@
       });
       const cancel=button('Annuler',()=>choose('scan'));cancel.hidden=true;
       input.addEventListener('change',()=>{if(input.files[0])inspect(input.files[0]);});
-      content.replaceChildren(panel(h('label',{class:'at-drop'},icon('staff'),h('strong',{text:'Prendre une photo ou choisir une image'}),h('small',{text:'Une partition imprimée, bien à plat, bien éclairée, sans ombre.'}),input),
+      content.replaceChildren(panel(h('label',{class:'at-drop'},icon('staff'),h('strong',{text:'Prendre une photo, choisir une image ou un PDF'}),h('small',{text:'Une partition imprimée, bien à plat, bien éclairée, sans ombre. Photos d’iPhone comprises.'}),input),
         cluster(sample,cancel)));
     }
-    const STAGE = [[/prépar/i, 'Je me prépare…'], [/vidéo/i, 'Je regarde ta vidéo, image par image…'], [/audio|note|onset|transcri|musc|écoute/i, 'J’écoute les notes…'], [/main/i, 'Je regarde tes mains…'], [/partition|écriture/i, 'J’écris la partition…'], [/posture|corps/i, 'Je regarde ta posture…']];
+    const STAGE = [[/repérage du clavier/i, 'Je repère ton clavier…'], [/repérage du manche/i, 'Je repère le manche de ta guitare…'], [/prépar/i, 'Je me prépare…'], [/vidéo/i, 'Je regarde ta vidéo, image par image…'], [/audio|note|onset|transcri|musc|écoute/i, 'J’écoute les notes…'], [/main/i, 'Je regarde tes mains…'], [/partition|écriture/i, 'J’écris la partition…'], [/posture|corps/i, 'Je regarde ta posture…']];
     const stage = p => (STAGE.find(([re]) => re.test(p?.stage || '')) || [0, 'Un instant…'])[1];
     async function wait(path, current) {
       for (;;) {
         const state = await request(path); if (current !== gen || ctx.stale()) return null;
-        if (state.state === 'failed') throw Error(state.message); if (state.state === 'ready') return state.result;
+        if (state.state === 'failed') throw Object.assign(Error(state.message), {need: state.need}); if (state.state === 'ready') return state.result;
         waiting?.word(stage(state.progress)); waiting?.set(state.progress?.percent); await new Promise(ok => setTimeout(ok, 300));
       }
     }
@@ -486,9 +499,12 @@
       if (missing.length) { content.replaceChildren(panel(h('h2', {text: 'Pas disponible sur cet ordinateur'}), text('Il manque une ressource pour cette activité. Les autres fonctionnent normalement.'), h('a', {class: 'btn', href: '/web/atelier.html', text: 'Revenir'}))); return; }
       const card = panel(), preview = h('div', {class: 'stack', hidden: true}), go = button(audio ? 'Écrire les notes' : 'Regarder ma vidéo', run, 'btn btn-primary btn-big'), cancel = button('Annuler', () => choose(mode)); go.hidden = cancel.hidden = true;
       const chips = (values, get, set, label) => { const box = h('div', {class: 'chips', role: 'group', 'aria-label': label}, values.map(([v, t]) => h('button', {type: 'button', class: 'chip', 'aria-pressed': String(get() === v), text: t, onclick: e => { set(v); [...box.children].forEach(b => b.setAttribute('aria-pressed', String(b === e.currentTarget))); }}))); return box; };
-      let chord = 'observe', who = 'piano', file = null, cal = null;
+      const MOST = violin ? 59.5 : R.LONGEST, minutes = violin ? 'la première minute' : 'les trois premières minutes';
+      let chord = 'observe', who = 'piano', file = null, cal = null, sent = null;
+      // Le clavier et le manche se repèrent tout seuls. Les quatre points à la main ne servent que si l'image ne suffit pas.
+      const marks = why => { if (!file || cal) return; out.replaceChildren(); media.controls = false; cal = calibration(media, mode); const keep = [file, sent], back = button('Laisser DÉCLIC chercher', () => show(...keep)); preview.replaceChildren(...[why ? h('p', {class: 'notice', role: 'alert', text: why}) : null, cal.view, cluster(back)].filter(Boolean)); if (media.readyState) media.onloadedmetadata(); say(''); preview.scrollIntoView({block: 'nearest'}); };
       const written = h('input', {type: 'checkbox'}), number = (min, max, value) => h('input', {type: 'number', min, max, step: 'any', value: value ?? null});
-      const adv = {ref: h('input', {type: 'file', accept: '.mid,.midi,.xml,.musicxml,.mxl'}), perf: h('input', {type: 'file', accept: '.mid,.midi'}), part: h('input', {maxlength: 80}), bpm: number(20, 320), first: number(0, 30, previous ? previous.alignment?.first_s ?? 0 : 0),
+      const adv = {ref: h('input', {type: 'file', accept: '.mid,.midi,.xml,.musicxml,.mxl'}), perf: h('input', {type: 'file', accept: '.mid,.midi'}), part: h('input', {maxlength: 80}), bpm: number(20, 320), first: number(0, 180, previous ? previous.alignment?.first_s ?? 0 : 0),
         tempo: number(20, 320, previous?.notation?.bpm), meter: h('select', {}, ['4/4', '3/4', '2/4', '6/8'].map(v => h('option', {value: v, text: v, selected: previous?.notation?.meter === v}))), graph: h('input', {type: 'checkbox', checked: !!previous?.coordination}), pose: h('input', {type: 'checkbox'})};
       const advanced = () => pose ? null : h('details', {open: !!previous}, h('summary', {text: 'Réglages pour musiciens'}), h('div', {class: 'stack', style: 'padding-bottom:12px'},
         previous ? text(`Même passage que « ${previous.title} » : ${previous.targets.length} notes.`) : null,
@@ -499,24 +515,37 @@
       if (audio) card.append(h('h2', {text: 'Tu joues de quoi ?'}), chips([['piano', 'Piano'], ['violon', 'Violon']], () => instrumentName, v => { instrumentName = v; choose('audio'); }, 'Instrument'));
       if (gtr) card.append(h('h2', {text: 'Quel accord tiens-tu ?'}), chips([['observe', 'Je ne sais pas'], ...config.chords.map(c => [c, CHORD[c] || c])], () => chord, v => { chord = v; }, 'Accord'));
       if (pose) card.append(h('h2', {text: 'Quel est ton instrument ?'}), chips([['piano', 'Piano'], ['guitare', 'Guitare'], ['violon', 'Violon'], ['batterie', 'Batterie']], () => who, v => { who = v; }, 'Instrument'));
-      const clip = h('input', {type: 'file', accept: audio ? 'audio/*,video/*' : 'video/mp4,.mp4', 'aria-label': audio ? 'Enregistrement' : 'Vidéo', onchange: () => attach(clip.files[0])});
-      const drop = h('label', {class: 'at-drop'}, icon(audio ? 'rhythm' : 'play'), h('strong', {text: audio ? 'Choisir un enregistrement' : 'Choisir une vidéo'}), h('small', {text: audio ? 'Les 30 premières secondes sont écoutées.' : 'Une vidéo MP4 de 15 secondes, caméra immobile.'}), clip);
+      const clip = h('input', {type: 'file', accept: audio ? R.LISTS.sound : R.LISTS.video, 'aria-label': audio ? 'Enregistrement' : 'Vidéo', onchange: () => attach(clip.files[0])});
+      const drop = h('label', {class: 'at-drop'}, icon(audio ? 'rhythm' : 'play'), h('strong', {text: audio ? 'Choisir un enregistrement' : 'Choisir une vidéo'}), h('small', {text: audio ? `Un son ou une vidéo, dans n’importe quel format. J’écoute ${minutes}.` : 'N’importe quel format, caméra immobile. Je regarde la première minute.'}), clip);
       async function attach(f) {
         if (!f || current !== gen) return; say('');
-        try { if (audio) { say('Je prépare le son…'); f = (await R.fromFile(f, 29.5)).file; if (current !== gen) return; say(''); } else if (f.size > 48000000) throw Error('Cette vidéo est trop lourde. Quinze secondes suffisent.'); }
-        catch (e) { return say(e.message, true); }
-        show(f);
+        if (!audio) return show(f);
+        try { say('Je prépare le son…'); const got = await R.fromFile(f, MOST, hooks('Je convertis ton fichier…')); if (current !== gen || !got) return; dropWait(); say(got.cut ? `Ton enregistrement est plus long : je garde ${minutes}.` : ''); show(got.file); }
+        catch (e) { if (current === gen) { dropWait(); say(e.message, true); } }
       }
-      function show(f) {
+      // Ce que montre l'attente pendant qu'un gros fichier part et se convertit.
+      const hooks = word => { const start = () => waiting || (say(''), beginWait(word, {onCancel: () => choose(mode)})); return {alive: () => current === gen && !ctx.stale(), onWait: w => { start(); held(w); }, onUpload: p => { start(); waiting.part(0, 60); waiting.set(p); }, onStage: p => { start(); waiting.part(60, 100); waiting.set(p?.percent); }}; };
+      // Le navigateur ne sait pas montrer ce format : DÉCLIC en fait un MP4 pour l'écran, et analyse toujours l'original.
+      async function translate(f) {
+        go.hidden = true; preview.hidden = true;
+        try { const got = await R.convert(ctx.id, f, 'video', 60, hooks('Je convertis ta vidéo…')); if (!got || current !== gen) return; await waiting?.done(); dropWait(); show(got.file, got.sent, got.whole); }
+        catch (e) { if (current === gen) { dropWait(); say(e.message, true); } }
+      }
+      function show(f, already = null, whole = 0) {
+        sent = already; const mine = f, note = text('', 'fine'); note.hidden = true;
         out.replaceChildren(); media?.pause(); if (blob) URL.revokeObjectURL(blob);
-        file = f; blob = URL.createObjectURL(f); media = h(audio ? 'audio' : 'video', {controls: audio || pose, preload: 'metadata', playsinline: true, src: blob});
-        media.onerror = () => { if (gen === current) say('Je ne peux pas lire cette vidéo. Essaie un fichier MP4 filmé avec un téléphone.', true); };
-        cal = audio || pose ? null : calibration(media, mode); preview.hidden = go.hidden = false; preview.replaceChildren(cal ? cal.view : media); preview.scrollIntoView({block: 'nearest'});
+        file = f; blob = URL.createObjectURL(f); media = h(audio ? 'audio' : 'video', {controls: true, preload: 'metadata', playsinline: true, src: blob});
+        if (!audio) {
+          media.onerror = () => { if (gen !== current || file !== mine) return; if (already) say('Je n’arrive pas à montrer cette vidéo. Exporte-la en MP4, puis réessaie.', true); else translate(mine); };
+          // Certains navigateurs jouent le son d'une vidéo sans savoir en montrer l'image.
+          media.addEventListener('loadedmetadata', () => { if (gen !== current || file !== mine) return; if (!media.videoWidth && !already) return translate(mine); const s = Math.max(whole, isFinite(media.duration) ? media.duration : 0); if (s > 61) { note.textContent = `Ta vidéo dure ${Math.floor(s / 60)} min ${String(Math.round(s % 60)).padStart(2, '0')} : je regarde la première minute.`; note.hidden = false; } });
+        }
+        cal = null; preview.hidden = go.hidden = false; preview.replaceChildren(media, note); preview.scrollIntoView({block: 'nearest'});
       }
       if (audio) {
         const level = R.meter(), clock = text('Je t’écoute.'), live = h('div', {class: 'listening on-stage stagebox', hidden: true}, h('strong', {text: 'Joue maintenant'}), level.node, clock, button('J’ai fini', () => end(), 'btn btn-primary btn-big'));
         const start = button('M’enregistrer', async () => {
-          say(''); try { take = await R.record({longest: 29.5, onLevel: (v, t) => { level.set(v); clock.textContent = `${Math.floor(t)} secondes sur 30`; }, onFull: () => end()}); } catch (e) { return say(e.message, true); }
+          say(''); try { take = await R.record({longest: MOST, onLevel: (v, t) => { level.set(v); clock.textContent = `${Math.floor(t)} secondes`; }, onFull: () => end()}); } catch (e) { return say(e.message, true); }
           if (current !== gen) { take.cancel(); take = null; return; } live.hidden = false; start.hidden = drop.hidden = preview.hidden = go.hidden = true;
         }, 'btn btn-primary btn-big');
         async function end() { const t = take; take = null; if (!t) return; const made = await t.stop(); if (current !== gen) return; live.hidden = true; start.hidden = drop.hidden = false; start.textContent = 'Recommencer';
@@ -524,7 +553,8 @@
         card.append(cluster(start), live);
       }
       if (pose && navigator.mediaDevices) card.append(cluster(camera()), text('La caméra s’allume seulement quand tu appuies. Rien n’est enregistré.', 'fine'));
-      if (hand) card.append(h('ol', {class: 'start-list'}, ['Pose le téléphone au-dessus du clavier, sans le bouger.', 'Les notes graves sont à gauche de l’image.', 'Joue un petit passage de quinze secondes.'].map((t, i) => h('li', {}, h('strong', {text: String(i + 1)}), h('span', {text: t})))));
+      if (hand) card.append(h('ol', {class: 'start-list'}, ['Pose le téléphone au-dessus du clavier, sans le bouger.', 'Montre toutes les touches, bien éclairées. Je repère le clavier tout seul.', 'Joue un passage, jusqu’à une minute.'].map((t, i) => h('li', {}, h('strong', {text: String(i + 1)}), h('span', {text: t})))));
+      if (gtr) card.append(text('Montre tout le manche, de la tête à la caisse. Je repère les cases et les cordes tout seul.', 'fine'));
       card.append(drop, preview);
       if (audio && !violin && config.engraving) card.append(h('label', {class: 'fine'}, written, ' Dessiner aussi la partition (un peu plus long)'));
       card.append(...[advanced(), cluster(go, cancel)].filter(Boolean)); content.replaceChildren(card);
@@ -590,16 +620,20 @@
         const options = {title: name, mode, written: written.checked, instrument: audio ? instrumentName : pose ? who : gtr ? 'guitare' : 'piano', points: cal?.points || [], chord: gtr ? chord : null, repeat_id: previous?.id || null, reference_part: adv.part.value.trim() || null, bpm: adv.bpm.value ? +adv.bpm.value : null, first: +adv.first.value || 0,
           notation_bpm: adv.tempo.value ? +adv.tempo.value : null, meter: adv.meter.value, with_coordination: violin && adv.graph.checked, with_pose: adv.pose.checked};
         if (options.with_coordination && !previous && !adv.ref.files.length) return say('Pour mesurer les avances et les retards, ajoute la partition.', true);
-        const data = new FormData(); data.append('options', JSON.stringify(options)); data.append('clip', file); if (adv.ref.files.length) data.append('reference', adv.ref.files[0]); if (adv.perf.files.length) data.append('performance', adv.perf.files[0]);
+        const data = new FormData(), wire = {alive: () => gen === current && !ctx.stale(), onWait: held}; if (adv.ref.files.length) data.append('reference', adv.ref.files[0]); if (adv.perf.files.length) data.append('performance', adv.perf.files[0]);
         if (job) fetch(job, {method: 'DELETE'}).catch(() => {});
         out.replaceChildren(); say(''); go.disabled = true; beginWait('J’envoie ta prise…', {onCancel: () => choose(mode)}).node.scrollIntoView({block: 'center'}); if (cal) cal.view.inert = true;
         try {
-          const {token} = await request(base + '/jobs', {method: 'POST', body: data, patient: {alive: () => gen === current && !ctx.stale(), onWait: held, onUpload: p => waiting?.set(p)}}), path = base + '/jobs/' + token; if (!token) return; waiting?.part(SENT, 100);
+          if (!sent && file.size > 40e6) { sent = await R.parcel(ctx.id, file, {...wire, onUpload: p => waiting?.set(p)}); if (!sent) return; }
+          data.append('options', JSON.stringify({...options, sent})); if (!sent) data.append('clip', file);
+          const {token} = await request(base + '/jobs', {method: 'POST', body: data, patient: {alive: wire.alive, onWait: held, onUpload: p => sent || waiting?.set(p)}}), path = base + '/jobs/' + token; if (!token) return; waiting?.part(SENT, 100);
           if (ctx.stale() || current !== gen) { fetch(path, {method: 'DELETE'}).catch(() => {}); return; }
           job = path; const r = await wait(path, current); if (!r) return; await waiting?.done(); if (ctx.stale() || current !== gen) return; say('');
           out.replaceChildren(report(r, path, media, keep(path, mode, r)));
-          if (cal && media.closest('.pose-box')) { const again = button('Replacer les quatre repères', () => { again.remove(); cal.back(); }); preview.append(media.closest('.pose-box'), again); cal.view.hidden = true; } out.focus({preventScroll: true}); out.scrollIntoView({block: 'start'});
-        } catch (e) { if (gen === current) { dropWait(); say(e.message, true); } }
+          const seen = media.closest('.pose-box');
+          if (cal && seen) { const again = button('Replacer les quatre repères', () => { again.remove(); cal.back(); }); preview.append(seen, again); cal.view.hidden = true; }
+          else if ((hand || gtr) && seen) out.firstElementChild.append(h('details', {}, h('summary', {text: 'Les lignes ne suivent pas ' + (hand ? 'les touches' : 'les cases') + ' ?'}), text(`J’ai cherché ${hand ? 'le clavier' : 'le manche'} tout seul${r.found && !r.found.sure ? ', sans en être tout à fait sûr' : ''}. Si les lignes sont décalées, montre-le-moi en quatre clics.`), button('Montrer moi-même', () => marks()))); out.focus({preventScroll: true}); out.scrollIntoView({block: 'start'});
+        } catch (e) { if (gen === current) { dropWait(); if (/expiré/.test(e.message)) sent = null; if (e.need === 'points') marks(e.message); else say(e.message, true); } }
         finally { go.disabled = false; if (current === gen && cal) cal.view.inert = false; cancel.hidden = true; }
       }
     }

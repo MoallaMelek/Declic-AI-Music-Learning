@@ -33,7 +33,7 @@
   const SEEN = {ok: 'Identité vérifiée, accord donné.', me: 'C’est ton profil : tu joues déjà avec.', none: 'Sans parcours, le conseil reste général.'};
   function form(ctx, st, done, offer) {
     const s = {score: null, parts: [], members: []}, error = h('p', {class: 'form-error', role: 'alert'}), status = h('p', {class: 'muted', role: 'status'});
-    const piece = h('input', {class: 'input', id: 'e-piece', maxlength: '80', autocomplete: 'off'}), tempo = h('input', {class: 'input', id: 'e-tempo', type: 'number', min: '21', max: '300', step: '0.1'}), start = h('input', {class: 'input', id: 'e-start', type: 'number', min: '0', max: '60', step: '0.01', value: '0'});
+    const piece = h('input', {class: 'input', id: 'e-piece', maxlength: '80', autocomplete: 'off'}), tempo = h('input', {class: 'input', id: 'e-tempo', type: 'number', min: '21', max: '300', step: '0.1'}), start = h('input', {class: 'input', id: 'e-start', type: 'number', min: '0', max: '180', step: '0.01', value: '0'});
     const size = h('div', {class: 'chips', role: 'group', 'aria-label': 'Combien êtes-vous ?'}, [2, 3, 4].map(n => h('button', {type: 'button', class: 'chip', 'data-n': n, text: `${n} musiciens`, onclick: () => resize(n)}))), cards = h('div', {class: 'at-fields'});
     const confirm = h('input', {type: 'checkbox', id: 'e-confirm'}), submit = h('button', {type: 'submit', class: 'btn btn-primary btn-big', text: 'Voir si on est ensemble'});
     const scorePick = DS.filePick({id: 'e-score', accept: '.musicxml,.xml,.mxl,.mid,.midi', onchange: async e => { const f = e.target.files[0]; if (f) readScore(f.name, await DS.base64(f)); }});
@@ -50,7 +50,7 @@
           h('option', {value: '', text: 'Sans profil'}), people.map(l => h('option', {value: l.id, selected: l.id === m.learner, text: `${l.name}${l.id === ctx.id ? ', toi' : l.simulated ? ', profil' : ''}`})));
         return h('fieldset', {class: 'panel stack'}, h('legend', {class: 'sr-only', text: `Musicien ${i + 1}`}), h('h3', {text: `Musicien ${i + 1}`}), h('div', {class: 'stack', style: 'gap:8px'}, field(id('who'), 'Avec le parcours de', who), told), field(id('name'), 'Prénom', name), field(id('instrument'), 'Instrument', pick('instrument', 'Choisis', st.instruments.map(v => [v, NAMES[v] || v]))),
           field(id('part'), 'Sa partie', pick('part', s.parts.length ? 'Choisis' : 'Ajoute d’abord la partition', s.parts.map((p, i) => [p.id, DS.partName(p, i)]))),
-          field(id('audio'), 'Son enregistrement', DS.filePick({id: id('audio'), accept: 'audio/*,video/*,.wav,.flac', empty: m.audio ? m.audio.name : undefined, onchange: async e => { const f = e.target.files[0]; error.textContent = ''; m.audio = null; if (f) try { m.audio = {name: f.name, b64: await DS.base64(await DS.sound(f))}; } catch (x) { error.textContent = x.message; } }}))); }));
+          field(id('audio'), 'Son enregistrement', DS.filePick({id: id('audio'), accept: DS.recorder.LISTS.sound, empty: m.audio ? m.audio.name : undefined, onchange: async e => { const f = e.target.files[0]; error.textContent = ''; m.audio = null; if (f) try { m.audio = {name: f.name, b64: await DS.base64(await DS.sound(f))}; } catch (x) { error.textContent = x.message; } }}))); }));
     }
     // Un exemple remplit les enregistrements ; les personnes déjà choisies restent à leur place, la première est celle qui joue ici.
     async function example(d) {

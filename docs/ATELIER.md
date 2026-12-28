@@ -6,10 +6,10 @@
 
 Ouvre **Pupitre.cmd** dans le dossier de cette version, puis **Partition → Atelier instrumental** ou **Pratiquer → Avec ton instrument**. Le serveur cherche un port libre sur 127.0.0.1, à partir de 8000. Chaque lancement affiche la révision réellement servie. Ferme la console du serveur pour arrêter cette instance. Deux copies de Pupitre ont des bases distinctes. Continue dans le même dossier pour retrouver tes nouvelles prises.
 
-1. **Transcrire** accepte un piano seul en WAV ou FLAC ou un [violon seul](VIOLON.md) en WAV, FLAC ou MP3. Choisis l’instrument avant le fichier. Seules les 30 premières secondes sont lues. Pour comparer, joins un fichier MIDI ou MusicXML, précise la partie si nécessaire et indique le début attendu dans la prise. Un tempo explicite remplace la carte de tempo. Une partition longue est limitée à la fenêtre jouée avant le contrôle des 800 attaques. Le début doit correspondre à celui de la prise. La reprise d’un essai sauvegardé conserve les cibles symboliques du passage et autorise un nouveau départ.
-2. **Piano** utilise jusqu’à 15 s de MP4 à l’endroit, avec une caméra fixe, 88 touches visibles, graves à gauche. Place les coins arrière gauche, arrière droit, avant droit, avant gauche. Vérifie les lignes sur les touches. Le son de la vidéo fournit les notes, sauf si tu joins le MIDI synchronisé de ce que tu as effectivement joué. Un autre fichier sert de partition cible. Aucune compensation automatique pour un MIDI décalé.
-3. **Guitare** commence en observation seule. Pour vérifier une forme, choisis explicitement un seul accord ouvert tenu, sans capodastre. Clique le sillet côté mi grave puis mi aigu, puis les mêmes points sur le fil de la 12e frette. Les repères jaunes sont des hypothèses. Une capture de faible contraste peut ne donner aucune position. Les accords proposés proviennent de la table O05.
-4. **Posture** utilise la caméra après accord ou une vidéo MP4. Montre la tête, les épaules, les hanches et les genoux, de préférence de profil. Reste stable pendant la calibration. Le suivi en direct est limité à une minute. Au changement de page, la caméra est coupée. Le résultat est un conseil de placement, sans interprétation médicale.
+1. **Transcrire** accepte un piano seul ou un [violon seul](VIOLON.md), dans tous les formats courants. Choisis l’instrument avant le fichier. Les trois premières minutes sont lues au piano, la première minute au violon. Pour comparer, joins un fichier MIDI ou MusicXML, précise la partie si nécessaire et indique le début attendu dans la prise. Un tempo explicite remplace la carte de tempo. Une partition longue est limitée à la fenêtre jouée avant le contrôle des 800 attaques. Le début doit correspondre à celui de la prise. La reprise d’un essai sauvegardé conserve les cibles symboliques du passage et autorise un nouveau départ.
+2. **Piano** utilise la première minute de ta vidéo, dans tous les formats courants, avec une caméra fixe. Le clavier est repéré tout seul, en entier ou en partie, filmé du côté du musicien ou d’en face. Vérifie les lignes sur les touches ; si elles sont décalées, « Montrer moi-même » permet de placer les quatre coins. Le son de la vidéo fournit les notes, sauf si tu joins le MIDI synchronisé de ce que tu as effectivement joué. Un autre fichier sert de partition cible. Aucune compensation automatique pour un MIDI décalé.
+3. **Guitare** commence en observation seule. Pour vérifier une forme, choisis explicitement un seul accord ouvert tenu, sans capodastre. Le manche est repéré tout seul et suivi pendant la vidéo : montre-le en entier, de la tête à la caisse. Si les lignes sont décalées, « Montrer moi-même » permet de placer quatre repères. Une capture de faible contraste peut ne donner aucune position. Les accords proposés proviennent de la table O05.
+4. **Posture** utilise la caméra après accord ou la première minute d’une vidéo. Montre la tête, les épaules, les hanches et les genoux, de préférence de profil. Reste stable pendant la calibration. Le suivi en direct est limité à une minute. Au changement de page, la caméra est coupée. Le résultat est un conseil de placement, sans interprétation médicale.
 5. **Garder dans ma progression** enregistre les mesures. La prise peut être relue, exportée ou supprimée. Les fichiers médias et les points corporels ne sont pas archivés. Les observations enregistrées font partie de l’export du profil. Un export JSON peut contenir des identifiants privés.
 
 Le Bilan croisé du jeu individuel retrouve les prises d’atelier enregistrées du même profil avec exactement les mêmes octets audio (SHA-256). Réencoder le fichier change son empreinte. La mention de référence commune exige également la même partition, la même partie, le même instrument, le même tempo et le même départ. Les pistes collectives restent distinctes.
@@ -94,3 +94,41 @@ npm run test:browser
 ```
 
 Les tests navigateur démarrent des serveurs locaux avec des bases de test. La variable facultative DECLIC_TEST_NEGATIVE_MP4 désigne une vidéo MP4 de contrôle sans mains ni instrument visible, avec une bande son piano. Elle active les vérifications du calibrage et des abstentions dans le navigateur. Les durées ci-dessus sont des observations ponctuelles sur ce poste. La validation de la caméra, la précision sur des musiciens réels, la robustesse à d’autres cadrages et l’installation entièrement vierge restent ouvertes.
+
+## Repérage automatique du clavier et du manche
+
+Depuis le 28 décembre, plus aucun point à cliquer. Aucun modèle ajouté, aucun entraînement : de la géométrie, dans `axis7/atelier/keyboard.py` et `axis7/atelier/fretboard.py`.
+
+- **Clavier.** Plusieurs images de la vidéo sont combinées pour effacer les mains. Les touches noires forment des groupes de deux et de trois : ce rythme donne la place de chaque touche. Si le clavier n’est pas entier dans l’image, l’octave est choisie en comparant les notes entendues et la place des doigts.
+- **Manche.** L’écart entre les barrettes diminue toujours dans le même rapport. Cette loi donne toutes les cases, et les points du manche (3, 5, 7, 9, 12) donnent leur numéro. Le manche est relu toutes les demi-secondes : le guitariste peut bouger. La main vient toujours du côté des cordes aiguës, ce qui donne le sens des cordes, même en miroir.
+- **Si l’image ne suffit pas**, l’app le dit et propose de placer les repères à la main.
+
+| Contrôle | Résultat |
+|---|---|
+| Deux vrais extraits de piano, repérage automatique ou points placés à la main | mêmes doigts pour 56 notes sur 57 |
+| Le même extrait, recadré sur une partie du clavier, puis filmé d’en face | mêmes doigts pour 38 notes sur 38 |
+| 94 vues de clavier, vraies images déformées et claviers dessinés de 37 à 88 touches | 93 trouvées, au plus un tiers de touche d’écart |
+| 84 images d’une vraie guitare, inclinées, floues, en miroir, réduites | 82 bien numérotées, 1 fausse, 1 non trouvée |
+| Images sans clavier ou sans manche | aucun repérage inventé |
+
+Limites : un seul vrai piano et une seule vraie guitare ont servi à ces essais. Une guitare sans points sur le manche (classique) repose sur le sillet, donc le numéro des cases est moins sûr. Une image très sombre ou un manche coupé peuvent échouer.
+
+## Durées et formats acceptés
+
+Depuis le 28 décembre, un fichier n’est plus refusé parce qu’il est long, lourd ou d’un format inhabituel : DÉCLIC le convertit et garde le début.
+
+| Activité | Avant | Maintenant |
+|---|---|---|
+| Mains au piano, guitare, posture | 15 s, MP4, 48 Mo | la première minute ; MP4, MOV, MKV, WEBM, AVI, WMV, FLV, 3GP, MPG, TS ; jusqu’à 4 Go |
+| Transcrire au piano | 30 s | 3 minutes |
+| Transcrire au violon | 30 s | 1 minute |
+| Jouer dans le temps, Jouer à plusieurs | 60 s, 400 notes | 3 minutes, 1 200 notes |
+| Sons | ce que le navigateur sait lire | en plus : AMR, WMA, AIFF, et le son de toute vidéo |
+| Scanner | PNG, JPEG, WEBP, 16 Mo, 24 mégapixels | en plus : PDF page par page, HEIC (iPhone), TIFF, BMP, AVIF, GIF ; 48 Mo, 100 mégapixels |
+| Partitions MusicXML et MIDI | 500 Ko | 4 Mo ; au-delà de 300 notes, « Apprendre » garde le début |
+
+- `axis7/atelier/media.py` reconnaît le fichier à ses premiers octets, jamais à son nom. Les listes de lecture et les adresses ne sont pas ouvertes.
+- Un gros fichier part par morceaux. Il est effacé au bout de trente minutes, ou à la fermeture.
+- Une vidéo que le navigateur ne sait pas montrer est convertie pour l’écran seulement : l’analyse lit toujours l’original.
+- Les limites qui restent viennent du temps de calcul : une minute de vidéo demande de 40 s à 1 min 30 d’attente sur deux cœurs.
+- Toujours refusés, avec une phrase claire : un fichier abîmé, un PDF protégé, un fichier MuseScore (`.mscz`, à exporter en MusicXML), des pistes de durées différentes dans « Jouer à plusieurs ».

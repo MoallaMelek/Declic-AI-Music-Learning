@@ -42,7 +42,7 @@ def oriented(tag):
 def test_repeated_exif_headers_do_not_hold_the_worker(clip):
     clip(png(400, 400, chunk(b'eXIf', b'Exif\0\0'*1_500_000)))
     start = time.monotonic()
-    page = optical.open_page()
+    page, _ = optical.open_page()
     assert page.size == (400, 400) and time.monotonic()-start < 3
 
 
@@ -59,12 +59,12 @@ def test_lossless_jpeg_is_refused_before_any_decoding(clip, monkeypatch):
 @pytest.mark.parametrize('tag,quarter', [(1, 0), (3, 2), (6, 3), (8, 1)])
 def test_phone_orientation_is_still_applied(clip, tag, quarter):
     clip(SAMPLE.read_bytes())
-    plain = np.asarray(optical.open_page().convert('L'), int)
+    plain = np.asarray(optical.open_page()[0].convert('L'), int)
     clip(oriented(tag))
-    assert np.abs(np.asarray(optical.open_page().convert('L'), int)-np.rot90(plain, quarter)).mean() < 1
+    assert np.abs(np.asarray(optical.open_page()[0].convert('L'), int)-np.rot90(plain, quarter)).mean() < 1
 
 
-@pytest.mark.parametrize('data', [png(60000, 60000), png(6400, 6400), png(20, 9000), b'\xff\xd8'+b'\xff'*5000,
+@pytest.mark.parametrize('data', [png(60000, 60000), png(20000, 20000), png(20, 9000), b'\xff\xd8'+b'\xff'*5000,
                                   b'\xff\xd8'+b'\xff\xe1\0\0'*4000, b'\xff\xd8\xff\xe1\0\x20Exif\0\0II*\0\xff\xff\xff\xff'])
 def test_bombs_and_broken_headers_are_refused(clip, data):
     clip(data)

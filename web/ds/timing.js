@@ -33,9 +33,9 @@
     } finally { ctx.close().catch(() => {}); }
   };
   // N'importe quel son ou vidéo que le navigateur sait lire devient le WAV attendu ; un WAV ou un FLAC raisonnable part tel quel.
-  DS.sound = async file => /\.(wav|flac)$/i.test(file.name) && file.size < 11e6 ? file : (await DS.recorder.fromFile(file, 59.5)).file;
+  DS.sound = async file => /\.(wav|flac)$/i.test(file.name) && file.size < 11e6 ? file : (await DS.recorder.fromFile(file)).file;
   // S'enregistrer sur place, à côté du choix d'un fichier.
-  DS.micButton = (onfile, onerror, longest = 59.5) => {
+  DS.micButton = (onfile, onerror, longest = DS.recorder.LONGEST) => {
     let take = null; const b = h('button', {type: 'button', class: 'btn', onclick: async () => {
       if (take) return end();
       try { take = await DS.recorder.record({longest, onLevel: (v, t) => { b.replaceChildren(`J’ai fini (${Math.floor(t)} s)`); }, onFull: end}); b.classList.add('btn-primary'); b.textContent = 'J’ai fini'; } catch (e) { onerror(e.message); }

@@ -42,8 +42,8 @@ INSTRUMENTS = {'violon': (55, 100), 'alto': (48, 88), 'violoncelle': (36, 81), '
 TOLERANCE_MS = 80          # TOL_MS of the original training configuration
 WINDOW_S = 4.0             # native input window
 MAX_AUDIO_BYTES = 12_000_000
-MAX_SECONDS = 60.0
-MAX_NOTES = 400
+MAX_SECONDS = 180.0        # longer takes are read from the start up to here
+MAX_NOTES = 1200
 SCHEMA = 'declic-coordination-v1'
 # Measured by the original notebook on its validation split, reproduced during the audit (400 clips).
 ORIGINAL_VALIDATION = {'clips': 400, 'notes': 2607, 'mean_absolute_error_ms': 25.0, 'median_absolute_error_ms': 11.6,
@@ -115,9 +115,7 @@ def read_audio(data):
                 raise Refused('format', 'Enregistrement WAV ou FLAC requis (pas de MP3 ni d’audio compressé avec perte).')
             if not 16000 <= sr <= 192000:
                 raise Refused('frequence', 'Fréquence d’échantillonnage d’au moins 16 kHz requise.')
-            if channels > 2:
-                raise Refused('format', 'Un enregistrement mono ou stéréo est attendu.')
-            samples = f.read(dtype='float32', always_2d=True)
+            samples = f.read(int(MAX_SECONDS*sr), dtype='float32', always_2d=True)      # every channel counts in the mean
     except Refused:
         raise
     except (RuntimeError, TypeError, ValueError) as exc:
@@ -125,8 +123,6 @@ def read_audio(data):
     seconds = len(samples) / sr
     if seconds < WINDOW_S:
         raise Refused('duree', 'Il faut au moins 4 secondes d’enregistrement (fenêtre native du réseau).')
-    if seconds > MAX_SECONDS:
-        raise Refused('duree', 'Maximum 60 secondes par analyse.')
     mono = samples.mean(axis=1)
     if not np.isfinite(mono).all() or float(np.abs(mono).max()) < 1e-3 or float(np.sqrt(np.mean(mono ** 2))) < 1e-4:
         raise Refused('silence', 'Enregistrement silencieux ou presque : rien à mesurer.')
@@ -192,8 +188,9 @@ def notes_from_score(score, part, tempo_bpm, start_s):
 
 
 def check_notes(notes, instrument, seconds):
-    if not notes or len(notes) > MAX_NOTES:
-        raise Refused('reference', f'Entre 1 et {MAX_NOTES} notes attendues.')
+    if not notes:
+        raise Refused('reference', 'La partition ne contient aucune note.')
+    whole, notes = len(notes), [n for n in notes if not n[0] > seconds - 0.1][:MAX_NOTES] or notes[:1]     # a long score, a short take
     low, high = INSTRUMENTS[instrument]
     previous = None
     for t, midi in notes:
@@ -207,7 +204,7 @@ def check_notes(notes, instrument, seconds):
     inside = [(t, m) for t, m in notes if t <= seconds - 0.1]
     if not inside:
         raise Refused('alignement', 'Aucune note attendue ne tombe dans l’enregistrement : vérifie l’instant de la première note.')
-    return inside, len(notes) - len(inside)
+    return inside, whole - len(inside)
 
 
 def windows(notes, frames, sr):
@@ -279,11 +276,11 @@ class Body(BaseModel):
     piece: str = Field(min_length=1, max_length=80)
     audio_b64: str = Field(max_length=16_100_000)
     reference_name: str | None = Field(default=None, max_length=120)
-    reference_b64: str | None = Field(default=None, max_length=700_000)
+    reference_b64: str | None = Field(default=None, max_length=5_400_000)
     notes: list[tuple[float, int]] | None = Field(default=None, max_length=MAX_NOTES)
     part: str | None = Field(default=None, max_length=80)
     tempo_bpm: float | None = Field(default=None, gt=20, le=300)
-    start_s: float = Field(default=0.0, ge=0, le=60)
+    start_s: float = Field(default=0.0, ge=0, le=180)
     confirmed: bool = False
 
 
@@ -327,7 +324,7 @@ def record(body):
         audio = _decode(body.audio_b64, MAX_AUDIO_BYTES, 'Enregistrement')
         _, _, seconds = read_audio(audio)
         if body.reference_b64 is not None:
-            data = _decode(body.reference_b64, 500_000, 'Partition')
+            data = _decode(body.reference_b64, 4_000_000, 'Partition')
             part, notes = notes_from_score(read_score(body.reference_name or '', data), body.part, body.tempo_bpm, body.start_s)
             reference = {'kind': 'partition', 'name': Path(body.reference_name or '').name, 'part': part,
                          'sha256': hashlib.sha256(data).hexdigest(), 'tempo_bpm': body.tempo_bpm, 'start_s': body.start_s,
@@ -369,14 +366,14 @@ def record(body):
 class ReferenceBody(BaseModel):
     model_config = ConfigDict(extra='forbid')
     reference_name: str = Field(min_length=1, max_length=120)
-    reference_b64: str = Field(max_length=700_000)
+    reference_b64: str = Field(max_length=5_400_000)
 
 
 @router.post('/reference')
 def reference(body: ReferenceBody):
     """Parts of a score before any recording is sent, so the learner picks the part actually played."""
     try:
-        score = read_score(body.reference_name, _decode(body.reference_b64, 500_000, 'Partition'))
+        score = read_score(body.reference_name, _decode(body.reference_b64, 4_000_000, 'Partition'))
         parts = parts_of(score)
         if not parts:
             raise Refused('reference', 'La partition ne contient aucune note.')

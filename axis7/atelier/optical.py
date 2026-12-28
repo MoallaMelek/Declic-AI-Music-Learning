@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import sys
 
-from . import meter
+from . import media, meter
 
 ROOT = Path(__file__).resolve().parents[2]
 PRODUCER = Path(os.environ.get('DECLIC_OMR_ROOT',ROOT/'runtime/producers/omr-original')).resolve()
@@ -90,30 +90,42 @@ def jpeg_facts(data):
 TURNS = {2: 'FLIP_LEFT_RIGHT', 3: 'ROTATE_180', 4: 'FLIP_TOP_BOTTOM', 5: 'TRANSPOSE', 6: 'ROTATE_270', 7: 'TRANSVERSE', 8: 'ROTATE_90'}
 
 
-def open_page(longest=6500, pixels=24_000_000, reach=2600):
+def open_page(longest=3000, pixels=100_000_000, page=0):
+    """One upright RGB page, at most `longest` pixels on its long side, and the number of pages of the document."""
     from PIL import Image
     Image.MAX_IMAGE_PIXELS = pixels
     raw = Path('clip').read_bytes()
-    turn = 1
-    if raw[:2] == b'\xff\xd8':
-        process, turn = jpeg_facts(raw)
-        # Baseline, extended and progressive only. Lossless JPEG has no use here and overflows some decoders when scaled.
-        if process not in (0xC0, 0xC1, 0xC2):
-            raise ValueError('Format JPEG inhabituel. Refais une photo ou une capture d’écran de la page.')
-    with Image.open(io.BytesIO(raw), formats=['PNG', 'JPEG']) as img:
-        if max(img.size) > longest or img.width*img.height > pixels or min(img.size) < 80:
-            raise ValueError(f'Recadre une seule page lisible, {pixels//1_000_000} mégapixels maximum.')
-        # A phone picture is far larger than needed: let the decoder skip pixels before anything is allocated.
-        if img.format == 'JPEG' and reach:
-            img.draft('RGB', (reach, reach))
-        page = img.transpose(getattr(Image.Transpose, TURNS[turn])) if turn in TURNS else img
-        if page.mode in ('RGBA', 'LA', 'P'):
-            page = page.convert('RGBA')
-            page = Image.alpha_composite(Image.new('RGBA', page.size, 'white'), page)
-        page = page.convert('RGB')
-        if reach:
-            page.thumbnail((3000, 3000))
-        return page
+    image, count = media.picture(raw, longest, page)
+    if image is None:
+        turn = 1
+        if raw[:2] == b'\xff\xd8':
+            process, turn = jpeg_facts(raw)
+            # Baseline, extended and progressive only. Lossless JPEG has no use here and overflows some decoders when scaled.
+            if process not in (0xC0, 0xC1, 0xC2):
+                raise ValueError('Format JPEG inhabituel. Refais une photo ou une capture d’écran de la page.')
+        try:
+            image = Image.open(io.BytesIO(raw), formats=['PNG', 'JPEG', 'WEBP', 'BMP', 'GIF', 'TIFF', 'AVIF'])
+            if image.format == 'JPEG':       # far larger than needed: let the decoder skip pixels before anything is allocated
+                image.draft('RGB', (2600, 2600) if longest <= 3000 else (longest, longest))
+            if image.width*image.height > pixels:
+                raise ValueError(f'Cette image est immense. Réduis-la sous {pixels//1_000_000} mégapixels, ou photographie une seule page.')
+            count = 1
+            image.load()
+        except (OSError, SyntaxError, Image.DecompressionBombError) as exc:
+            raise ValueError('Cette image est abîmée ou d’un format que je ne connais pas. Refais une photo ou une capture d’écran.') from exc
+        if turn in TURNS:
+            image = image.transpose(getattr(Image.Transpose, TURNS[turn]))
+    if min(image.size) < 80:
+        raise ValueError('Cette image est trop petite pour lire des notes. Prends une photo plus grande de la page.')
+    image.thumbnail((longest, longest))
+    if image.mode.startswith('I;16') or image.mode in ('I', 'F'):          # scanners: sixteen bits of grey
+        import numpy as np
+        grey = np.asarray(image, dtype=np.float32)
+        image = Image.fromarray((255*(grey-grey.min())/max(1., float(np.ptp(grey)))).astype(np.uint8))
+    if image.mode in ('RGBA', 'LA', 'P', 'PA'):
+        image = image.convert('RGBA')
+        image = Image.alpha_composite(Image.new('RGBA', image.size, 'white'), image)
+    return image.convert('RGB'), count
 
 
 CLEAR_CLEF = .62      # measured on 43 test pages: printed pages upright 0.76 to 0.97, upside down 0.35 to 0.58
@@ -136,15 +148,22 @@ def set_upright(page, reader):
     return best if best[2] >= CLEAR_CLEF and best[2] > here[2]+.15 else here
 
 
-def read(progress):
-    """Notes, rests and rhythm of a printed page. No neural network, so it answers in seconds."""
+def read(progress, wanted=None):
+    """Notes, rests and rhythm of a printed page. No neural network, so it answers in seconds.
+
+    `wanted`: page of a PDF, from 1. Without it, the first page that holds music: books open on a cover."""
     import numpy as np
     from . import optical_reader as reader, optical_score
-    page = open_page()
     progress('Repérage des portées')
     bar = meter.current()
     bar.start('page')
-    page, (work, staves, scale), evidence, turn = set_upright(page, reader)
+    number = (wanted or 1)-1
+    while True:
+        page, pages = open_page(page=number)
+        page, (work, staves, scale), evidence, turn = set_upright(page, reader)
+        if staves or wanted or number+1 >= min(pages, 12):
+            break
+        number += 1
     if not staves:
         raise ValueError('Je ne vois pas de lignes de musique. Tiens le téléphone dans le sens de la page, rapproche-toi et évite les ombres.')
     if len(staves) > 24:
@@ -171,12 +190,12 @@ def read(progress):
         parts.append(dict(clef=[head['clef']['sign'], head['clef']['step'], head['clef'].get('octave', 0)],
                           clef_read='assumed' not in head['clef'], fifths=head['fifths'], measures=bars))
     spacing = float(np.median([s.spacing for s in staves]))/scale
-    return dict(method='lecteur-classique-v1', turned=turn is not None, staves=len(staves), systems=len(found['systems']), meter=list(found['meter']),
+    return dict(method='lecteur-classique-v1', page=number+1, pages=pages, turned=turn is not None, staves=len(staves), systems=len(found['systems']), meter=list(found['meter']),
                 meter_read=found['meter_read'], parts=parts, status=status, small=spacing < 7.5, spacing=round(spacing, 1),
                 width=preview.width, height=preview.height, preview=base64.b64encode(buf.getvalue()).decode())
 
 
-def analyze(progress):
+def analyze(progress, wanted=None):
     from PIL import Image
     from axis7.multimodal import omr_adapter
     for name,digest in WEIGHTS.items():
@@ -184,7 +203,11 @@ def analyze(progress):
     os.environ['DECLIC_OMR_ROOT']=str(PRODUCER)
     _,xml,_=omr_adapter.native_modules()
     from omr.recognition import visual_pipeline as vp
-    open_page(5200,10_000_000,0).save('page.png')
+    page, _ = open_page(5200, page=(wanted or 1)-1)
+    if page.width*page.height > 10_000_000:                            # the most these networks were tried on
+        ratio = (10_000_000/(page.width*page.height))**.5
+        page = page.resize((int(page.width*ratio), int(page.height*ratio)))
+    page.save('page.png')
     if (OCR/'eng.traineddata').exists():
         verify(OCR/'eng.traineddata',ENGLISH)
         sys.path.insert(0,str(OCR/'packages'))

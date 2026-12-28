@@ -9,8 +9,8 @@ from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED, ZIP_STORED
 from xml.etree import ElementTree as ET
 import zlib
 
-MAX_ARCHIVE = 500_000
-MAX_SCORE = 4_000_000
+MAX_ARCHIVE = 4_000_000
+MAX_SCORE = 12_000_000
 MAX_DESCRIPTOR = 16_384
 
 

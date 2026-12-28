@@ -104,3 +104,9 @@ Limite : la lecture sur Windows du dossier envoyé pendant le chargement est tes
 
 ### 26 décembre, 23 h 10 : la prédiction et le bilan croisé reviennent dans l'app
 Demande de Melek : il ne retrouvait plus son propre travail (MultimodalGRU final, bilan croisé, intégration de l'équipe). Cause : ma refonte du 23 décembre calculait encore tout, sans rien afficher. Nouvelle page « Prédiction », chance avant chaque question, pari en fin de leçon, bilan croisé après une prise, orchestre des modèles. Aucun poids modifié. Limites et chiffres dans `docs/PREDICTION.md`.
+
+### 28 décembre, 21 h 18 : le clavier et le manche se repèrent tout seuls
+Demande de Melek : « je veux pas moi-même cliquer les points 1 2 3 4 ». Géométrie seule, aucun poids ajouté ni modifié. Les quatre repères à la main restent en secours. Chiffres et limites dans `docs/ATELIER.md`.
+
+### 28 décembre, 21 h 08 : des limites bien plus larges dans l'atelier
+Demande de Melek : « expand the possibilities ». Une minute de vidéo, trois minutes de son, tous les formats courants, conversion automatique, et le début gardé quand c'est trop long. Aucun modèle modifié. Tableau dans `docs/ATELIER.md`. Une seule bibliothèque ajoutée, `pillow-heif`, pour les photos d'iPhone.

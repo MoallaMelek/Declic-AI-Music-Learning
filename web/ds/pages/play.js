@@ -126,7 +126,7 @@
     // ---- en entier
     function record() {
       tidy(); let take = null, alive = true; clean.push(() => { alive = false; take?.cancel(); });
-      const stage = h('section', {class: 'stagebox on-stage', 'aria-live': 'polite'}), file = h('input', {type: 'file', accept: 'audio/*,video/*', class: 'sr-only', id: 'take-file', onchange: e => { const f = e.target.files[0]; if (f) hand(() => R.fromFile(f)); }});
+      const stage = h('section', {class: 'stagebox on-stage', 'aria-live': 'polite'}), file = h('input', {type: 'file', accept: R.LISTS.sound, class: 'sr-only', id: 'take-file', onchange: e => { const f = e.target.files[0]; if (f) hand(() => R.fromFile(f)); }});
       function ready(message) {
         stage.replaceChildren(h('div', {class: 'listening'}, message ? h('strong', {text: message}) : h('strong', {text: 'Quand tu veux'}), h('p', {class: 'lead', text: 'Joue le morceau en entier, à ta vitesse. Une pause ou une fausse note, ce n’est pas grave.'}),
           h('div', {class: 'cluster', style: 'justify-content:center'}, h('button', {type: 'button', class: 'btn btn-primary btn-big', onclick: begin}, 'Écoute-moi'), h('label', {class: 'btn btn-big', for: 'take-file', tabindex: '0', onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); file.click(); } }, text: 'J’ai un enregistrement'}), file),

@@ -8,6 +8,7 @@ import torch
 import torchaudio
 
 from . import meter
+from .media import LONGEST
 
 
 def load_model(folder):
@@ -35,10 +36,9 @@ def decode(path):
     try:
         with sf.SoundFile(path) as f:
             sr = f.samplerate
-            if (f.channels not in (1, 2) or f.format not in ('WAV', 'WAVEX', 'FLAC', 'MP3')
-                    or sr not in (8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000, 88200, 96000)):
-                raise ValueError('Utilise un WAV, FLAC ou MP3 mono ou stéréo à fréquence standard.')
-            audio = f.read(30*sr, dtype='float32', always_2d=True).mean(axis=1)
+            if f.format not in ('WAV', 'WAVEX', 'RF64', 'FLAC', 'MP3') or not 8000 <= sr <= 192000:
+                raise ValueError('Ce son a un format inhabituel. Exporte-le en WAV ou en MP3, puis réessaie.')
+            audio = f.read(int(LONGEST['violin'])*sr, dtype='float32', always_2d=True).mean(axis=1)
     except sf.LibsndfileError as exc:
         raise ValueError('Fichier audio illisible ou endommagé.') from exc
     if len(audio) < sr/4 or not np.isfinite(audio).all() or np.ptp(audio) < 1e-4:
