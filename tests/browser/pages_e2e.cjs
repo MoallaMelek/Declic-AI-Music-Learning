@@ -86,7 +86,7 @@ server.on('exit', code => { ended = code ?? true; });
   for (const [width, height] of [[1360, 860], [390, 844]]) {
     const {context, page: p} = await open(width, height, 'light');
     await context.addInitScript(id => localStorage.setItem('declic-learner', id), learner);
-    await context.addCookies([{name: 'declic_langue', value: 'en', url: url('aujourdhui')}]);
+    await context.addCookies([{name: 'declic_langue', value: 'en', url: new URL('/', url('aujourdhui')).href}]);
     for (const name of PAGES) {
       await p.goto(url(name));
       await p.locator('main h1, main h2').first().waitFor();
