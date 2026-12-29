@@ -117,3 +117,8 @@ def test_the_choice_made_at_the_door_reaches_the_application():
     seen.clear()
     c.get('/api/x')
     assert (b'cookie', b'declic_langue=en') in seen[-1]['headers']
+
+
+def test_a_chance_above_ninety_eight_keeps_its_color():
+    """80 + (.99 - .66) * 62 is above 100: an invalid color-mix() left the key white on white."""
+    assert 'Math.min(100, 80 + (g.p - DEEP) * 62)' in (ROOT/'web/ds/pages/prediction.js').read_text(encoding='utf8')

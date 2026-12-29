@@ -47,7 +47,7 @@
     function ask() { view.now(at); board.next(part[at][2]); say.replaceChildren(at ? '' : 'Try it right now: ', at ? 'Then ' : 'play ', h('b', {text: nameOf(part[at][2])}), at ? '.' : ', the marked key.'); }
     function finish() {
       const s = songs[n]; view.now(-1); board.next(-1); say.replaceChildren(`You just played the beginning of “${s.title}”.`);
-      more.replaceChildren(h('a', {class: 'btn btn-primary', href: `/web/jouer.html#${s.id}`, text: 'Learn the rest'}), songs.length > 1 ? h('button', {type: 'button', class: 'btn', text: 'Another tune', onclick: () => { n = (n + 1) % songs.length; start(); }}) : null);
+      more.replaceChildren(...[h('a', {class: 'btn btn-primary', href: `/web/jouer.html#${s.id}`, text: 'Learn the rest'}), songs.length > 1 ? h('button', {type: 'button', class: 'btn', text: 'Another tune', onclick: () => { n = (n + 1) % songs.length; start(); }}) : null].filter(Boolean));
     }
     function start() { at = 0; part = cut(songs[n]); more.replaceChildren(h('span', {class: 'fine', text: songs[n].title})); view = melody({title: songs[n].title, meter: songs[n].meter, notes: part}, {quiet: true}); view.now = i => view.marks.forEach((b, k) => b.classList.toggle('is-now', k === i)); slot.replaceChildren(view.node); ask(); }
     start();

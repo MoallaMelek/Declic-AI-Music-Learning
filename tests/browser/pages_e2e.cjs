@@ -9,7 +9,7 @@ const PAGES = ['aujourdhui', 'pratiquer', 'seance', 'jouer', 'atelier', 'atelier
   'coordination', 'ensemble', 'prediction', 'progression', 'progression#savoir', 'profil', 'guide'];
 const url = p => { const [, name, rest] = p.match(/^([a-z]+)(.*)$/); return `${base}/web/${name}.html${rest}`; };
 const server = spawn(process.env.DECLIC_PYTHON || 'python', ['-B', '-X', 'utf8', '-m', 'uvicorn', 'axis7.server:app', '--port', String(port), '--log-level', 'warning'], {cwd: root, windowsHide: true,
-  env: {...process.env, DECLIC_SURFACE: 'app', DECLIC_LEARNING_DB: path.join(temp, 'learning.sqlite'), DECLIC_EVENTS_DB: path.join(temp, 'events.sqlite')}});
+  env: {...process.env, DECLIC_LANGUE: 'fr', DECLIC_SURFACE: 'app', DECLIC_LEARNING_DB: path.join(temp, 'learning.sqlite'), DECLIC_EVENTS_DB: path.join(temp, 'events.sqlite')}});
 server.stderr.on('data', x => process.stderr.write(x));
 let browser, ended = false;
 server.on('exit', code => { ended = code ?? true; });
@@ -78,6 +78,27 @@ server.on('exit', code => { ended = code ?? true; });
     await p.screenshot({path: path.join(out, `accueil-${width}-${theme}.png`)});
     await context.close();
     console.log(`OK ${PAGES.length} pages en ${width} px, thème ${theme}`);
+  }
+  // 4. Les mêmes pages en anglais : aucun mot français à l'écran, ni dans ce que lit un lecteur d'écran.
+  const table = require(path.join(root, 'scripts/anglais/pages.json')), words = t => t.toLowerCase().match(/[a-zà-ÿœ]{4,}/g) || [];
+  const said = new Set([...Object.values(table.all), ...Object.values(table.files).flatMap(Object.values)].flatMap(words)), french = new Set(Object.keys(table.all).filter(t => t.includes(' ')).flatMap(words).filter(w => !said.has(w)));
+  const own = /Frère Jacques|Au clair de la lune|Sur le pont d’Avignon|J’ai du bon tabac|Français|DÉCLIC/g;
+  for (const [width, height] of [[1360, 860], [390, 844]]) {
+    const {context, page: p} = await open(width, height, 'light');
+    await context.addInitScript(id => localStorage.setItem('declic-learner', id), learner);
+    await context.addCookies([{name: 'declic_langue', value: 'en', url: url('aujourdhui')}]);
+    for (const name of PAGES) {
+      await p.goto(url(name));
+      await p.locator('main h1, main h2').first().waitFor();
+      await p.waitForLoadState('networkidle');
+      assert.equal(await p.locator('html').getAttribute('lang'), 'en');
+      const {texts, wide} = await p.evaluate(() => { const out = [document.title], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); while (w.nextNode()) if (!/^(SCRIPT|STYLE|NOSCRIPT)$/.test(w.currentNode.parentElement.tagName)) out.push(w.currentNode.data);
+        for (const e of document.querySelectorAll('[aria-label],[title],[placeholder]')) for (const a of ['aria-label', 'title', 'placeholder']) out.push(e.getAttribute(a) || ''); return {texts: out, wide: document.documentElement.scrollWidth - innerWidth}; });
+      for (const t of texts) if (words(t.replace(own, '')).some(w => french.has(w))) problems.push(`${name} : du français dans la page anglaise : ${t.trim().slice(0, 90)}`);
+      if (wide > 0) problems.push(`${name} en anglais déborde de ${wide} px (${width})`);
+    }
+    await context.close();
+    console.log(`OK ${PAGES.length} pages en anglais en ${width} px`);
   }
   assert.deepEqual([...new Set(problems)], []);
   console.log('Interface vérifiée : aucune erreur.');
