@@ -15,6 +15,8 @@ LAB = ('/web/ds/lab-note.js', '/web/ds/pages/modeles.js', '/web/ds/pages/conseil
 
 
 def allowed(path):
+    # The English copy of a page or a script follows the rule of the original.
+    path = path.replace('/web/en/', '/web/', 1) if path.startswith('/web/en/') else path
     if path in EXACT or path in PAGES:
         return True
     return path.startswith((*FILES, *API)) and not path.startswith(LAB) and '/..' not in path

@@ -310,3 +310,6 @@ app.add_middleware(Surface)
 # Outermost layer: loopback Host only, and no write from another site's page (axis7/local_guard.py).
 from .local_guard import LocalOnly
 app.add_middleware(LocalOnly)
+# Then one language for the whole answer: English pages and sentences, or French ones (axis7/langue.py).
+from .langue import Langue
+app.add_middleware(Langue)

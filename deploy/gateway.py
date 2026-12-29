@@ -11,6 +11,8 @@ import time
 
 from starlette.responses import PlainTextResponse
 
+from axis7.langue import chosen
+
 
 def same_site_write(values,origin):
     """A write must come from our own page. Recent browsers may omit Origin on same-origin requests, and then
@@ -27,7 +29,7 @@ class Gate:
             raise ValueError('Configure the external host and a random key of at least 32 characters')
         self.app=app
         self.move(host)
-        self.demo_gzip=None
+        self.demo_gzip={}      # one copy per language
         self.auth=b'Basic '+base64.b64encode(('jury:'+password).encode())
         self.failures=collections.deque()
         self.writes=collections.deque()
@@ -103,8 +105,8 @@ class Gate:
                 return await refuse(429)
             window.append(now)
         clean=[(k,v) for k,v in headers if k not in (b'authorization',b'host',b'origin',b'cookie')]
-        # The only cookie the application may read: the key of a profile protected by a personal code.
-        clean+=[(k,v) for k,v in headers if k==b'cookie' and re.fullmatch(rb'declic_ouvert=[\w-]{20,64}',v)]
+        # The only cookies the application may read: the key of a profile protected by a personal code, and the language.
+        clean+=[(k,v) for k,v in headers if k==b'cookie' and re.fullmatch(rb'declic_(ouvert=[\w-]{20,64}|langue=(en|fr))',v)]
         inner=dict(scope,headers=clean+[(b'host',b'localhost')],scheme='https')
         async def run():
             await self.app(inner,receive,safe)
@@ -112,9 +114,10 @@ class Gate:
         if (method=='GET' and path=='/api/ensemble/demo' and not scope.get('query_string')
                 and not values(b'range') and len(values(b'accept-encoding'))==1
                 and b'gzip' in [x.strip() for x in values(b'accept-encoding')[0].split(b',')]):
-            if self.demo_gzip is not None:
+            language=chosen(clean)
+            if language in self.demo_gzip:
                 from starlette.responses import Response
-                return await Response(self.demo_gzip,media_type='application/json',
+                return await Response(self.demo_gzip[language],media_type='application/json',
                     headers={'Content-Encoding':'gzip','Vary':'Accept-Encoding'})(scope,receive,safe)
             eligible=False
             async def capture(event):
@@ -125,7 +128,7 @@ class Gate:
                               and b'set-cookie' not in h and h.get(b'content-type')==b'application/json')
                 elif event['type']=='http.response.body' and eligible:
                     if not event.get('more_body') and len(event['body'])<=10_000_000:
-                        self.demo_gzip=event['body']
+                        self.demo_gzip[language]=event['body']
                     eligible=False
                 await safe(event)
             return await self.app(inner,receive,capture)

@@ -288,6 +288,16 @@
   const link = page => ([key, label, href, ic]) => h('a', {href, class: 'nav-top', 'aria-current': key === page ? 'page' : null}, icon(ic), h('span', {text: label}));
   let main = null, cfg = null, menuOpen = null;
 
+  /* Une langue à la fois : l'autre version de la page est servie en entier (axis7/langue.py), le choix est gardé un an. */
+  const LANGUE = document.documentElement.lang === 'en' ? 'en' : 'fr';
+  function setLanguage(to) {
+    document.cookie = `declic_langue=${to};path=/;max-age=31536000;samesite=strict${location.protocol === 'https:' ? ';secure' : ''}`;
+    location.reload();
+  }
+  function languageChoice(where) {
+    return h('div', {class: `lang-choice${where ? ` ${where}` : ''}`, role: 'group', 'aria-label': 'Langue', translate: 'no'},
+      [['fr', 'FR', 'Français'], ['en', 'EN', 'English']].map(([code, short, name]) => h('button', {type: 'button', lang: code, 'aria-pressed': String(LANGUE === code), 'aria-label': name, title: name, onclick: () => LANGUE !== code && setLanguage(code)}, short)));
+  }
   function buildBar(page, immersive) {
     const lab = LAB.some(x => x[0] === page);
     const nav = h('nav', {class: 'main-nav', 'aria-label': 'Navigation principale'},
@@ -297,7 +307,7 @@
     const bar = h('header', {class: 'app-bar'}, h('div', {class: 'app-bar-in'},
       h('a', {class: 'wordmark', href: lab ? '/web/labo.html' : '/web/aujourdhui.html', 'aria-label': lab ? 'DÉCLIC, laboratoire' : 'DÉCLIC, accueil', translate: 'no'}, 'DÉCLIC'),
       immersive ? null : nav,
-      h('div', {class: 'bar-end'},
+      h('div', {class: 'bar-end'}, languageChoice(),
         root.DSTheme ? h('button', {type: 'button', class: 'icon-btn', id: 'theme-btn', onclick: () => root.DSTheme.set(root.DSTheme.current() === 'dark' ? 'light' : 'dark')}) : null, profileBtn)));
     const bottom = h('nav', {class: 'bottom-nav', 'aria-label': 'Navigation principale (mobile)'},
       (lab ? LAB.slice(0, 5) : NAV).map(link(page)));
@@ -333,7 +343,8 @@
       h('button', {type: 'button', class: 'menu-item', onclick: () => { closeMenu(false); newProfileDialog(); }}, icon('plus'), 'Créer un profil'),
       h('button', {type: 'button', class: 'menu-item', onclick: () => { closeMenu(false); guest(); }}, icon('group'), h('span', {}, 'Faire essayer à quelqu’un', h('small', {text: 'Ouvre un profil invité, séparé du tien'}))),
       h('a', {class: 'menu-item', href: '/web/profil.html'}, icon('user'), h('span', {}, 'Paramètres et données', h('small', {text: 'Exporter, supprimer ce profil'}))),
-      root.DSTheme ? h('div', {}, h('h3', {text: 'Apparence'}), themeChoice()) : null);
+      root.DSTheme ? h('div', {}, h('h3', {text: 'Apparence'}), themeChoice()) : null,
+      h('div', {class: 'lang-row'}, h('h3', {text: 'Langue'}), languageChoice()));
     const back = h('div', {class: 'backdrop', onclick: () => closeMenu()});
     const onKey = e => {
       if (e.key === 'Escape') { e.preventDefault(); closeMenu(); }

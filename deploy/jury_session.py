@@ -17,6 +17,7 @@ from urllib.parse import parse_qs
 
 from starlette.requests import Request
 
+from axis7.langue import COOKIE as LANGUAGE, LANGUAGES, chosen, translate
 from deploy.gateway import same_site_write
 from starlette.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 
@@ -55,7 +56,7 @@ class _Inline(HTMLParser):
 def content_policy(web):
     """Only our files and the exact inline snippets shipped in our own pages may run."""
     scripts, handlers = set(), set()
-    for page in sorted(Path(web).glob('*.html')):
+    for page in sorted([*Path(web).glob('*.html'), *Path(web).glob('en/*.html')]):
         parser = _Inline()
         # Browsers hash the script after newline normalisation.
         parser.feed(page.read_bytes().decode('utf8').replace('\r\n', '\n'))
@@ -71,6 +72,14 @@ def content_policy(web):
 
 
 PAGE = (Path(__file__).with_name('login.html')).read_text(encoding='utf8')
+# The same page in English: every sentence replaced, and a link to the other language.
+ENGLISH = {'<html lang="fr">': '<html lang="en">', 'Ton piano t’attend.': 'Your piano is waiting.', 'Entre ton code pour ouvrir DÉCLIC.': 'Enter your code to open DÉCLIC.',
+           'Code d’accès': 'Access code', 'Quatre groupes de cinq caractères, avec ou sans tirets.': 'Four groups of five characters, with or without dashes.',
+           '<button>Entrer</button>': '<button>Enter</button>', '<a href="/connexion?langue=en" lang="en">English</a>': '<a href="/connexion?langue=fr" lang="fr">Français</a>'}
+PAGES = {'fr': PAGE, 'en': PAGE}
+for _french, _english in ENGLISH.items():
+    assert _french in PAGE, _french
+    PAGES['en'] = PAGES['en'].replace(_french, _english)
 STYLE = base64.b64encode(hashlib.sha256(re.search(r'<style>(.*?)</style>', PAGE, re.S)[1].encode()).digest()).decode()
 # `same-origin`, not `no-referrer`: with the latter, browsers send `Origin: null` with the login form.
 LOGIN_HEADERS = {'Cache-Control': 'no-store', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'DENY',
@@ -122,8 +131,10 @@ class JurySession:
         found['seen'] = now
         return key
 
-    def _page(self, code=200, message=''):
-        body = PAGE.replace('<!--message-->', f'<p class="error" role="alert">{message}</p>' if message else '')
+    def _page(self, req, code=200, message=''):
+        language = chosen(req.scope['headers'])
+        message = translate(message) or message if language == 'en' else message
+        body = PAGES[language].replace('<!--message-->', f'<p class="error" role="alert">{message}</p>' if message else '')
         return HTMLResponse(body, code, headers=LOGIN_HEADERS)
 
     async def __call__(self, scope, receive, send):
@@ -140,17 +151,25 @@ class JurySession:
         if self.secure and req.headers.getlist('x-forwarded-proto') != ['https']:
             return await give(PlainTextResponse('Connexion chiffrée requise', 403, headers=LOGIN_HEADERS))
         now, path = time.monotonic(), scope['path']
+
+        def say(text):
+            return translate(text) or text if chosen(scope['headers']) == 'en' else text
         if path == '/robots.txt':
             return await give(PlainTextResponse('User-agent: *\nDisallow: /\n', headers=LOGIN_HEADERS))
         if path == '/connexion' and req.method == 'POST':
             return await give(await self._login(req, now))
+        if path == '/connexion' and req.method == 'GET' and req.query_params.get('langue') in LANGUAGES:
+            response = RedirectResponse('/connexion', 303, headers=LOGIN_HEADERS)
+            # The page's own button writes this cookie too, so it stays readable by our scripts. It holds nothing but fr or en.
+            response.set_cookie(LANGUAGE, req.query_params['langue'], max_age=365*86400, secure=self.secure, samesite='strict', path='/')
+            return await give(response)
         key = self._valid(req, now)
         if path == '/connexion' and req.method == 'GET':
-            return await give(RedirectResponse('/web/aujourdhui.html', 303, headers=LOGIN_HEADERS) if key else self._page())
+            return await give(RedirectResponse('/web/aujourdhui.html', 303, headers=LOGIN_HEADERS) if key else self._page(req))
         if not key:
             if req.method == 'GET' and (path == '/' or path.endswith('.html')):
-                return await give(self._page())
-            return await give(JSONResponse({'detail': 'Session fermée ou expirée. Recharge la page pour te reconnecter.'}, 401, headers=LOGIN_HEADERS))
+                return await give(self._page(req))
+            return await give(JSONResponse({'detail': say('Session fermée ou expirée. Recharge la page pour te reconnecter.')}, 401, headers=LOGIN_HEADERS))
         if path == '/deconnexion' and req.method == 'POST':
             if not same_site_write(lambda name: [v for k, v in req.scope['headers'] if k == name], self.gate.origin):
                 return await give(PlainTextResponse('Origine refusée', 403, headers=LOGIN_HEADERS))
@@ -159,15 +178,17 @@ class JurySession:
             response.delete_cookie(self.cookie, path='/', secure=self.secure, httponly=True, samesite='strict')
             return await give(response)
         if req.method == 'DELETE' and path.rstrip('/').removeprefix('/api/learn/learners/') in self.keep:
-            return await give(JSONResponse({'detail': 'Ce profil est protégé en ligne. Il se supprime uniquement sur l’ordinateur de son propriétaire.'}, 403, headers=LOGIN_HEADERS))
+            return await give(JSONResponse({'detail': say('Ce profil est protégé en ligne. Il se supprime uniquement sur l’ordinateur de son propriétaire.')}, 403, headers=LOGIN_HEADERS))
         if path == '/':
             return await give(RedirectResponse('/web/aujourdhui.html', 303, headers=LOGIN_HEADERS))
         if req.method in ('POST', 'DELETE') and path.startswith('/api/identite/') and path.rstrip('/').endswith('/code') and path.split('/')[3] in self.keep:
-            return await give(JSONResponse({'detail': 'Le code de ce profil se change uniquement sur l’ordinateur de son propriétaire.'}, 403, headers=LOGIN_HEADERS))
+            return await give(JSONResponse({'detail': say('Le code de ce profil se change uniquement sur l’ordinateur de son propriétaire.')}, 403, headers=LOGIN_HEADERS))
         headers = [(k, v) for k, v in scope['headers'] if k not in (b'authorization', b'cookie') and not k.startswith(b'cf-')]
         # The session cookie stays here. The application only receives its own key, the one that opens a protected profile.
         if re.fullmatch(r'[\w-]{20,64}', req.cookies.get('declic_ouvert', '')):
             headers.append((b'cookie', b'declic_ouvert='+req.cookies['declic_ouvert'].encode()))
+        if req.cookies.get(LANGUAGE) in LANGUAGES:
+            headers.append((b'cookie', f'{LANGUAGE}={req.cookies[LANGUAGE]}'.encode()))
 
         async def secured(event):
             if event['type'] == 'http.response.start':
@@ -186,7 +207,7 @@ class JurySession:
         if req.headers.get('content-type', '').split(';')[0] != 'application/x-www-form-urlencoded':
             return PlainTextResponse('Formulaire attendu', 415, headers=LOGIN_HEADERS)
         if self.logins.locked():
-            return self._page(429, 'Trop de connexions en même temps. Réessaie dans un instant.')
+            return self._page(req, 429, 'Trop de connexions en même temps. Réessaie dans un instant.')
         async with self.logins:
             body = bytearray()
             try:
@@ -207,10 +228,10 @@ class JurySession:
                 while window and now-window[0] >= 60:
                     window.popleft()
             if len(self.errors[who]) >= self.per_visitor or len(self.errors['*']) >= self.overall:
-                return self._page(429, 'Trop d’essais. Attends une minute avant de recommencer.')
+                return self._page(req, 429, 'Trop d’essais. Attends une minute avant de recommencer.')
             self.errors[who].append(now)
             self.errors['*'].append(now)
-            return self._page(401, 'Code incorrect. Vérifie chaque groupe de cinq caractères.')
+            return self._page(req, 401, 'Code incorrect. Vérifie chaque groupe de cinq caractères.')
         if len(self.sessions) >= MAX_SESSIONS:
             self.sessions.pop(min(self.sessions, key=lambda k: self.sessions[k]['seen']))
         token = secrets.token_urlsafe(32)      # new at every login: a planted cookie is never adopted

@@ -1,0 +1,1257 @@
+{
+ "exact": {
+  " (la seconde est transposée)": " (the second is transposed)",
+  " Nouvel exercice débloqué.": " New exercise unlocked.",
+  " lu comme ": " read as ",
+  " pris pour ": " taken for ",
+  "+ croche–noire–croche": "+ eighth–quarter–eighth",
+  "+ noire pointée–croche": "+ dotted quarter–eighth",
+  "+ quatre doubles croches, croche–deux doubles": "+ four sixteenths, eighth–two sixteenths",
+  ", une séance qui fait progresser.": ", a session that moves you forward.",
+  ", une très bonne séance.": ", a very good session.",
+  ". Retravaillez-les ensemble, avec une référence de tempo partagée.": ". Work on them together, with a shared tempo reference.",
+  ". Seuil : 8 %.": ". Limit: 8%.",
+  "1 · tonique": "1 · tonic",
+  "12 intervalles descendants": "12 falling intervals",
+  "12 intervalles harmoniques": "12 harmonic intervals",
+  "12 intervalles montants": "12 rising intervals",
+  "2 · sus-tonique": "2 · supertonic",
+  "3 notes conjointes": "3 neighboring notes",
+  "3 notes, contour changé": "3 notes, shape changed",
+  "3 · médiante": "3 · mediant",
+  "4 accords de septième": "4 seventh chords",
+  "4 intervalles montants": "4 rising intervals",
+  "4 notes avec sauts": "4 notes with leaps",
+  "4 qualités de trois sons": "4 three-note qualities",
+  "4 qualités renversées": "4 qualities, inverted",
+  "4 · sous-dominante": "4 · subdominant",
+  "5 notes sur l’octave": "5 notes over an octave",
+  "5 notes, contour changé": "5 notes, shape changed",
+  "5 notes, contour conservé": "5 notes, shape kept",
+  "5 septièmes renversées": "5 inverted sevenths",
+  "5 · dominante": "5 · dominant",
+  "6 notes chromatiques": "6 chromatic notes",
+  "6 · sus-dominante": "6 · submediant",
+  "7 intervalles montants": "7 rising intervals",
+  "7 notes transposées": "7 transposed notes",
+  "7 notes, départ libre": "7 notes, free start",
+  "7 · sensible": "7 · leading note",
+  "8 clics puis 8 frappes seul": "8 clicks then 8 taps alone",
+  "9 notes atonales transposées": "9 transposed atonal notes",
+  "Accord non pris en charge.": "This chord isn’t supported.",
+  "Accords": "Chords",
+  "Accès limité": "Access limited",
+  "Adaptatif": "Adaptive",
+  "Adresse inconnue": "Unknown address",
+  "Ah ! vous dirai-je, maman": "Twinkle, Twinkle, Little Star",
+  "Air anglais, XVIe siècle": "English tune, 16th century",
+  "Air écossais, « Auld Lang Syne »": "Scottish tune",
+  "Ajoute au moins une note.": "Add at least one note.",
+  "Ajouté par toi": "Added by you",
+  "Alto": "Viola",
+  "Altération inconnue.": "Unknown accidental.",
+  "Analyse absente ou expirée.": "Analysis missing or expired.",
+  "Analyse collective inconnue pour ce profil.": "Unknown group analysis for this profile.",
+  "Analyse inconnue pour ce profil.": "Unknown analysis for this profile.",
+  "Analyse non terminée.": "Analysis not finished.",
+  "Après la réponse, la note est jouée.": "After your answer, the note is played.",
+  "Après une erreur sur ce même exercice, tu retrouves la bonne réponse.": "After a mistake on this same exercise, you find the right answer again.",
+  "Astuce : associez chaque intervalle au début d’une mélodie connue.": "Tip: link each interval to the beginning of a tune you know.",
+  "Atelier occupé. Réessaie dans un instant.": "The studio is busy. Try again in a moment.",
+  "Au clair de la lune": "Au clair de la lune",
+  "Au signal, tapez le même rythme avec la barre d’espace.": "On the signal, tap the same rhythm with the space bar.",
+  "Aucun exemple installé sur cet ordinateur.": "No example is installed on this computer.",
+  "Aucun modèle ne peut encore estimer cette question.": "No model can estimate this question yet.",
+  "Aucun musicien n’est systématiquement en avance ou en retard sur les autres : les écarts varient selon les passages.": "No musician is consistently ahead of or behind the others: the gaps vary from passage to passage.",
+  "Aucune attaque attendue dans cet extrait. Vérifie le départ.": "No note is expected in this excerpt. Check the start.",
+  "Aucune frappe détectée (ou presque). Tapez la barre d’espace avec les clics, puis recommencez.": "No taps detected (or hardly any). Tap the space bar with the clicks, then start again.",
+  "Aucune image reçue.": "No picture received.",
+  "Aucune main exploitable près des attaques. Vérifie le cadrage et la synchronisation.": "No usable hand near the notes. Check the framing and the synchronization.",
+  "Aucune note attendue ne tombe dans l’enregistrement : vérifie l’instant de la première note.": "No expected note falls within the recording: check when the first note comes.",
+  "Aucune note de piano au début de ce MIDI.": "No piano note at the beginning of this MIDI.",
+  "Aucune note exploitable. Essaie un extrait de violon seul.": "No usable note. Try an excerpt of violin alone.",
+  "Aucune note écrite.": "No written note.",
+  "Aucune réponse encore à cet exercice dans Pupitre.": "No answer to this exercise yet.",
+  "Autre": "Other",
+  "Aux niveaux transposés, la seconde commence plus haut ou plus bas : comparez la forme, pas la hauteur de départ.": "At transposed levels, the second one starts higher or lower: compare the shape, not the starting pitch.",
+  "Bonne réponse !": "Right answer!",
+  "Canon anglais, « Row, Row, Row Your Boat »": "English round",
+  "Canon français": "French round",
+  "Capture indisponible.": "Capture unavailable.",
+  "Capture terminée.": "Capture finished.",
+  "Ce PDF ne s’ouvre pas. S’il est protégé par un mot de passe, enlève-le ou fais une capture d’écran.": "This PDF won’t open. If it’s protected by a password, remove it or take a screenshot.",
+  "Ce PDF n’a pas d’autre page.": "This PDF has no other page.",
+  "Ce fichier dépasse 4 Go. Coupe-le, puis réessaie.": "This file is over 4 GB. Trim it, then try again.",
+  "Ce fichier dépasse 48 Mo. Envoie une seule page.": "This file is over 48 MB. Send a single page.",
+  "Ce fichier est abîmé ou incomplet. Exporte-le de nouveau, puis réessaie.": "This file is damaged or incomplete. Export it again, then try again.",
+  "Ce fichier est abîmé. Exporte-le de nouveau.": "This file is damaged. Export it again.",
+  "Ce fichier n’a pas d’image.": "This file has no picture.",
+  "Ce fichier n’a pas d’image. Choisis une vidéo.": "This file has no picture. Choose a video.",
+  "Ce n’est pas la bonne réponse, mais la correction va t’aider.": "That’s not the right answer, but the correction will help you.",
+  "Ce n’est qu’un au revoir": "Auld Lang Syne",
+  "Ce profil est protégé en ligne. Il se supprime uniquement sur l’ordinateur de son propriétaire.": "This profile is protected online. It can only be deleted on its owner’s computer.",
+  "Ce profil est protégé par un code. Ouvre-le avec ton code pour continuer.": "This profile is protected by a code. Open it with your code to continue.",
+  "Ce profil n’a pas donné son accord pour cette prise.": "This profile hasn’t given its agreement for this take.",
+  "Ce profil n’a pas encore de code : je ne peux pas vérifier que c’est bien toi. Ouvre-le, puis crée ton code dans « Mon profil ».": "This profile doesn’t have a code yet: I can’t check that it’s really you. Open it, then create your code in “My profile”.",
+  "Ce son a un format inhabituel. Exporte-le en WAV ou en MP3, puis réessaie.": "This sound has an unusual format. Export it as WAV or MP3, then try again.",
+  "Cet accord n’existe pas, ou il est déjà retiré.": "This agreement doesn’t exist, or has already been withdrawn.",
+  "Cet envoi a expiré. Recommence.": "This upload has expired. Start again.",
+  "Cet exemple n’est pas installé sur cet ordinateur.": "This example isn’t installed on this computer.",
+  "Cet exercice n’existe pas.": "This exercise doesn’t exist.",
+  "Cet ordinateur ne sait pas ouvrir les photos HEIC. Fais une capture d’écran de la photo, puis choisis-la.": "This computer can’t open HEIC photos. Take a screenshot of the photo, then choose it.",
+  "Cette fois, ce n’est pas la bonne réponse. La correction est juste en dessous.": "That’s not the right answer this time. The correction is just below.",
+  "Cette image est abîmée ou d’un format que je ne connais pas. Refais une photo ou une capture d’écran.": "This picture is damaged or in a format I don’t know. Take the photo again, or a screenshot.",
+  "Cette image est trop petite pour lire des notes. Prends une photo plus grande de la page.": "This picture is too small to read notes. Take a larger photo of the page.",
+  "Cette lecture provisoire reste temporaire.": "This provisional reading stays temporary.",
+  "Cette page est vide.": "This page is empty.",
+  "Cette partie n’existe pas dans la partition.": "This part doesn’t exist in the score.",
+  "Cette partition ne contient aucune note.": "This score has no notes.",
+  "Cette photo est abîmée. Refais-la ou fais une capture d’écran.": "This photo is damaged. Take it again or take a screenshot.",
+  "Cette prise n’existe plus.": "This take no longer exists.",
+  "Cette question (exercice, niveau ou écart) n’apparaît pas dans les données d’entraînement du réseau.": "This question isn’t part of what the network learned from.",
+  "Cette question a déjà reçu une réponse ; elle ne peut pas être modifiée.": "This question already has an answer; it can’t be changed.",
+  "Cette séance a été interrompue ; commencez-en une nouvelle.": "This session was interrupted; start a new one.",
+  "Cette séance est terminée ou a été interrompue.": "This session is finished or was interrupted.",
+  "Cette vidéo dépasse la 8K. Filme en 4K ou en 1080p.": "This video is beyond 8K. Film in 4K or 1080p.",
+  "Cette vidéo est abîmée. Exporte-la de nouveau, puis réessaie.": "This video is damaged. Export it again, then try again.",
+  "Cette vidéo n’a pas de son.": "This video has no sound.",
+  "Chacun pour soi": "Everyone for themselves",
+  "Chanson française": "French song",
+  "Chanson française, XVIIIe siècle": "French song, 18th century",
+  "Chaque musicien doit jouer une partie différente de la partition.": "Each musician must play a different part of the score.",
+  "Chaque portée doit avoir le même nombre de mesures.": "Every staff must have the same number of bars.",
+  "Choisis la même activité et réutilise uniquement la référence enregistrée.": "Choose the same activity and reuse only the saved score.",
+  "Choisis un extrait de 800 notes au maximum.": "Choose an excerpt of 800 notes at most.",
+  "Choisis un fichier MusicXML ou MIDI.": "Choose a MusicXML or MIDI file.",
+  "Choisis un morceau de 3 à 400 notes.": "Choose a piece of 3 to 400 notes.",
+  "Choisis un morceau d’au moins trois notes.": "Choose a piece with at least three notes.",
+  "Choisis une photo, une image ou un PDF.": "Choose a photo, a picture or a PDF.",
+  "Choisissez le nom de l’intervalle.": "Choose the name of the interval.",
+  "Choisissez le type de fin, ou la suite d’accords au dernier niveau.": "Choose the type of ending, or the chord progression at the last level.",
+  "Choisissez sa qualité.": "Choose its quality.",
+  "Choisissez son nom (et son altération au dernier niveau).": "Choose its name (and its accidental at the last level).",
+  "Choisissez un exercice et un niveau.": "Choose an exercise and a level.",
+  "Choisissez un nom de note.": "Choose a note name.",
+  "Choisissez une des réponses proposées.": "Choose one of the suggested answers.",
+  "Christian Petzold, vers 1725": "Christian Petzold, around 1725",
+  "Cinq notes autour du do central": "Five notes around middle C",
+  "Clarinette": "Clarinet",
+  "Cliquez sur « Démarrer » puis tapez la barre d’espace (ou le grand bouton) avec chaque clic.": "Click “Start” then tap the space bar (or the big button) with each click.",
+  "Clé de fa, portée": "Bass clef, staff",
+  "Clé de sol, do–sol": "Treble clef, C–G",
+  "Clé de sol, portée": "Treble clef, staff",
+  "Clé non prise en charge.": "This clef isn’t supported.",
+  "Code incorrect. Vérifie chaque groupe de cinq caractères.": "Wrong code. Check each group of five characters.",
+  "Commence la musique. Garder le tempo est son point faible.": "Just starting out with music. Keeping the tempo is the weak spot.",
+  "Comment se termine cette phrase ?": "How does this phrase end?",
+  "Comparer deux rythmes aide à sentir une note coupée trop court.": "Comparing two rhythms helps you feel a note cut too short.",
+  "Compter les silences d’un rythme aide à revenir au bon moment.": "Counting the silences in a rhythm helps you come back at the right moment.",
+  "Comptine américaine, 1830": "American nursery rhyme, 1830",
+  "Comptine anglaise": "English nursery rhyme",
+  "Comptine, « Old MacDonald »": "Nursery rhyme",
+  "Confiance guitare non étalonnée.": "Guitar confidence not calibrated.",
+  "Confirme d’abord que tu as relu la partition.": "First confirm that you’ve checked the score.",
+  "Confirme que la référence et le tempo correspondent à l’enregistrement.": "Confirm that the score and tempo match the recording.",
+  "Confirme que les pistes correspondent au même morceau et à une référence temporelle commune.": "Confirm that the tracks come from the same piece and share a common time reference.",
+  "Connexion chiffrée requise": "Encrypted connection required",
+  "Contenu incompatible avec le format demandé.": "The content doesn’t match the requested format.",
+  "Couleur des accords": "Chord colors",
+  "C’est juste, bien joué.": "That’s right, well played.",
+  "C’était ta première question de ce type.": "That was your first question of this kind.",
+  "Dans la ferme de Mathurin": "Old MacDonald Had a Farm",
+  "Degré dans la tonalité": "Degree in the key",
+  "Degrés 1 à 5": "Degrees 1 to 5",
+  "Degrés 1, 3, 5": "Degrees 1, 3, 5",
+  "Deux clés, altérations": "Two clefs, accidentals",
+  "Deux clés, lignes supplémentaires": "Two clefs, ledger lines",
+  "Deux musiciens ont envoyé le même enregistrement.": "Two musicians sent the same recording.",
+  "Différentes": "Different",
+  "Différents": "Different",
+  "Dièses et bémols": "Sharps and flats",
+  "Doubles croches": "Sixteenth notes",
+  "Douce nuit": "Silent Night",
+  "Do–sol, pas de saut": "C–G, no leaps",
+  "Du do central au la aigu": "From middle C to high A",
+  "Du mi grave au do central": "From low E to middle C",
+  "Décalages si grands que cette piste et la partition ne sont sans doute pas alignées : piste écartée.": "The offsets are so large that this track and the score probably don’t line up: track set aside.",
+  "Décalé par rapport aux autres": "Off compared with the others",
+  "Décalé par rapport aux autres musiciens": "Off compared with the other musicians",
+  "Délai dépassé. Essaie une prise plus courte.": "This took too long. Try a shorter take.",
+  "Départ sur une autre note, une note hors gamme": "Starts on another note, one note outside the scale",
+  "Détecteur MediaPipe modifié. Vérifie les ressources avant de reprendre.": "The hand and body detector was modified. Check the resources before trying again.",
+  "En avance sur la partition": "Early on the score",
+  "En retard sur la partition": "Late on the score",
+  "Enregistrement WAV ou FLAC requis (pas de MP3 ni d’audio compressé avec perte).": "A WAV or FLAC recording is needed.",
+  "Enregistrement illisible.": "Unreadable recording.",
+  "Enregistrement illisible. Recommence la prise.": "Unreadable recording. Record the take again.",
+  "Enregistrement silencieux ou presque : rien à mesurer.": "Silent recording, or almost: nothing to measure.",
+  "Enregistrement trop court. Joue au moins quelques secondes.": "Recording too short. Play for at least a few seconds.",
+  "Enregistrement trop long : trois minutes au maximum.": "Recording too long: three minutes at most.",
+  "Ensemble, mais en retard": "Together, but late",
+  "Entendre les notes serrées une par une aide à les jouer.": "Hearing close notes one by one helps you play them.",
+  "Entendre si un son est plus aigu ou plus grave qu’un autre, même de très peu.": "Hear whether one sound is higher or lower than another, even by very little.",
+  "Entendre un silence de travers aide à le jouer juste.": "Hearing a misplaced silence helps you play it right.",
+  "Entendre une petite différence de rythme aide à garder sa vitesse.": "Hearing a small difference in rhythm helps you keep your speed.",
+  "Entre ton code pour confirmer que c’est bien toi.": "Enter your code to confirm it’s really you.",
+  "Envoi inconnu.": "Unknown upload.",
+  "Estimation indisponible pour cet exercice.": "Estimate unavailable for this exercise.",
+  "Estimation momentanément indisponible.": "Estimate unavailable for the moment.",
+  "Exemple URMP · ": "URMP example · ",
+  "Exercice choisi dans la bibliothèque": "Chosen in the library",
+  "Exercice inconnu.": "Unknown exercise.",
+  "Exercice ou niveau inconnu.": "Unknown exercise or level.",
+  "Export indisponible.": "Export unavailable.",
+  "Exécution irrégulière": "Uneven playing",
+  "Fichier absent ou expiré.": "File missing or expired.",
+  "Fichier audio illisible ou endommagé.": "Unreadable or damaged audio file.",
+  "Fichier audio illisible.": "Unreadable audio file.",
+  "Fichier du modèle différent de la livraison. Vérifie les ressources locales.": "A model file differs from the delivered one. Check the local resources.",
+  "Fichier inattendu.": "Unexpected file.",
+  "Fichier trop lourd.": "File too large.",
+  "Finesse d’oreille": "Sharp ear",
+  "Fins de phrase (cadences)": "Phrase endings (cadences)",
+  "Flûte": "Flute",
+  "Fonctions tonales": "Tonal functions",
+  "Format JPEG inhabituel. Refais une photo ou une capture d’écran de la page.": "Unusual JPEG format. Take the photo again, or a screenshot of the page.",
+  "Formulaire attendu": "Form expected",
+  "Formulaire illisible": "Unreadable form",
+  "Formulaire trop long": "Form too long",
+  "Fournis une partition (MusicXML ou MIDI) ou la liste des notes attendues.": "Provide a score (MusicXML or MIDI) or the list of expected notes.",
+  "Franz Xaver Gruber, 1818": "Franz Xaver Gruber, 1818",
+  "Frappes simultanées : recommencez.": "Simultaneous taps: start again.",
+  "Frère Jacques": "Frère Jacques",
+  "Fréquence d’échantillonnage d’au moins 16 kHz requise.": "A sampling rate of at least 16 kHz is needed.",
+  "Gamme de do, sauts jusqu’à la quinte": "C scale, leaps up to a fifth",
+  "Garde le tempo": "Keep the tempo",
+  "Garder la pulsation": "Keep the pulse",
+  "Garder la pulsation pendant un silence dit quand revenir.": "Keeping the pulse during a silence tells you when to come back.",
+  "Garder un tempo régulier en tapant, avec puis sans métronome.": "Keep a steady tempo by tapping, with then without a metronome.",
+  "GraphNet demande au moins 4 s et au plus 12 Mo.": "The timing analysis needs at least 4 s and at most 12 MB.",
+  "GraphNet indisponible. La transcription reste exploitable.": "Timing analysis unavailable. The transcription is still usable.",
+  "GraphNet nécessite une référence indépendante pour le violon.": "To measure what’s early and late, add the violin score.",
+  "Hauteur": "Pitch",
+  "Huitième de ton": "Eighth of a tone",
+  "Hymne américain, 1835": "American hymn, 1835",
+  "Hypothèse pédagogique : la pulsation travaille le placement dans le temps. Elle n’est pas validée par une étude.": "Learning idea: the pulse works on placing notes in time. No study has validated it.",
+  "Hôte refusé : DÉCLIC ne répond qu’à 127.0.0.1 ou localhost.": "Host refused: DÉCLIC only answers at 127.0.0.1 or localhost.",
+  "Identité et accord": "Identity and agreement",
+  "Il faut au moins 4 secondes d’enregistrement (fenêtre native du réseau).": "At least 4 seconds of recording are needed.",
+  "Il faut quatre repères, ou aucun : l’instrument est alors repéré tout seul.": "Four marks are needed, or none: the instrument is then found on its own.",
+  "Il faut une piste sonore synchronisée ou un MIDI de la prise.": "A synchronized sound track or a MIDI of the take is needed.",
+  "Il manque un morceau de cet envoi. Recommence.": "A piece of this upload is missing. Start again.",
+  "Il ne reste plus assez de place sur l’ordinateur qui fait tourner DÉCLIC.": "There isn’t enough space left on the computer running DÉCLIC.",
+  "Il y a trop de bruit autour de ta musique. Rapproche le micro de l’instrument et recommence.": "There’s too much noise around your music. Bring the microphone closer to the instrument and start again.",
+  "Image JPEG requise.": "A JPEG picture is needed.",
+  "Image webcam illisible.": "Unreadable webcam picture.",
+  "Indication de mesure non prise en charge.": "This time signature isn’t supported.",
+  "Indique le tempo commun : la partition ne donne pas de tempo utilisable.": "Enter the shared tempo: the score doesn’t give a usable one.",
+  "Indique le tempo joué : la partition ne donne pas de tempo utilisable.": "Enter the tempo you played: the score doesn’t give a usable tempo.",
+  "Installe le détecteur de posture avant la capture.": "Install the posture detector before capturing.",
+  "Installe python-multipart pour importer une prise.": "Install python-multipart to import a take.",
+  "Instants attendus positifs requis.": "Positive expected times are required.",
+  "Intervalles": "Intervals",
+  "Intervalles, niveau de départ": "Intervals, starting level",
+  "James Lord Pierpont, 1857": "James Lord Pierpont, 1857",
+  "Je ne connais pas ton parcours : ce conseil est le même pour tout le monde.": "I don’t know your history: this advice is the same for everyone.",
+  "Je ne reconnais pas ce fichier. Choisis un son ou une vidéo.": "I don’t recognize this file. Choose a sound or a video.",
+  "Je ne reconnais pas de partition imprimée sur cette image. Cadre une seule page, bien à plat.": "I don’t recognize a printed score in this picture. Frame a single page, nice and flat.",
+  "Je ne sais pas lire cette vidéo. Exporte-la en MP4, puis réessaie.": "I can’t read this video. Export it as MP4, then try again.",
+  "Je ne trouve pas le clavier tout seul. Filme-le d’au-dessus, avec toutes les touches bien éclairées, ou montre-le-moi sur l’image.": "I can’t find the keyboard on my own. Film it from above, with all the keys well lit, or show it to me on the picture.",
+  "Je ne trouve pas le manche tout seul. Montre-le en entier, de la tête à la caisse, bien éclairé, ou montre-le-moi sur l’image.": "I can’t find the neck on my own. Show all of it, from the headstock to the body, well lit, or show it to me on the picture.",
+  "Je ne vois pas de lignes de musique. Tiens le téléphone dans le sens de la page, rapproche-toi et évite les ombres.": "I can’t see any lines of music. Hold the phone the same way as the page, move closer and avoid shadows.",
+  "Je n’ai pas pu lire les images de cette vidéo. Exporte-la en MP4, puis réessaie.": "I couldn’t read the pictures of this video. Export it as MP4, then try again.",
+  "Je n’ai pas trouvé de son dans ce fichier.": "I couldn’t find any sound in this file.",
+  "Je n’ai reconnu aucune note. Joue un peu plus fort, sans bruit autour.": "I didn’t recognize any notes. Play a little louder, without noise around.",
+  "Je n’entends pas assez de son. Rapproche-toi du micro et recommence.": "I can’t hear enough sound. Move closer to the microphone and start again.",
+  "Jouer ensemble": "Play together",
+  "Jouez au moins une note sur le clavier avant de valider.": "Play at least one note on the keyboard before confirming.",
+  "Joyeux anniversaire": "Happy Birthday",
+  "J’ai du bon tabac": "J’ai du bon tabac",
+  "La flûte est avancée exprès de 0,15 seconde.": "The flute is moved ahead on purpose by 0.15 seconds.",
+  "La flûte n’attend pas": "The flute doesn’t wait",
+  "La flûte part trop tôt": "The flute starts too early",
+  "La formule de référence": "The reference formula",
+  "La gamme de Do": "The C scale",
+  "La lettre à Élise, le début": "Für Elise, the beginning",
+  "La mélodie était : ": "The melody was: ",
+  "La partition ne contient aucune note.": "The score has no notes.",
+  "La phrase est-elle finie ?": "Is the phrase finished?",
+  "La première note est indiquée sur le clavier.": "The first note is shown on the keyboard.",
+  "La relecture du fichier MusicXML ne correspond pas à la saisie.": "The MusicXML file doesn’t match what was typed.",
+  "Le MultimodalGRU, recalé sur tes dernières réponses": "The MultimodalGRU, adjusted to your latest answers",
+  "Le changement inverse une montée/descente": "The change flips a rise or a fall",
+  "Le code de ce profil se change uniquement sur l’ordinateur de son propriétaire.": "This profile’s code can only be changed on its owner’s computer.",
+  "Le code d’un profil simulé ne change pas : tout le monde peut l’essayer.": "The code of a simulated profile doesn’t change: anyone can try it.",
+  "Le nom ne peut pas être vide.": "The name can’t be empty.",
+  "Le pont de Londres": "London Bridge",
+  "Le réseau n’a jamais entendu cet instrument (cordes frottées, bois et cuivres seulement) : pas d’analyse plutôt qu’un chiffre trompeur.": "I’ve never heard this instrument (bowed strings, woodwinds and brass only): better no analysis than a misleading number.",
+  "Le réseau n’est pas disponible sur cet ordinateur.": "The network isn’t available on this computer.",
+  "Le réseau n’était pas encore chargé.": "The network wasn’t loaded yet.",
+  "Le saxophone ralentit": "The saxophone slows down",
+  "Le second est-il plus aigu ou plus grave que le premier ?": "Is the second one higher or lower than the first?",
+  "Le second son est-il plus aigu ou plus grave ?": "Is the second sound higher or lower?",
+  "Le second violon est décalé exprès de 0,16 seconde.": "The second violin is shifted on purpose by 0.16 seconds.",
+  "Le second violon traîne": "The second violin drags",
+  "Le tempo peut être un peu différent : seules les proportions comptent.": "The tempo may be slightly different: only the proportions count.",
+  "Le traitement local a échoué. Réessaie avec un autre extrait.": "Something failed while analyzing. Try again with another excerpt.",
+  "Le violon arrive en retard": "The violin comes in late",
+  "Lecteur de partitions indisponible sur cet ordinateur : saisis la liste des notes.": "The score reader isn’t available on this computer.",
+  "Lecture": "Reading",
+  "Lecture de notes": "Reading notes",
+  "Lecture de notes, niveau de départ": "Reading notes, starting level",
+  "Lecture de partition": "Reading a score",
+  "Lecture impossible. Vérifie le format, le cadrage et les ressources.": "I couldn’t read it. Check the format, the framing and the resources.",
+  "Lecture optique terminée requise.": "Finish reading the page first.",
+  "Les cinq EnhancedGRU": "The five EnhancedGRU",
+  "Les deux mélodies sont-elles pareilles ?": "Are the two melodies the same?",
+  "Les deux notes ensemble": "Both notes together",
+  "Les deux rythmes sont-ils pareils ?": "Are the two rhythms the same?",
+  "Les décalages sont si grands que la partition et l’enregistrement ne sont sans doute pas alignés (instant de départ ou tempo). Corrige-les et relance : aucun conseil plutôt qu’un faux conseil.": "The offsets are so large that the score and the recording probably don’t line up (start time or tempo). Correct them and try again: better no advice than wrong advice.",
+  "Les fichiers du réseau de coordination sont absents ou modifiés.": "The coordination network files are missing or modified.",
+  "Les pistes n’ont pas la même durée (écart de plus d’une seconde) : elles ne semblent pas venir de la même prise, donc pas d’une référence temporelle commune. Coupe-les au même instant de départ.": "The tracks don’t have the same length (more than a second apart): they don’t seem to come from the same take. Trim them to the same starting point.",
+  "Les trois pistes sont retardées exprès de 0,14 seconde.": "All three tracks are delayed on purpose by 0.14 seconds.",
+  "Les écarts restent dans la marge d’erreur du réseau. Passe à un passage plus difficile.": "The offsets stay within the margin of error. Move on to a harder passage.",
+  "Lire l’écart à l’avance laisse le temps de se placer.": "Reading the gap ahead gives you time to get in place.",
+  "Lire plus vite laisse du temps aux doigts.": "Reading faster gives your fingers time.",
+  "Lire une note": "Read a note",
+  "Ludwig van Beethoven, 1810": "Ludwig van Beethoven, 1810",
+  "Ludwig van Beethoven, 1824": "Ludwig van Beethoven, 1824",
+  "L’air de « Twinkle, Twinkle, Little Star »": "French tune, 18th century",
+  "L’écart diminue après deux bonnes réponses et augmente après une erreur.": "The gap shrinks after two right answers and grows after a mistake.",
+  "MIDI sans horloge commune.": "MIDI without a common clock.",
+  "Majeur : lumineux et stable ; mineur : plus sombre.": "Major: bright and stable; minor: darker.",
+  "Majeur ou mineur": "Major or minor",
+  "Mary avait un petit agneau": "Mary Had a Little Lamb",
+  "Menuet en sol": "Minuet in G",
+  "Mesure choisie dans la bibliothèque": "Chosen in the library",
+  "Mesure de votre seuil de hauteur": "Measuring your pitch threshold",
+  "Mesure du seuil de hauteur": "Measuring your pitch threshold",
+  "Mildred et Patty Hill, 1893": "Mildred and Patty Hill, 1893",
+  "Mineur harmonique": "Harmonic minor",
+  "Mode incompatible.": "These options don’t go together.",
+  "Moins de deux frappes : tapez le rythme entendu avec la barre d’espace, puis validez.": "Fewer than two taps: tap the rhythm you heard with the space bar, then confirm.",
+  "Moins de deux pistes analysables : pas d’analyse collective. ": "Fewer than two usable tracks: no group analysis. ",
+  "Mon morceau": "My piece",
+  "Morceau introuvable.": "Piece not found.",
+  "Morceau trop grand.": "Piece of file too large.",
+  "Mélodie": "Melody",
+  "Mélodie plus longue": "Longer melody",
+  "Mélodies pareilles ou différentes ?": "Same or different melodies?",
+  "Mémoire mélodique": "Melodic memory",
+  "Mémoire mélodique, niveau de départ": "Melodic memory, starting level",
+  "Même mélodie, ou pas ?": "Same melody, or not?",
+  "Même rythme, ou pas ?": "Same rhythm, or not?",
+  "Même tâche que « Plus aigu ou plus grave ? ».": "Same task as “Higher or lower?”.",
+  "Mêmes 12 intervalles, joués en descendant": "The same 12 intervals, played downwards",
+  "Noires et croches": "Quarter and eighth notes",
+  "Nom de prise requis.": "Give the take a name.",
+  "Nommer une note écrite sur la portée, en clé de sol et de fa.": "Name a note written on the staff, in treble and bass clef.",
+  "Notation mesurée indisponible. Le MusicXML conserve les temps joués.": "Measured notation unavailable. The MusicXML keeps the played timing.",
+  "Notation réservée au piano.": "Written notation is for piano only.",
+  "Notes au-dessus et au-dessous de la portée": "Notes above and below the staff",
+  "Notes pointées": "Dotted notes",
+  "Observation introuvable.": "Take not found.",
+  "Ode à la joie": "Ode to Joy",
+  "On arrive souvent en retard parce qu’on découvre la note au dernier moment.": "We often come in late because we discover the note at the last moment.",
+  "Origine refusée": "Origin refused",
+  "Page illisible ou ressources incompatibles. Vérifie le cadrage et les modèles OMR.": "Unreadable page. Check the framing.",
+  "Page introuvable.": "Page not found.",
+  "Paramètres incomplets.": "Incomplete settings.",
+  "Pareilles": "Same",
+  "Pareils": "Same",
+  "Parfaite": "Perfect",
+  "Parfaite ou demi": "Perfect or half",
+  "Partie absente de la partition : ": "Part missing from the score: ",
+  "Partition mesurée interrompue. Export en temps joué.": "The measured score was interrupted. Exported with the played timing.",
+  "Partition relue": "Reviewed score",
+  "Partition trop longue.": "Score too long.",
+  "Partition trop longue. Découpe-la en plusieurs passages.": "Score too long. Split it into several passages.",
+  "Pas de bilan": "No report",
+  "Pas de correction pendant la mesure.": "No correction during the measurement.",
+  "Pas encore : ": "Not yet: ",
+  "Pas encore : regardons la correction ensemble.": "Not yet: let’s look at the correction together.",
+  "Passages les plus instables : ": "Least stable passages: ",
+  "Perception du rythme, niveau de départ": "Rhythm perception, starting level",
+  "Percevoir et reproduire des motifs rythmiques.": "Perceive and reproduce rhythmic patterns.",
+  "Peu de référence, longue continuation": "Few clicks, long continuation",
+  "Piano (estimation)": "Piano (estimated)",
+  "Plagale": "Plagal",
+  "Plus aigu": "Higher",
+  "Plus aigu ou plus grave ?": "Higher or lower?",
+  "Plus grave": "Lower",
+  "Plusieurs parties : choisis celle que tu as jouée parmi ": "Several parts: choose the one you played among ",
+  "Point de départ.": "Starting point.",
+  "Posture indisponible sur cette prise.": "Posture unavailable for this take.",
+  "Posture uniquement.": "Posture only.",
+  "Pour s’échauffer": "To warm up",
+  "Pratique depuis longtemps. Presque tout est solide, la lecture un peu moins.": "Has been practicing for a long time. Almost everything is solid, reading a little less.",
+  "Première rencontre avec cet exercice : tout reste à découvrir.": "First time with this exercise: everything is still to discover.",
+  "Prise avancée exprès de 0,14 seconde.": "Take moved ahead on purpose by 0.14 seconds.",
+  "Prise décalée exprès de 0,15 seconde.": "Take shifted on purpose by 0.15 seconds.",
+  "Prise inconnue.": "Unknown take.",
+  "Prise ralentie exprès de 0,8 % : le retard grandit petit à petit.": "Take slowed down on purpose by 0.8%: the delay grows little by little.",
+  "Probabilité de réussite, conseil des modèles": "Chance of success, advice from the models",
+  "Profil inconnu sur cet ordinateur.": "Unknown profile on this computer.",
+  "Prédiction": "Prediction",
+  "Puis une note est jouée : quel degré de la gamme est-ce ?": "Then a note is played: which degree of the scale is it?",
+  "Pulsation": "Pulse",
+  "Quand la pulsation est dans ta tête, la note suivante est prête à temps.": "When the pulse is in your head, the next note is ready on time.",
+  "Quand le métronome s’arrête, continuez au même tempo jusqu’au signal de fin.": "When the metronome stops, carry on at the same tempo until the final signal.",
+  "Quart de ton": "Quarter tone",
+  "Quatre cadences": "Four cadences",
+  "Quel est cet intervalle ?": "What is this interval?",
+  "Quel est le degré de la dernière note ?": "Which degree is the last note?",
+  "Quelle couleur a cet accord ?": "What color is this chord?",
+  "Quelle distance entre deux notes ?": "How far apart are these two notes?",
+  "Quelle est cette note ?": "What note is this?",
+  "Quelle est la couleur de cet accord ?": "What color is this chord?",
+  "Quelle place dans la gamme ?": "Where does it sit in the scale?",
+  "Quelle suite d’accords entendez-vous ?": "Which chord progression do you hear?",
+  "Rame, rame, rame donc": "Row, Row, Row Your Boat",
+  "Reconnaître la couleur d’un accord (majeur, mineur, diminué…).": "Recognize the color of a chord (major, minor, diminished…).",
+  "Reconnaître la distance entre deux notes aide à préparer le saut.": "Recognizing the distance between two notes helps you prepare the leap.",
+  "Reconnaître l’écart entre deux notes (tierce, quinte, octave…).": "Recognize the gap between two notes (third, fifth, octave…).",
+  "Reconnaître un intervalle": "Recognize an interval",
+  "Rejoue ce que tu entends": "Play back what you hear",
+  "Rejouer sur le clavier de l’écran une mélodie entendue.": "Play back on the on-screen keyboard a melody you’ve heard.",
+  "Rejouer une mélodie d’oreille habitue la main aux sauts.": "Playing a melody back by ear gets your hand used to leaps.",
+  "Rejouez la mélodie sur le clavier.": "Play the melody back on the keyboard.",
+  "Rejouez-la avec la souris ou les touches A Z E R T Y… du clavier de l’ordinateur, puis validez.": "Play it back with the mouse or the letter keys of your computer keyboard, then confirm.",
+  "Renversements aléatoires": "Random inversions",
+  "Reproduction au clavier": "Playing back on the keyboard",
+  "Reproduire des durées exactes apprend à attendre.": "Reproducing exact lengths teaches you to wait.",
+  "Reproduire un rythme": "Reproduce a rhythm",
+  "Reproduire un rythme court stabilise ta vitesse.": "Reproducing a short rhythm steadies your speed.",
+  "Reproduire un rythme entraîne tes gestes à partir à l’heure.": "Reproducing a rhythm trains your movements to start on time.",
+  "Requête d’origine inconnue refusée.": "Request of unknown origin refused.",
+  "Requête d’un autre site refusée.": "Request from another site refused.",
+  "Ressource locale manquante. Vérifie les modules de l’atelier.": "A local resource is missing. Check the studio modules.",
+  "Ressources de reconnaissance optique absentes.": "The resources for reading pictures are missing.",
+  "Ressources locales incomplètes pour cette analyse.": "Some resources are missing for this analysis.",
+  "Retenir une courte mélodie et repérer un changement.": "Remember a short melody and spot a change.",
+  "Rien de net à travailler sur cet essai": "Nothing clear to work on in this try",
+  "Rompue": "Deceptive",
+  "Rythme": "Rhythm",
+  "Rythme juste.": "Rhythm right.",
+  "Rythmes pareils ou différents ?": "Same or different rhythms?",
+  "Référence MusicXML (.musicxml, .xml) ou MIDI (.mid) requise.": "A MusicXML (.musicxml, .xml) or MIDI (.mid) score is needed.",
+  "Référence non prise en charge.": "This score isn’t supported.",
+  "Régularité du tempo": "Steady tempo",
+  "Réponse illisible : champ inattendu.": "Unreadable answer: unexpected field.",
+  "Réponse illisible.": "Unreadable answer.",
+  "Réussi !": "You got it!",
+  "Sans partition de référence, les écarts de jeu ne sont pas évalués.": "Without a score to compare with, timing isn’t assessed.",
+  "Sans profil Pupitre associé : observation musicale générale, aucune estimation personnalisée.": "No linked profile: general musical observation, no personal estimate.",
+  "Sans ton accord, ton profil n’est pas utilisé. Tu peux jouer quand même, avec un conseil général.": "Without your agreement, your profile isn’t used. You can still play, with general advice.",
+  "Sans tonalité, transposée, contour conservé": "No key, transposed, shape kept",
+  "Sauts jusqu’à la quarte": "Leaps up to a fourth",
+  "Saxophone": "Saxophone",
+  "Seconde mélodie transposée ; contour conservé": "Second melody transposed; shape kept",
+  "Sept degrés, majeur": "Seven degrees, major",
+  "Sept degrés, mineur": "Seven degrees, minor",
+  "Session fermée ou expirée. Recharge la page pour te reconnecter.": "Session closed or expired. Reload the page to sign in again.",
+  "Seule la régularité compte : un petit retard constant de votre ordinateur n’est pas pénalisé.": "Only steadiness counts: a small constant delay from your computer isn’t penalized.",
+  "Seule la taille d’un écart change": "Only the size of one gap changes",
+  "Seules les 800 premières notes sont gardées.": "Only the first 800 notes are kept.",
+  "Situer une note ou une fin de phrase dans une tonalité (degrés, cadences).": "Place a note or a phrase ending within a key (degrees, cadences).",
+  "Son trop court, silencieux ou invalide. Choisis une prise de violon seul.": "Sound too short, silent or invalid. Choose a take of violin alone.",
+  "Sont-elles identiques ?": "Are they identical?",
+  "Sont-ils identiques ?": "Are they identical?",
+  "Suite d’accords": "Chord progression",
+  "Suivre le dessin d’une mélodie aide à voir venir les sauts.": "Following the shape of a melody helps you see the leaps coming.",
+  "Sur le pont d’Avignon": "Sur le pont d’Avignon",
+  "Synchronisation audio impossible.": "Audio synchronization impossible.",
+  "Syncopes": "Syncopations",
+  "Séance inconnue.": "Unknown session.",
+  "Taille du fichier invalide.": "Invalid file size.",
+  "Tape le rythme": "Tap the rhythm",
+  "Taper des rythmes serrés installe le geste sans l’instrument.": "Tapping tight rhythms settles the movement without the instrument.",
+  "Tapez avec les clics, puis continuez seul jusqu’au signal de fin.": "Tap with the clicks, then carry on alone until the final signal.",
+  "Tempo lent": "Slow tempo",
+  "Tempo plus lent": "Slower tempo",
+  "Tempo rapide, continuation plus longue": "Fast tempo, longer continuation",
+  "Tenir une pulsation apprend à laisser chaque note durer.": "Holding a pulse teaches you to let each note last.",
+  "Termine le morceau avant d’enregistrer.": "Finish the piece before saving.",
+  "Tes réponses et tes mesures sont gardées sur l’ordinateur qui fait tourner DÉCLIC, pour adapter tes exercices et prévoir ta réussite. Tes enregistrements ne sont pas gardés.": "Your answers and measurements are kept on the computer running DÉCLIC, to adapt your exercises and predict your success. Your recordings are not kept.",
+  "Texte illisible : un caractère est incomplet.": "Unreadable text: a character is incomplete.",
+  "Tient très bien le tempo. Les accords et les mélodies lui résistent encore.": "Keeps the tempo very well. Chords and melodies still resist.",
+  "Ton MultimodalGRU": "Your MultimodalGRU",
+  "Ton profil d’apprentissage se construit.": "Your learning profile is taking shape.",
+  "Ton profil sert à te donner un conseil personnel pour cette prise. La prise s’ajoute à ton parcours.": "Your profile is used to give you personal advice for this take. The take is added to your history.",
+  "Toutes les notes sont justes, dans le bon ordre.": "All the notes are right, in the right order.",
+  "Trop de connexions en même temps. Réessaie dans un instant.": "Too many connections at once. Try again in a moment.",
+  "Trop de frappes doublées ou oubliées pour mesurer un tempo. Une frappe par clic, régulière.": "Too many doubled or missed taps to measure a tempo. One tap per click, steadily.",
+  "Trop de portées sur cette image. Photographie une seule page.": "Too many staves in this picture. Photograph a single page.",
+  "Trop d’essais. Attends une minute avant de recommencer.": "Too many tries. Wait a minute before trying again.",
+  "Tu peux retirer ton accord quand tu veux dans « Mon profil ». Ce qui vient de ton parcours est alors effacé du bilan du groupe.": "You can withdraw your agreement whenever you like in “My profile”. Anything drawn from your history is then erased from the group’s report.",
+  "Tu rebondis bien après l’erreur précédente sur cet exercice.": "You bounce back well after the last mistake on this exercise.",
+  "Type de réponse inconnu.": "Unknown answer type.",
+  "Un alto": "A viola",
+  "Un duo flûte et clarinette": "A flute and clarinet duo",
+  "Un même profil Pupitre ne peut être associé qu’à un seul musicien.": "One profile can only be linked to one musician.",
+  "Un saxophone": "A saxophone",
+  "Un trio à cordes": "A string trio",
+  "Un violon": "A violin",
+  "Une autre analyse est en cours.": "Another analysis is in progress.",
+  "Une clarinette": "A clarinet",
+  "Une courte cadence installe la tonalité.": "A short cadence sets the key.",
+  "Une flûte": "A flute",
+  "Une note hors gamme": "One note outside the scale",
+  "Une note sort de la tessiture de cet instrument : vérifie l’instrument et la partie.": "A note is outside this instrument’s range: check the instrument and the part.",
+  "Une note s’affiche sur la portée.": "A note appears on the staff.",
+  "Une pulsation régulière est le meilleur point de départ.": "A steady pulse is the best place to start.",
+  "Une pulsation stable évite de courir dans les notes rapides.": "A stable pulse stops you from rushing the fast notes.",
+  "Une seule note à la fois, espacée d’au moins 80 ms, dans l’ordre : accords et notes simultanées ne sont pas gérés.": "One note at a time, at least 80 ms apart, in order: chords and simultaneous notes aren’t handled.",
+  "Valeurs courtes": "Short values",
+  "Valeurs pointées": "Dotted values",
+  "Valeurs simples": "Simple values",
+  "Version du modèle audio non reconnue.": "Unknown version of the audio model.",
+  "Violon 1": "Violin 1",
+  "Violon 1 avancé de 0,1 seconde, alto retardé de 0,17 seconde.": "Violin 1 ahead by 0.1 seconds, viola late by 0.17 seconds.",
+  "Violon 2": "Violin 2",
+  "Vive le vent": "Jingle Bells",
+  "Vous pouvez réécouter deux fois.": "You can listen again twice.",
+  "Vraie prise. Elle répond à la flûte.": "A real take. It answers the flute.",
+  "Vraie prise. La première voix d’un trio.": "A real take. The first voice of a trio.",
+  "Vraie prise. La voix du milieu, plus discrète.": "A real take. The middle voice, more discreet.",
+  "Vraie prise. Une danse avec des notes rapides.": "A real take. A dance with fast notes.",
+  "Vraie prise. Une marche avec beaucoup de reprises.": "A real take. A march with lots of re-entries.",
+  "Vraies prises : deux violons et un alto.": "Real takes: two violins and a viola.",
+  "Vraies prises d’une danse.": "Real takes of a dance.",
+  "Vérifie les fichiers de cette prise.": "Check the files of this take.",
+  "Zone trop petite ou croisée. Reprends les quatre points dans l’ordre.": "Area too small or crossed. Place the four points again in order.",
+  "accord augmenté": "augmented chord",
+  "accord diminué": "diminished chord",
+  "accord majeur": "major chord",
+  "accord mineur": "minor chord",
+  "alto": "viola",
+  "après": "after",
+  "arrêt prématuré": "You stop before the end",
+  "aucun changement de sens : seuil non estimé": "no change of direction: threshold not estimated",
+  "augmenté": "augmented",
+  "avant": "before",
+  "basson": "bassoon",
+  "bonne forme, mauvaise octave": "Right notes, but too high or too low",
+  "cadence parfaite (V → I)": "perfect cadence (V → I)",
+  "cadence plagale (IV → I)": "plagal cadence (IV → I)",
+  "cadence rompue (V → vi)": "deceptive cadence (V → vi)",
+  "cette prise": "this take",
+  "clarinette": "clarinet",
+  "clé de fa": "bass clef",
+  "clé de sol": "treble clef",
+  "collective (ta piste seulement)": "group (your track only)",
+  "contrebasse": "double bass",
+  "cor": "horn",
+  "dans les notes rapides": "in the fast notes",
+  "demi-cadence (→ V)": "half cadence (→ V)",
+  "diminué": "diminished",
+  "do": "C",
+  "do bémol": "C flat",
+  "do dièse": "C sharp",
+  "do♭": "C♭",
+  "do♯": "C♯",
+  "dès que la mélodie saute": "as soon as the melody leaps",
+  "déplacement": "shift",
+  "en avance": "early",
+  "en retard": "late",
+  "fa": "F",
+  "fa bémol": "F flat",
+  "fa dièse": "F sharp",
+  "fa♭": "F♭",
+  "fa♯": "F♯",
+  "flute": "flute",
+  "flûte": "flute",
+  "frappes irrégulières": "Your taps aren’t steady yet",
+  "frappes mal placées": "Taps a little too early or too late",
+  "hautbois": "oboe",
+  "la": "A",
+  "la bémol": "A flat",
+  "la dièse": "A sharp",
+  "la liste de tes réponses": "the list of your answers",
+  "la♭": "A♭",
+  "la♯": "A♯",
+  "le conseil et la chance de réussir calculés pour toi": "the advice and the chance of success worked out for you",
+  "les notes atteintes par un saut d’une quarte ou plus": "the notes reached by a leap of a fourth or more",
+  "les notes plus serrées que la moyenne du passage": "the notes closer together than the passage average",
+  "les notes qui suivent un silence ou une note longue": "the notes that follow a silence or a long note",
+  "majeur": "major",
+  "mi": "E",
+  "mi bémol": "E flat",
+  "mi dièse": "E sharp",
+  "mineur": "minor",
+  "mi♭": "E♭",
+  "mi♯": "E♯",
+  "nombre de frappes": "Too many or too few taps",
+  "nombre de notes": "Too many or too few notes",
+  "notes rapides": "fast notes",
+  "pas encore assez de réponses à cet exercice": "not enough answers to this exercise yet",
+  "quand tu reprends après un silence": "when you come back after a silence",
+  "quarte juste": "perfect fourth",
+  "quinte juste": "perfect fifth",
+  "ré": "D",
+  "ré bémol": "D flat",
+  "ré dièse": "D sharp",
+  "ré♭": "D♭",
+  "ré♯": "D♯",
+  "seconde majeure": "major second",
+  "seconde mineure": "minor second",
+  "septième de dominante": "dominant seventh",
+  "septième demi-diminuée": "half-diminished seventh",
+  "septième diminuée": "diminished seventh",
+  "septième majeure": "major seventh",
+  "septième mineure": "minor seventh",
+  "si": "B",
+  "si bémol": "B flat",
+  "si dièse": "B sharp",
+  "sixte majeure": "major sixth",
+  "sixte mineure": "minor sixth",
+  "si♭": "B♭",
+  "si♯": "B♯",
+  "sol": "G",
+  "sol bémol": "G flat",
+  "sol dièse": "G sharp",
+  "sol♭": "G♭",
+  "sol♯": "G♯",
+  "tempo trop lent (vous ralentissez)": "You slow down",
+  "tempo trop rapide (vous pressez)": "You speed up",
+  "tes autres enregistrements": "your other recordings",
+  "tes décalages sur cette prise": "your timing in this take",
+  "tierce majeure": "major third",
+  "tierce mineure": "minor third",
+  "ton code": "your code",
+  "ton niveau et tes derniers résultats aux exercices liés à cette prise": "your level and your latest results in the exercises linked to this take",
+  "triton": "tritone",
+  "trompette": "trumpet",
+  "un peu plus lent": "a little slower",
+  "un peu plus rapide": "a little faster",
+  "une séance qui fait progresser.": "a session that moves you forward.",
+  "une très bonne séance.": "a very good session.",
+  "violon": "violin",
+  "violoncelle": "cello",
+  "Écart d’un demi-ton": "A half-step gap",
+  "Écart d’un ton": "A whole-step gap",
+  "Écart fin": "Fine gap",
+  "Écart très fin": "Very fine gap",
+  "Écho au clavier": "Keyboard echo",
+  "Écoutez deux mélodies.": "Listen to two melodies.",
+  "Écoutez deux notes.": "Listen to two notes.",
+  "Écoutez deux rythmes d’une mesure.": "Listen to two one-bar rhythms.",
+  "Écoutez deux sons.": "Listen to two sounds.",
+  "Écoutez la mélodie (trois écoutes maximum).": "Listen to the melody (three times at most).",
+  "Écoutez le décompte puis le rythme.": "Listen to the count-in then the rhythm.",
+  "Écoutez l’accord.": "Listen to the chord.",
+  "Écoutez quatre accords.": "Listen to four chords.",
+  "Écoutez, puis tapez le même rythme après le signal.": "Listen, then tap the same rhythm after the signal.",
+  "écartée (alignement douteux)": "set aside (doubtful alignment)"
+ },
+ "patterns": [
+  [
+   ", portée {0}",
+   ", staff {0}"
+  ],
+  [
+   ", surtout autour de la {0}e seconde",
+   ", especially around second {0}"
+  ],
+  [
+   ", surtout mesure {0}",
+   ", especially in bar {0}"
+  ],
+  [
+   "Avec une estimation de {p}, cette question pouvait basculer des deux côtés. Réussie !",
+   "With an estimate of {p}, this question could go either way. You got it!"
+  ],
+  [
+   "Avec une estimation de {p}, tu as réussi une question qui semblait difficile. Bien joué !",
+   "With an estimate of {p}, you passed a question that looked hard. Well played!"
+  ],
+  [
+   "Avec {p} estimés, c’était une question délicate. Regardons ensemble la bonne réponse.",
+   "At {p}, it was a tricky question. Let’s look at the right answer together."
+  ],
+  [
+   "Belle prise, {0} : {1} de notes au bon moment.",
+   "A fine take, {0}: {1} of the notes on time."
+  ],
+  [
+   "Bonne réponse : {0}.",
+   "Right answer: {0}."
+  ],
+  [
+   "Ce n’est pas le bon code. Il te reste {0} essai{1}.",
+   "That’s not the right code. You have {0} {1:try|tries} left."
+  ],
+  [
+   "Ce n’est pas une surprise : à {0}, tu as {1}. Ça se travaille.",
+   "That’s no surprise: on {0}, you have {1}. It can be worked on."
+  ],
+  [
+   "Ce qui marche le mieux chez toi : {0}, {1} sur {2}.",
+   "What works best for you: {0}, {1} out of {2}."
+  ],
+  [
+   "Ces deux-là te jouent des tours, {0} : « {1} » et « {2} », {3} fois déjà.",
+   "Those two keep tricking you, {0}: “{1}” and “{2}”, {3} times already."
+  ],
+  [
+   "Cet exercice semblait exigeant ({p} estimés). Prenons le temps de comprendre la réponse.",
+   "This exercise looked demanding (estimated at {p}). Let’s take the time to understand the answer."
+  ],
+  [
+   "Cet exercice te résiste en ce moment ({n} erreurs de suite) : ralentis, réécoute, et appuie-toi sur la correction.",
+   "This exercise is resisting you right now ({n} mistakes in a row): slow down, listen again, and use the correction."
+  ],
+  [
+   "Cette image est immense. Réduis-la sous {0} mégapixels, ou photographie une seule page.",
+   "This picture is huge. Bring it under {0} megapixels, or photograph a single page."
+  ],
+  [
+   "Cette question semblait exigeante (estimation à {p}), et tu l’as réussie.",
+   "This question looked demanding (estimated at {p}), and you passed it."
+  ],
+  [
+   "Chance estimée de réussite : {0}",
+   "Estimated chance of success: {0}"
+  ],
+  [
+   "Commence par {0}, niveau {1}.",
+   "Start with {0}, level {1}."
+  ],
+  [
+   "Commence par {0}, niveau {1}. Je te donne {2} de chances de réussir.",
+   "Start with {0}, level {1}. I give you a {2} chance of success."
+  ],
+  [
+   "Consolidation : moins de 50 % de réussite au niveau {0} sur les 6 derniers essais, retour au niveau {1}.",
+   "Consolidation: under 50% right at level {0} over the last 6 tries, back to level {1}."
+  ],
+  [
+   "C’est ta {0}e réponse, {1}.",
+   "That’s your answer number {0}, {1}."
+  ],
+  [
+   "C’est étonnant de ta part : à {0}, tu as {1}. Tu sais le faire, il reste à le garder instrument en main.",
+   "That’s surprising from you: on {0}, you have {1}. You know how to do it, now keep it with the instrument in your hands."
+  ],
+  [
+   "C’était bien {0}.",
+   "Yes, it was {0}."
+  ],
+  [
+   "C’était {0} ({1}).",
+   "It was {0} ({1})."
+  ],
+  [
+   "C’était {0}.",
+   "It was {0}."
+  ],
+  [
+   "Difficulté sur les {0}",
+   "Difficulty with the {0}"
+  ],
+  [
+   "Déjà {n} réussites d’affilée ici.",
+   "Already {n} successes in a row here."
+  ],
+  [
+   "D’habitude tu tiens bien : {0} à {1}. Reprends la prise un peu plus lentement.",
+   "You usually hold up well: {0} on {1}. Play the take again a little more slowly."
+  ],
+  [
+   "Encore {0} réponse{1} avant une première estimation.",
+   "{0} more answer{1:|s} before a first estimate."
+  ],
+  [
+   "Enregistrement de {0}",
+   "{0}’s recording"
+  ],
+  [
+   "Entre 1 et {0} portées.",
+   "Between 1 and {0} staves."
+  ],
+  [
+   "Estimation à {p} : tu as confirmé. Bien joué !",
+   "Estimated at {p}: you confirmed it. Well played!"
+  ],
+  [
+   "Estimation à {p}, réponse à revoir : la correction est juste en dessous.",
+   "Estimated at {p}, an answer to review: the correction is just below."
+  ],
+  [
+   "Estimée à {p}, cette question est réussie. Bien vu.",
+   "Estimated at {p}, this question is passed. Well spotted."
+  ],
+  [
+   "Estimée à {p}, cette question t’a résisté cette fois. La correction ci-dessous montre ce qui s’est passé.",
+   "Estimated at {p}, this question resisted you this time. The correction below shows what happened."
+  ],
+  [
+   "Estimée à {p}, cette question était ambitieuse. La correction te donne la clé.",
+   "Estimated at {p}, this question was ambitious. The correction gives you the key."
+  ],
+  [
+   "Il faut au moins {0} réponses antérieures.",
+   "At least {0} earlier answers are needed."
+  ],
+  [
+   "La réponse était : {0}.",
+   "The answer was: {0}."
+  ],
+  [
+   "Le code de {0} est enlevé. Ouvre DÉCLIC et choisis-en un nouveau dans « Mon profil ».",
+   "{0}’s code has been removed. Open DÉCLIC and choose a new one in “My profile”."
+  ],
+  [
+   "Le groupe joue bien ensemble (étendue médiane {0} ms), mais tous les musiciens sont {1} sur la partition (environ {2} ms) : un tempo commun {3} que celui saisi, ou un départ décalé.",
+   "The group plays well together (median spread {0} ms), but every musician is {1} on the score (about {2} ms): a shared tempo {3} than the one entered, or a shifted start."
+  ],
+  [
+   "Le groupe semble jouer ensemble : sur les attaques communes, l’étendue médiane ({0} ms) reste dans la marge d’erreur du réseau.",
+   "The group seems to play together: on shared attacks, the median spread ({0} ms) stays within the margin of error."
+  ],
+  [
+   "Le niveau {0}",
+   "Level {0}"
+  ],
+  [
+   "Le réseau ne répond pas ici : {0}",
+   "The network doesn’t answer here: {0}"
+  ],
+  [
+   "Le réseau restait optimiste ({p}), mais tes dernières réponses montrent que cet exercice mérite d’être revu.",
+   "The network was still optimistic ({p}), but your latest answers show that this exercise deserves another look."
+  ],
+  [
+   "Les erreurs reviennent sur cet exercice ({k} sur tes {n} dernières réponses) : la correction mérite un moment.",
+   "Mistakes keep coming back on this exercise ({k} of your last {n} answers): the correction deserves a moment."
+  ],
+  [
+   "Les musiciens présentent des écarts autour de certaines attaques communes (étendue médiane {0} ms, {1} % des attaques à {2} ms ou moins).",
+   "The musicians drift apart around some shared attacks (median spread {0} ms, {1}% of attacks within {2} ms)."
+  ],
+  [
+   "L’estimation ({p}) n’a pas encore suivi tes dernières réponses : cet exercice te résiste en ce moment.",
+   "The estimate ({p}) hasn’t caught up with your latest answers yet: this exercise is resisting you right now."
+  ],
+  [
+   "Mesure {0}",
+   "Bar {0}"
+  ],
+  [
+   "Mesure {0} : hauteur hors limites.",
+   "Bar {0}: pitch out of range."
+  ],
+  [
+   "Mesure {0} : les portées n’ont pas la même durée.",
+   "Bar {0}: the staves don’t have the same length."
+  ],
+  [
+   "Mesure {0} : {1} temps de noire écrits, {2} au maximum en {3}/{4}.",
+   "Bar {0}: {1} quarter-note beats written, {2} at most in {3}/{4}."
+  ],
+  [
+   "Mesure {0}, portée {1}",
+   "Bar {0}, staff {1}"
+  ],
+  [
+   "Ne perds pas de vue ce qui marche : {0} sur {1} à {2}.",
+   "Don’t lose sight of what works: {0} out of {1} on {2}."
+  ],
+  [
+   "Niveau {0}",
+   "Level {0}"
+  ],
+  [
+   "Niveau {0} en cours : {1}/{2} réussis récemment.",
+   "Level {0} in progress: {1}/{2} passed recently."
+  ],
+  [
+   "On s’attendait à une réussite ({p}), ce n’est pas le cas cette fois. Prenons le temps de revoir la réponse.",
+   "We expected a success ({p}), not this time. Let’s take a moment to look at the answer again."
+  ],
+  [
+   "On s’attendait à {p} de chances, et c’est réussi. Continue comme ça.",
+   "We expected a {p} chance, and you made it. Keep it up."
+  ],
+  [
+   "Partition illisible ({0}).",
+   "Unreadable score ({0})."
+  ],
+  [
+   "Passages les plus instables : {0}. Retravaillez-les ensemble, avec une référence de tempo partagée.",
+   "Least stable passages: {0}. Work on them together, with a shared tempo reference."
+  ],
+  [
+   "Portée {0}",
+   "Staff {0}"
+  ],
+  [
+   "Prochaine étape : {0}, niveau {1}. Ta chance de réussir est de {2}.",
+   "Next step: {0}, level {1}. Your chance of success is {2}."
+  ],
+  [
+   "Prochaine étape du parcours : niveau {0}.",
+   "Next step on your path: level {0}."
+  ],
+  [
+   "Profites-en pour reprendre {0} : {1}.",
+   "Take the chance to go back to {0}: {1}."
+  ],
+  [
+   "Rien d’étonnant, c’est ton terrain difficile : {0} à {1}. C’est là que tu as le plus à gagner.",
+   "Nothing surprising, this is your difficult ground: {0} on {1}. It’s where you have the most to gain."
+  ],
+  [
+   "Régulier : écart de tempo {0} %, variation {1} %.",
+   "Steady: tempo off by {0}%, variation {1}%."
+  ],
+  [
+   "Révision espacée : niveau maîtrisé, pas retravaillé depuis {0} jour(s).",
+   "Spaced review: level cleared, not reviewed for {0} day(s)."
+  ],
+  [
+   "Seulement {0} attaques communes comparables : il en faut au moins {1} pour parler de synchronisation.",
+   "Only {0} comparable shared attacks: at least {1} are needed to talk about playing together."
+  ],
+  [
+   "Seulement {0} notes analysées : il en faut au moins {1} pour comparer des passages.",
+   "Only {0} notes analyzed: at least {1} are needed to compare passages."
+  ],
+  [
+   "Seulement {p} de chances estimées, et pourtant tu as trouvé. Très beau réflexe.",
+   "Only a {p} chance, and yet you found it. Great instinct."
+  ],
+  [
+   "Ta confusion du moment : « {0} » que tu entends comme « {1} », {2} fois récemment.",
+   "What mixes you up right now: “{0}” that you hear as “{1}”, {2} times recently."
+  ],
+  [
+   "Ta réussite était estimée à {p} : rien n’était joué d’avance, et tu as réussi.",
+   "Your chances were estimated at {p}: nothing was certain, and you made it."
+  ],
+  [
+   "Ta réussite était estimée à {p} : une question à mi-chemin. La correction va t’aider à trancher la prochaine fois.",
+   "Your chances were estimated at {p}: a question right in the middle. The correction will help you decide next time."
+  ],
+  [
+   "Ta réussite était estimée à {p}, et tu as trouvé la bonne réponse. Bravo !",
+   "Your chances were estimated at {p}, and you found the right answer. Well done!"
+  ],
+  [
+   "Ta réussite était estimée à {p}, mais cette question t’a posé problème. Regardons la correction ensemble.",
+   "Your chances were estimated at {p}, but this question gave you trouble. Let’s look at the correction together."
+  ],
+  [
+   "Ta toute première réussite à {0}, niveau {1}, {2}.",
+   "Your very first success on {0}, level {1}, {2}."
+  ],
+  [
+   "Ton essai {0} était plus près du temps, de {1}.",
+   "Your try {0} was closer to the beat, by {1}."
+  ],
+  [
+   "Ton point le plus fragile est ailleurs : {0}, {1}.",
+   "Your weakest spot is elsewhere: {0}, {1}."
+  ],
+  [
+   "Trop d’essais. Attends {0} minutes avant de recommencer.",
+   "Too many tries. Wait {0} minutes before trying again."
+  ],
+  [
+   "Tu as commencé à le travailler : {0} sur {1} à {2}.",
+   "You’ve started working on it: {0} out of {1} on {2}."
+  ],
+  [
+   "Tu as déjà {0} morceaux. Supprime-en un pour en ajouter.",
+   "You already have {0} pieces. Delete one to add another."
+  ],
+  [
+   "Tu as répondu en {0} s, {1}. D’habitude tu prends {2} s, et ça te réussit mieux.",
+   "You answered in {0} s, {1}. You usually take {2} s, and that works better for you."
+  ],
+  [
+   "Tu as un appui solide : {0}, {1} sur {2}.",
+   "You have something solid to lean on: {0}, {1} out of {2}."
+  ],
+  [
+   "Tu es tout près du but à {0}, niveau {1} : {2} sur {3}. Il faut 8 sur 10.",
+   "You’re so close on {0}, level {1}: {2} out of {3}. You need 8 out of 10."
+  ],
+  [
+   "Tu gagnes {0} sur ton essai {1}.",
+   "You gain {0} over your try {1}."
+  ],
+  [
+   "Tu ne lâches pas, {0} : {1} essais ratés d’affilée ici, puis celui-ci.",
+   "You don’t give up, {0}: {1} failed tries in a row here, then this one."
+  ],
+  [
+   "Tu n’as jamais essayé {0}. C’est justement ce qui t’aiderait.",
+   "You’ve never tried {0}. It’s exactly what would help you."
+  ],
+  [
+   "Tu peux viser plus haut : {0} à {1}.",
+   "You can aim higher: {0} on {1}."
+  ],
+  [
+   "Une question difficile pour toi en ce moment ({p} estimés) : c’est normal de se tromper ici.",
+   "A hard question for you right now (estimated at {p}): it’s normal to get it wrong."
+  ],
+  [
+   "Vous avez continué {0} frappe{1} sur {2} après l’arrêt du métronome. Essayez de tenir jusqu’au signal de fin.",
+   "You carried on for {0} {1:tap|taps} out of {2} after the metronome stopped. Try to hold on until the final signal."
+  ],
+  [
+   "erreur à la note {0}",
+   "mistake on note {0}"
+  ],
+  [
+   "les intervalles varient de {0} %",
+   "the gaps vary by {0}%"
+  ],
+  [
+   "mesure {0}",
+   "bar {0}"
+  ],
+  [
+   "moins de {0} notes de chaque côté",
+   "fewer than {0} notes on each side"
+  ],
+  [
+   "médiane {0} ms par rapport aux autres sur {1} attaques communes",
+   "median {0} ms compared with the others over {1} shared attacks"
+  ],
+  [
+   "{0} ({1})",
+   "{0} ({1})"
+  ],
+  [
+   "{0} : deux voix au maximum, séparées par « // », et aucune vide.",
+   "{0}: two voices at most, separated by “//”, and none empty."
+  ],
+  [
+   "{0} : encodage illisible.",
+   "{0}: unreadable encoding."
+  ],
+  [
+   "{0} : fichier vide ou trop volumineux (maximum {1} Mo).",
+   "{0}: file empty or too large ({1} MB at most)."
+  ],
+  [
+   "{0} : le réseau n’a jamais entendu cet instrument (cordes frottées, bois et cuivres seulement).",
+   "{0}: I’ve never heard this instrument (bowed strings, woodwinds and brass only)."
+  ],
+  [
+   "{0} : les deux voix n’ont pas la même durée.",
+   "{0}: the two voices don’t have the same length."
+  ],
+  [
+   "{0} : pas une seule réponse de ta part pour l’instant. On ouvre cette porte ?",
+   "{0}: not a single answer from you yet. Shall we open that door?"
+  ],
+  [
+   "{0} : une note est écrite deux fois dans l’accord « {1} ».",
+   "{0}: a note is written twice in the chord “{1}”."
+  ],
+  [
+   "{0} : « {1} » n’est pas compris. Exemple : F#4/8, C4+E4/2. ou R/4.",
+   "{0}: “{1}” isn’t understood. Example: F#4/8, C4+E4/2. or R/4."
+  ],
+  [
+   "{0} bonne{1} réponse{2} sur tes {3} dernières",
+   "{0} right {1:answer|answers} out of your last {3}"
+  ],
+  [
+   "{0} de retard, {1}{2}.",
+   "{0} late, {1}{2}."
+  ],
+  [
+   "{0} de suite à {1}, {2}. Le niveau {3} est presque à toi.",
+   "{0} in a row on {1}, {2}. Level {3} is almost yours."
+  ],
+  [
+   "{0} des notes à moins de 80 ms, dispersion {1} ms",
+   "{0} of the notes within 80 ms, spread {1} ms"
+  ],
+  [
+   "{0} doit confirmer son identité et donner son accord avant que son parcours soit utilisé.",
+   "{0} must confirm their identity and agree before their history is used."
+  ],
+  [
+   "{0} d’avance, {1}{2} : le temps n’était pas encore là.",
+   "{0} early, {1}{2}: the beat wasn’t there yet."
+  ],
+  [
+   "{0} erreurs de suite, et ça y est, {1}. C’est exactement comme ça qu’on apprend.",
+   "{0} mistakes in a row, and there it is, {1}. That’s exactly how you learn."
+  ],
+  [
+   "{0} frappes pour {1} attendues.",
+   "{0} taps for {1} expected."
+  ],
+  [
+   "{0} frappe{1} bien placée{2} sur {3} ; la plus éloignée est la n° {4}.",
+   "{0} {1:tap|taps} well placed out of {3}; the furthest off is no. {4}."
+  ],
+  [
+   "{0} joue en général après {1} (écart médian {2} ms sur {3} attaques communes) ; les données ne disent pas lequel des deux s’écarte du tempo voulu.",
+   "{0} usually plays after {1} (median gap {2} ms over {3} shared attacks); the data doesn’t say which of the two leaves the intended tempo."
+  ],
+  [
+   "{0} joue en général {1} les autres (médiane {2} ms sur {3} attaques communes).",
+   "{0} usually plays {1} the others (median {2} ms over {3} shared attacks)."
+  ],
+  [
+   "{0} jours sans toucher à {1}, et c’est toujours là, {2}.",
+   "{0} days without touching {1}, and it’s still there, {2}."
+  ],
+  [
+   "{0} jours sans {1}, {2} : c’est normal que ça ait un peu filé.",
+   "{0} days without {1}, {2}: it’s normal that it slipped a little."
+  ],
+  [
+   "{0} lu comme {1}",
+   "{0} read as {1}"
+  ],
+  [
+   "{0} ms d’écart moyen sur {1} {2}, contre {3} ms ailleurs",
+   "{0} ms average offset over {1} {2}, against {3} ms elsewhere"
+  ],
+  [
+   "{0} notes jouées pour {1} attendues. La mélodie était : {2}.",
+   "{0} notes played for {1} expected. The melody was: {2}."
+  ],
+  [
+   "{0} note{1} juste{2} sur {3}. La mélodie était : {4}.",
+   "{0} of {3} notes right. The melody was: {4}."
+  ],
+  [
+   "{0} pris pour {1}",
+   "{0} taken for {1}"
+  ],
+  [
+   "{0} profil au nom de {1} : rien n’a changé.",
+   "{0} profile named {1}: nothing changed."
+  ],
+  [
+   "{0} réussite(s) sur {1} réponse(s) à « {2} » dans Pupitre.",
+   "{0} success(es) out of {1} answer(s) on “{2}”."
+  ],
+  [
+   "{0} · {1}",
+   "{0} · {1}"
+  ],
+  [
+   "{0}, c’est la {1}e fois que tu entends « {2} » quand c’est « {3} ». Compare-les juste après.",
+   "{0}, that’s time number {1} you hear “{2}” when it’s “{3}”. Compare them right after."
+  ],
+  [
+   "{0}, c’est la {1}e fois que tu lis « {2} » à la place de « {3} ». Repère sa ligne une bonne fois.",
+   "{0}, that’s time number {1} you read “{2}” instead of “{3}”. Learn its line once and for all."
+  ],
+  [
+   "{0}, c’est {1} que ça se joue : {2} d’écart, contre {3} sur le reste.",
+   "{0}, it happens {1}: {2} off, against {3} for the rest."
+  ],
+  [
+   "{0}, d’une note à l’autre tu tiens bien le temps. C’est ta vitesse d’ensemble qui bouge{1}.",
+   "{0}, from one note to the next you hold the beat well. It’s your overall speed that moves{1}."
+  ],
+  [
+   "{0}, il te manque {1} pour tomber sur le temps{2}.",
+   "{0}, you’re {1} away from landing on the beat{2}."
+  ],
+  [
+   "{0}, la même erreur revient pour la {1}e fois à {2}.",
+   "{0}, the same mistake comes back for time number {1} on {2}."
+  ],
+  [
+   "{0}, niveau {1}",
+   "{0}, level {1}"
+  ],
+  [
+   "{0}, rien à corriger sur cette prise : {1} de tes notes sont au bon moment.",
+   "{0}, nothing to correct in this take: {1} of your notes are on time."
+  ],
+  [
+   "{0}, ta dernière journée : {1} sur {2}",
+   "{0}, your last day: {1} out of {2}"
+  ],
+  [
+   "{0}, tes notes arrivent {1} trop tard{2}.",
+   "{0}, your notes come {1} too late{2}."
+  ],
+  [
+   "{0}, tes notes partent {1} trop tôt{2}.",
+   "{0}, your notes start {1} too early{2}."
+  ],
+  [
+   "{0}, tu devances le temps de {1}{2}.",
+   "{0}, you’re {1} ahead of the beat{2}."
+  ],
+  [
+   "{0}, tu faisais {1} sur 10 ici, tu es à {2}. Ralentis un peu, réécoute avant de répondre.",
+   "{0}, you were at {1} out of 10 here, now you’re at {2}. Slow down a little, listen again before answering."
+  ],
+  [
+   "{0}, {1} bonnes réponses sans une faute ici.",
+   "{0}, {1} right answers without a mistake here."
+  ],
+  [
+   "{0}, {1} de tes notes sont au bon moment. Les autres partent tantôt trop tôt, tantôt trop tard{2}.",
+   "{0}, {1} of your notes are on time. The others start sometimes too early, sometimes too late{2}."
+  ],
+  [
+   "{0}, {1} de tes notes s’enchaînent sans accroc, mais la prise accélère et ralentit{2}.",
+   "{0}, {1} of your notes flow without a hitch, but the take speeds up and slows down{2}."
+  ],
+  [
+   "{0}, {1} de tes {2} notes tombent à côté du temps{3}.",
+   "{0}, {1} of your {2} notes land off the beat{3}."
+  ],
+  [
+   "{0}, {1} jours sans jouer. La dernière fois, tu en étais à {2} bonne{3} réponse{4} sur {5}.",
+   "{0}, {1} days without playing. Last time, you were at {2} right {3:answer|answers} out of {5}."
+  ],
+  [
+   "{0}, {1} s pour répondre, contre {2} s d’habitude. Ton oreille va plus vite.",
+   "{0}, {1} s to answer, against {2} s usually. Your ear is getting faster."
+  ],
+  [
+   "{0}, {1} sur tes 10 dernières ici, contre {2} sur les 10 d’avant.",
+   "{0}, {1} out of your last 10 here, against {2} out of the 10 before."
+  ],
+  [
+   "{0}, {1}, tu t’écartes de {2}. Ailleurs, seulement {3}.",
+   "{0}, {1}, you drift by {2}. Elsewhere, only {3}."
+  ],
+  [
+   "{n} bonnes réponses de suite sur cet exercice.",
+   "{n} right answers in a row on this exercise."
+  ],
+  [
+   "{n} erreurs d’affilée ici : c’est un signal pour revoir calmement, pas un échec.",
+   "{n} mistakes in a row here: a sign to go over it calmly, not a failure."
+  ],
+  [
+   "« {0} »",
+   "“{0}”"
+  ],
+  [
+   "À {0}, tu en es à {1} sur {2} : c’est en train de venir.",
+   "On {0}, you’re at {1} out of {2}: it’s coming along."
+  ],
+  [
+   "Ça colle avec ton parcours : {0} te résiste encore, {1}.",
+   "It fits your history: {0} still resists you, {1}."
+  ],
+  [
+   "Ça monte, {0} : de {1} à {2} sur 10 à {3}.",
+   "You’re rising, {0}: from {1} to {2} out of 10 on {3}."
+  ],
+  [
+   "écart médian {0}, {1} des notes du même côté",
+   "median offset {0}, {1} of the notes on the same side"
+  ]
+ ]
+}
