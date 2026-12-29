@@ -31,6 +31,7 @@ Learning an instrument alone is hard: nobody tells you whether a note came in la
 - **It observes**: a photo of a score, an audio recording, a video of your hands, fretboard or posture. The keyboard and the fretboard are located automatically, and every common format works: PDF, iPhone photos, MOV, MKV, MP3, M4A…
 - **It explains**: every piece of feedback says what went wrong, at which second, and what to do instead.
 - **It adapts**: before each exercise it estimates the chance of success, and picks what comes next from the learner’s full history.
+- **It speaks English and French**: two keys in the top bar, FR and EN, switch the whole app: every page, every piece of feedback, the names of the notes. One language at a time, English on the first visit.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/visite/accueil-sombre.jpg">
@@ -275,6 +276,7 @@ The suite has about a thousand tests: music computations, prediction, API, safet
 | Topic | Document (in French) |
 |---|---|
 | Workshop: usage, installation, limits | [ATELIER.md](docs/ATELIER.md) |
+| English and French | [LANGUES.md](docs/LANGUES.md) |
 | Prediction and explanations | [PREDICTION.md](docs/PREDICTION.md) |
 | Model combination and personal advice | [CONSEIL.md](docs/CONSEIL.md) |
 | Score reading: protocol and measurements | [OMR_EVALUATION.md](docs/OMR_EVALUATION.md) |

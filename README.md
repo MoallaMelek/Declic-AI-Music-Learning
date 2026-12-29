@@ -31,6 +31,7 @@ Apprendre un instrument seul est difficile : personne ne dit si la note arrive t
 - **Il observe** : photo de partition, enregistrement audio, vidéo des mains, du manche ou de la posture. Le clavier et le manche se repèrent tout seuls, et tous les formats courants passent : PDF, photos d’iPhone, MOV, MKV, MP3, M4A…
 - **Il explique** : chaque retour dit ce qui ne va pas, à quelle seconde, et quoi faire à la place.
 - **Il s’adapte** : avant chaque exercice, il estime la chance de réussir et choisit la suite d’après tout l’historique de l’élève.
+- **Il parle français et anglais** : deux touches dans la barre du haut, FR et EN, changent toute l’application : chaque page, chaque conseil, le nom des notes. Une seule langue à la fois, l’anglais à la première visite.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/visite/accueil-sombre.jpg">
@@ -275,6 +276,7 @@ La suite compte un millier de tests : calculs musicaux, prédiction, API, sécur
 | Sujet | Document |
 |---|---|
 | Atelier : utilisation, installation, limites | [ATELIER.md](docs/ATELIER.md) |
+| Français et anglais | [LANGUES.md](docs/LANGUES.md) |
 | Prédiction et explications | [PREDICTION.md](docs/PREDICTION.md) |
 | Combinaison des modèles et conseils personnels | [CONSEIL.md](docs/CONSEIL.md) |
 | Lecture de partitions : protocole et mesures | [OMR_EVALUATION.md](docs/OMR_EVALUATION.md) |
