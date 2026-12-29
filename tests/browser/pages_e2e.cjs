@@ -82,7 +82,7 @@ server.on('exit', code => { ended = code ?? true; });
   // 4. Les mêmes pages en anglais : aucun mot français à l'écran, ni dans ce que lit un lecteur d'écran.
   const table = require(path.join(root, 'scripts/anglais/pages.json')), words = t => t.toLowerCase().match(/[a-zà-ÿœ]{4,}/g) || [];
   const said = new Set([...Object.values(table.all), ...Object.values(table.files).flatMap(Object.values)].flatMap(words)), french = new Set(Object.keys(table.all).filter(t => t.includes(' ')).flatMap(words).filter(w => !said.has(w)));
-  const own = /Frère Jacques|Au clair de la lune|Sur le pont d’Avignon|J’ai du bon tabac|Français|DÉCLIC/g;
+  const own = /Essai|Frère Jacques|Au clair de la lune|Sur le pont d’Avignon|J’ai du bon tabac|Français|DÉCLIC/g;
   for (const [width, height] of [[1360, 860], [390, 844]]) {
     const {context, page: p} = await open(width, height, 'light');
     await context.addInitScript(id => localStorage.setItem('declic-learner', id), learner);
