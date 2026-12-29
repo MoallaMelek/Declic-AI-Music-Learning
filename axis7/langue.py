@@ -116,11 +116,18 @@ def _trace(where, text):
             f.write(json.dumps([where, text], ensure_ascii=False)+'\n')
 
 
+def score(text):
+    """A MusicXML file: only the name of each part is a sentence of ours."""
+    return re.sub(r'(?<=<part-name>)[^<]+(?=</part-name>)', lambda m: translate(m[0]) or m[0], text)
+
+
 def english(value, key=''):
     if isinstance(value, dict):
         return {k: english(v, k) for k, v in value.items()}
     if isinstance(value, list):
         return [english(v, key) for v in value]
+    if key == 'musicxml' and isinstance(value, str):
+        return score(value)
     if not isinstance(value, str) or not 1 < len(value) < 3000 or key in KEEP and not (key in SHOWN and SHOWN[key].fullmatch(value)):
         return value
     done = translate(value)
@@ -153,15 +160,15 @@ class Langue:
             return await self.app(scope, receive, page_send)
         if language != 'en' or not path.startswith('/api/'):
             return await self.app(scope, receive, send)
-        start, body = None, bytearray()
+        start, body, xml = None, bytearray(), False
 
         async def answer(event):
-            nonlocal start
+            nonlocal start, xml
             if event['type'] == 'http.response.start':
                 kind = next((v for k, v in event.get('headers', []) if k.lower() == b'content-type'), b'')
-                if not kind.startswith(b'application/json'):
+                if not kind.startswith(b'application/json') and b'xml' not in kind:
                     return await send(event)
-                start = event
+                start, xml = event, b'json' not in kind
                 return
             if start is None or event['type'] != 'http.response.body':
                 return await send(event)
@@ -170,7 +177,8 @@ class Langue:
                 return
             data = bytes(body)
             try:
-                data = json.dumps(english(json.loads(data)), ensure_ascii=False, separators=(',', ':')).encode('utf8')
+                data = (score(data.decode('utf8')) if xml else
+                        json.dumps(english(json.loads(data)), ensure_ascii=False, separators=(',', ':'))).encode('utf8')
             except ValueError:
                 pass
             headers = [(k, v) for k, v in start.get('headers', []) if k.lower() != b'content-length']

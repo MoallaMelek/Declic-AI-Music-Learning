@@ -33,7 +33,7 @@
       h('section', {class: 'block', 'aria-labelledby': 'known'}, h('h2', {id: 'known', text: 'The repertoire'}), h('p', {text: 'Tunes you already know, from the simplest to the longest.'}), DS.songList(known)),
       h('section', {class: 'block panel scan-hero', 'aria-labelledby': 'scan'}, h('div', {}, h('h2', {id: 'scan', text: 'Got a score?'}), h('p', {class: 'muted', text: 'Take a photo of it. DÉCLIC reads it, plays it to you, then you learn it like any other.'}),
         h('div', {class: 'cluster'}, h('a', {class: 'btn btn-primary', href: '/web/atelier.html?mode=scan', text: 'Scan a score'}), h('label', {class: 'btn', for: 'score-file', tabindex: '0', onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick.click(); } }, text: 'Open a file'}), pick)),
-        h('img', {src: '/web/assets/omr/exemple.jpg', alt: 'A photographed score', width: 1794, height: 1065, loading: 'lazy'})));
+        h('img', {src: '/web/assets/omr/example.jpg', alt: 'A photographed score', width: 1794, height: 1065, loading: 'lazy'})));
   }
 
   // ------------------------------------------------------------ un morceau

@@ -473,7 +473,7 @@
         finally{busy(false);}
       }
       const sample=button('Try with Ode to Joy',async()=>{
-        try{inspect(await (await fetch('/web/assets/omr/exemple.jpg')).blob());}catch(e){say('Example unavailable.',true);}
+        try{inspect(await (await fetch('/web/assets/omr/example.jpg')).blob());}catch(e){say('Example unavailable.',true);}
       });
       const cancel=button('Cancel',()=>choose('scan'));cancel.hidden=true;
       input.addEventListener('change',()=>{if(input.files[0])inspect(input.files[0]);});

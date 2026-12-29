@@ -122,3 +122,13 @@ def test_the_choice_made_at_the_door_reaches_the_application():
 def test_a_chance_above_ninety_eight_keeps_its_color():
     """80 + (.99 - .66) * 62 is above 100: an invalid color-mix() left the key white on white."""
     assert 'Math.min(100, 80 + (g.p - DEEP) * 62)' in (ROOT/'web/ds/pages/prediction.js').read_text(encoding='utf8')
+
+
+def test_a_downloaded_score_names_its_parts_in_english():
+    xml = '<score-partwise><part-list><score-part id="P1"><part-name>Mélodie</part-name></score-part><score-part id="P2"><part-name>Portée 2</part-name></score-part></part-list></score-partwise>'
+    assert langue.english({'musicxml': xml})['musicxml'] == xml.replace('Mélodie', 'Melody').replace('Portée 2', 'Staff 2')
+
+
+def test_the_example_page_is_in_english_too():
+    script = (ROOT/'web/en/ds/pages/atelier.js').read_text(encoding='utf8')
+    assert '/web/assets/omr/example.jpg' in script and 'exemple.jpg' not in script and (ROOT/'web/assets/omr/example.jpg').is_file()
